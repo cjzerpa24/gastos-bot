@@ -1,0 +1,163 @@
+import type { MonthlySummaryResult } from "../app/expenses/monthly-summary";
+import type { ExpenseRecord } from "../app/ports";
+import type { ResolvedRate } from "../app/rates/resolve-rate";
+import { CATEGORIES, PAYMENT_METHODS, type LookupError } from "../domain/catalog";
+import { formatDate, formatDayMonth, monthLabel, monthName } from "../domain/dates";
+import { formatMoney, formatRate, formatUsd, formatVes } from "../domain/money";
+import type { AmountError } from "../domain/parse-amount";
+import type { ExpenseParseError } from "../domain/parse-expense";
+import { EXAMPLE_EXPENSE } from "./format";
+
+/** Spanish messages for expenses, rates and summaries. */
+
+const EX = `Ejemplo: ${EXAMPLE_EXPENSE}`;
+
+function amountErrorText(e: AmountError): string {
+  switch (e) {
+    case "zero":
+      return "El monto debe ser mayor que 0.";
+    case "negative":
+      return "El monto no puede ser negativo.";
+    case "too_many_decimals":
+      return "El monto admite máximo 2 decimales (ej.: 25,50).";
+    case "invalid":
+      return "No entendí el monto. Usa por ejemplo 25, 25,50 o 1.234,56.";
+  }
+}
+
+function lookupErrorText(what: "categoría" | "método de pago" | "estado", e: LookupError): string {
+  if (e.kind === "ambiguous") {
+    const names = e.candidates.map((c) => c.name).join(", ");
+    return `“${e.input}” puede ser ${names}. Escribe un poco más.`;
+  }
+  return `No conozco ${what === "categoría" ? "la categoría" : what === "estado" ? "el estado" : "el método de pago"} “${e.input}”.`;
+}
+
+export function categoriesHelp(): string {
+  return CATEGORIES.map((c) => `• ${c.name}: ${c.aliases.map((a) => `#${a}`).join(" ")}`).join(
+    "\n",
+  );
+}
+
+export function methodsHelp(): string {
+  return [
+    "• @efectivo (USD o Bs. según la moneda)",
+    ...PAYMENT_METHODS.map((m) => `• ${m.name}: ${m.aliases.map((a) => `@${a}`).join(" ")}`),
+  ].join("\n");
+}
+
+export function parseErrorMessage(e: ExpenseParseError): string {
+  const lead = "❌ ";
+  switch (e.kind) {
+    case "missing_amount":
+      return `${lead}Empieza con el monto y la moneda. ${EX}`;
+    case "amount":
+      return `${lead}${amountErrorText(e.error)} ${EX}`;
+    case "missing_currency":
+      return `${lead}Indica la moneda después del monto: usd, $, bs o ves. ${EX}`;
+    case "unknown_currency":
+      return `${lead}Moneda desconocida “${e.input}”. Usa usd, $, bs o ves. ${EX}`;
+    case "missing_description":
+      return `${lead}Falta la descripción del gasto. ${EX}`;
+    case "description_too_long":
+      return `${lead}La descripción es muy larga (máximo 200 caracteres).`;
+    case "duplicate":
+      return `${lead}Usaste ${e.token} más de una vez. ${EX}`;
+    case "empty_token":
+      return `${lead}Falta el valor después de ${e.token}. ${EX}`;
+    case "category":
+      return `${lead}${lookupErrorText("categoría", e.error)}\n\nCategorías:\n${categoriesHelp()}`;
+    case "method":
+      return `${lead}${lookupErrorText("método de pago", e.error)}\n\nMétodos:\n${methodsHelp()}`;
+    case "status":
+      return `${lead}${lookupErrorText("estado", e.error)} Usa !pagado, !pendiente, !parcial o !anulado.`;
+    case "invalid_date":
+      return `${lead}Fecha inválida “${e.input}”. Usa d=hoy, d=ayer, d=15/11 o d=2026-11-15.`;
+    case "rate":
+      return `${lead}Tasa inválida: ${amountErrorText(e.error).replace("El monto", "La tasa")} Ejemplo: t=305,50`;
+    case "missing_category":
+      return `${lead}Falta la categoría (#). ${EX}\n\nCategorías:\n${categoriesHelp()}`;
+    case "missing_method":
+      return `${lead}Falta el método de pago (@). ${EX}\n\nMétodos:\n${methodsHelp()}`;
+  }
+}
+
+export function noRateMessage(date: string): string {
+  return `❌ No tengo tasa para ${formatDayMonth(date)}. Envía /tasa 305,50 o agrega t=… al gasto.`;
+}
+
+export function expenseConfirmation(e: ExpenseRecord, rate: ResolvedRate | null): string {
+  const lines = [`✅ Gasto #${e.id} registrado`];
+  lines.push(`📅 ${formatDate(e.spentOn)} · ${e.category} · ${e.paymentMethod} · ${e.status}`);
+  const paid = formatMoney(e.amountCents, e.currency);
+  if (e.rateMilli === null) {
+    lines.push(`💸 ${paid} (sin tasa)`);
+  } else {
+    const other =
+      e.currency === "USD" ? formatVes(e.amountVesCents ?? 0) : formatUsd(e.amountUsdCents ?? 0);
+    lines.push(`💸 ${paid} → ${other} (tasa ${formatRate(e.rateMilli)})`);
+  }
+  lines.push(`📝 ${e.description}`);
+  if (e.note) lines.push(`🗒 ${e.note}`);
+  if (rate?.source === "recent") lines.push(`ℹ️ Usé la tasa del ${formatDayMonth(rate.rateDate)}.`);
+  return lines.join("\n");
+}
+
+export function expenseLine(e: ExpenseRecord): string {
+  const usd =
+    e.amountUsdCents !== null && e.currency === "VES" ? ` (${formatUsd(e.amountUsdCents)})` : "";
+  const status = e.status === "Pagado" ? "" : ` · ${e.status}`;
+  return `#${e.id} · ${formatDayMonth(e.spentOn)} · ${formatMoney(e.amountCents, e.currency)}${usd} · ${e.description} · ${e.category}${status}`;
+}
+
+export function rateSaved(date: string, rateMilli: number): string {
+  return `✅ Tasa del ${formatDate(date)}: ${formatRate(rateMilli)} Bs/USD`;
+}
+
+export function rateCurrent(date: string, rateMilli: number, today: string): string {
+  const when = date === today ? "de hoy" : `del ${formatDate(date)}`;
+  return `💱 Tasa vigente (${when}): ${formatRate(rateMilli)} Bs/USD\nPara cambiarla: /tasa 305,50`;
+}
+
+export const rateMissing = "💱 Aún no cargaste ninguna tasa. Envíala así: /tasa 305,50";
+
+export function rateErrorMessage(e: AmountError | "invalid_date" | "missing"): string {
+  if (e === "invalid_date") return "❌ Fecha inválida. Usa d=hoy, d=ayer, d=15/11 o d=2026-11-15.";
+  if (e === "missing") return "❌ Uso: /tasa 305,50 [d=fecha]";
+  return `❌ ${amountErrorText(e).replace("El monto", "La tasa").replace("2 decimales (ej.: 25,50)", "3 decimales (ej.: 305,50)")} Ejemplo: /tasa 305,50`;
+}
+
+export function summaryMessage(r: MonthlySummaryResult): string {
+  const s = r.summary;
+  const title = `📊 Resumen de ${monthLabel(r.month)}`;
+  if (s.count === 0) {
+    return `${title}\nNo hay gastos registrados en ese mes.${s.voided ? ` (${s.voided} anulados)` : ""}`;
+  }
+  const lines = [title];
+  lines.push(
+    `Total: ${formatUsd(s.totalUsdCents)} · ${formatVes(s.totalVesCents)} (${s.count} ${s.count === 1 ? "gasto" : "gastos"})`,
+  );
+  if (r.changePct !== null) {
+    const sign = r.changePct > 0 ? "+" : "";
+    lines.push(`vs. ${monthName(r.previousMonth)}: ${sign}${r.changePct} %`);
+  }
+  lines.push("", "Por categoría");
+  for (const b of s.byCategory) lines.push(`• ${b.name}  ${formatUsd(b.usdCents)}  ${b.pct} %`);
+  lines.push("Por método");
+  for (const b of s.byMethod) lines.push(`• ${b.name}  ${formatUsd(b.usdCents)}`);
+  if (s.pending.count) {
+    lines.push(`⏳ Pendientes/parciales: ${s.pending.count} · ${formatUsd(s.pending.usdCents)}`);
+  }
+  const notes: string[] = [];
+  notes.push("Anulados excluidos.");
+  if (s.withoutVes) {
+    notes.push(
+      `${s.withoutVes} ${s.withoutVes === 1 ? "gasto en USD sin tasa no suma" : "gastos en USD sin tasa no suman"} al total en Bs.`,
+    );
+  }
+  lines.push(`(${notes.join(" ")})`);
+  return lines.join("\n");
+}
+
+export const invalidMonth =
+  "❌ Mes inválido. Usa /resumen, /resumen 2026-11, /resumen 11 o /resumen anterior.";

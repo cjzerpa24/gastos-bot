@@ -11,6 +11,7 @@ import {
   registerCommand,
   startCommand,
 } from "./commands/account";
+import { expenseCommand, rateCommand, summaryCommand } from "./commands/expenses";
 import type { BotContext } from "./context";
 import { getFlow } from "./flows";
 import { msg } from "./format";
@@ -24,13 +25,6 @@ export interface CreateBotOptions {
   botInfo?: BotConfig<BotContext>["botInfo"];
   /** Intercepts Bot API calls (tests never hit the real API). */
   transformer?: Transformer;
-}
-
-/** Hook for later phases to add commands/handlers after the auth layer. */
-export type BotExtension = (bot: Bot<BotContext>) => void;
-const extensions: BotExtension[] = [];
-export function extendBot(ext: BotExtension): void {
-  extensions.push(ext);
 }
 
 export function createBot(opts: CreateBotOptions): Bot<BotContext> {
@@ -58,7 +52,9 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("clave", changePasswordCommand);
   bot.command("perfil", profileCommand);
 
-  for (const ext of extensions) ext(bot);
+  bot.command("g", (ctx) => expenseCommand(ctx));
+  bot.command("tasa", rateCommand);
+  bot.command("resumen", summaryCommand);
 
   // Steps of multi-step flows.
   bot.on(["message:text", "message:contact"], async (ctx, next) => {
@@ -72,8 +68,6 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     await flow.handle(ctx, conv.step, conv.data);
   });
 
-  for (const ext of fallbackExtensions) ext(bot);
-
   bot.on("message", async (ctx) => {
     await ctx.reply(`🤔 No entendí. Usa /ayuda para ver los comandos.`);
   });
@@ -82,10 +76,4 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   });
 
   return bot;
-}
-
-/** Handlers that run after flows but before the "No entendí" fallback. */
-const fallbackExtensions: BotExtension[] = [];
-export function extendBotFallback(ext: BotExtension): void {
-  fallbackExtensions.push(ext);
 }

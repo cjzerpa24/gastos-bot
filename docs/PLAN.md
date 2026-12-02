@@ -344,9 +344,9 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [x] 2.4 `domain/dates.ts`: hoy y ayer en Caracas, rango de un mes, parseo de `d=`. Con tests (incluye las 23:30 de Caracas, que ya son el día siguiente en UTC).
 - [x] 2.5 `domain/parse-expense.ts`: ≥ 25 casos. En esta fase `#` y `@` son obligatorios; si faltan, error con un ejemplo.
 - [x] 2.6 Repos D1 de expenses y rates, más `app/rates/resolve-rate.ts`. Con tests.
-- [ ] 2.7 `app/expenses/register-expense.ts` y el comando `/g` con la confirmación de §5.
-- [ ] 2.8 Comando `/tasa`.
-- [ ] 2.9 `domain/summary.ts`, `app/expenses/monthly-summary.ts` y `/resumen` con el formato de §6.
+- [x] 2.7 `app/expenses/register-expense.ts` y el comando `/g` con la confirmación de §5.
+- [x] 2.8 Comando `/tasa`.
+- [x] 2.9 `domain/summary.ts`, `app/expenses/monthly-summary.ts` y `/resumen` con el formato de §6.
 - [ ] 2.10 Test de aislamiento: el usuario A no ve ni modifica gastos ni tasas del usuario B.
 - [ ] 2.11 ⚠️ Deploy: 👤 el humano ejecuta `wrangler secret put` para cada secreto; Claude corre `db:migrate:remote`, `deploy` y `webhook:set` tras su confirmación.
 - [ ] 2.12 👤 Prueba manual en Telegram: registro, login, `/g`, `/resumen`; otra cuenta de Telegram no puede usar los datos.
