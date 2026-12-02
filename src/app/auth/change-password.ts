@@ -31,6 +31,7 @@ export async function applyNewPassword(
 ): Promise<void> {
   await deps.users.updatePassword(input.userId, input.password);
   await deps.sessions.revokeAll(input.telegramUserId, deps.now(), input.sessionId);
+  await deps.webSessions.revokeAllForUser(input.userId, deps.now());
 }
 
 /** Hash a new password so the confirmation step can compare without keeping the plaintext. */

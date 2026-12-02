@@ -1,6 +1,6 @@
 import type { Config } from "../../env";
 import type { PasswordHash } from "../../infra/crypto/password";
-import type { AuthAttemptsRepo, SessionsRepo, UsersRepo } from "../ports";
+import type { AuthAttemptsRepo, SessionsRepo, UsersRepo, WebSessionsRepo } from "../ports";
 
 export interface PasswordHasher {
   hash(password: string, iterations: number): Promise<PasswordHash>;
@@ -10,6 +10,7 @@ export interface PasswordHasher {
 export interface AuthDeps {
   users: UsersRepo;
   sessions: SessionsRepo;
+  webSessions: WebSessionsRepo;
   attempts: AuthAttemptsRepo;
   hasher: PasswordHasher;
   config: Pick<

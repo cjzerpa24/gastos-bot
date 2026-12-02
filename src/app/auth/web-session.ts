@@ -1,0 +1,75 @@
+import type { Identifier } from "../../domain/credentials";
+import { err, ok, type Result } from "../../domain/result";
+import type { AuthDeps } from "./deps";
+import type { LoginError } from "./login";
+import { DUMMY_PASSWORD } from "./login";
+import { checkLock, idKey, recordAttempt } from "./rate-limit";
+import { sessionExpiry } from "./session";
+
+/** Web dashboard sessions (PLAN Fase 7): cookie token, SHA-256 stored, independent from the bot. */
+
+export const ipKey = (ip: string) => `ip:${ip}`;
+
+const TOKEN_BYTES = 32;
+
+function base64url(bytes: Uint8Array): string {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export async function hashToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export interface WebLogin {
+  token: string;
+  expiresAt: Date;
+  userId: number;
+}
+
+export async function webLogin(
+  deps: AuthDeps,
+  input: { identifier: Identifier; password: string; ip: string },
+): Promise<Result<WebLogin, LoginError>> {
+  const now = deps.now();
+  const keys = [ipKey(input.ip), idKey(input.identifier)];
+  const lock = await checkLock(deps.attempts, keys, now);
+  if (lock) return err({ kind: "locked", until: lock });
+
+  const user =
+    input.identifier.kind === "email"
+      ? await deps.users.findByEmail(input.identifier.value)
+      : await deps.users.findByPhone(input.identifier.value);
+  const valid = await deps.hasher.verify(
+    input.password,
+    user?.password ?? { ...DUMMY_PASSWORD, iterations: deps.config.pbkdf2Iterations },
+  );
+  if (!user || !valid) {
+    await recordAttempt(deps.attempts, keys, false, now);
+    const lockedNow = await checkLock(deps.attempts, keys, now);
+    return err(lockedNow ? { kind: "locked", until: lockedNow } : { kind: "invalid_credentials" });
+  }
+
+  await recordAttempt(deps.attempts, keys, true, now);
+  const token = base64url(crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)));
+  const expiresAt = sessionExpiry(deps, now);
+  await deps.webSessions.create({ tokenHash: await hashToken(token), userId: user.id, expiresAt });
+  return ok({ token, expiresAt, userId: user.id });
+}
+
+export async function getWebSession(
+  deps: Pick<AuthDeps, "webSessions" | "now">,
+  token: string,
+): Promise<{ userId: number } | null> {
+  if (!token) return null;
+  return deps.webSessions.findActive(await hashToken(token), deps.now());
+}
+
+export async function webLogout(
+  deps: Pick<AuthDeps, "webSessions" | "now">,
+  token: string,
+): Promise<void> {
+  if (token) await deps.webSessions.revoke(await hashToken(token), deps.now());
+}

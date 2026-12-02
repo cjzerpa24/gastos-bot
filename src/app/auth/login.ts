@@ -7,8 +7,10 @@ import { createSession, type ActiveSession } from "./session";
 export type LoginError = { kind: "locked"; until: Date } | { kind: "invalid_credentials" };
 
 /** Fixed dummy hash so a missing user costs the same PBKDF2 work as a real one. */
-const DUMMY_SALT = "AAAAAAAAAAAAAAAAAAAAAA==";
-const DUMMY_HASH = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+export const DUMMY_PASSWORD = {
+  salt: "AAAAAAAAAAAAAAAAAAAAAA==",
+  hash: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+};
 
 export function loginLock(
   deps: Pick<AuthDeps, "attempts" | "now">,
@@ -36,11 +38,7 @@ export async function login(
 
   const valid = await deps.hasher.verify(
     input.password,
-    user?.password ?? {
-      hash: DUMMY_HASH,
-      salt: DUMMY_SALT,
-      iterations: deps.config.pbkdf2Iterations,
-    },
+    user?.password ?? { ...DUMMY_PASSWORD, iterations: deps.config.pbkdf2Iterations },
   );
 
   // The account is bound to the Telegram account that registered it.

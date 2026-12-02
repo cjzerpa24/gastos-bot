@@ -23,11 +23,12 @@ export async function monthlyReports(
 
 /** Daily cleanup of expired sessions, old auth attempts and expired flows. */
 export async function cleanup(
-  deps: Pick<AppDeps, "sessions" | "attempts" | "conversations" | "now">,
+  deps: Pick<AppDeps, "sessions" | "webSessions" | "attempts" | "conversations" | "now">,
 ) {
   const now = deps.now();
   return {
     sessions: await deps.sessions.deleteExpired(now),
+    webSessions: await deps.webSessions.deleteExpired(now),
     attempts: await deps.attempts.deleteOlderThan(new Date(now.getTime() - ATTEMPTS_RETENTION_MS)),
     conversations: await deps.conversations.deleteExpired(now),
   };
