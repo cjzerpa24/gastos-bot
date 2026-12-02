@@ -8,7 +8,7 @@
   ≥ 99 % en líneas y de `app/auth/` al 100 %). Ninguna fase se cerró formalmente porque quedan:
   H1–H3 (secretos del bot), 1.9 (medir CPU,
   ⚠️; una prueba previa en Node da ~17 ms por PBKDF2 de 100000 iteraciones, ver Riesgos),
-  2.11 (deploy ⚠️), 2.12 (prueba manual 👤) y 4.5 (secretos de GitHub 👤). La fase 6 es
+  2.12 (prueba manual 👤) y 4.5 (secretos de GitHub 👤). La fase 6 es
   opcional y no se empezó.
 
 ## Decisiones
@@ -29,7 +29,7 @@
 - 2026-12-02 — El CSV neutraliza celdas que empiezan con `= + - @` (inyección de fórmulas) anteponiendo `'`.
 - 2026-12-02 — 0.3 hecha: D1 `gastos` creada en Cloudflare (región ENAM); `wrangler.jsonc` usa su `database_id` real (los tests siguen usando D1 local).
 - 2026-12-02 — Node mínimo 22.12 (no 20): Wrangler 4 se niega a correr en Node 20. Se actualizaron `engines`, README y CLAUDE.md, y se agregó `.nvmrc`. CI ya usaba Node 22.
-- 2026-12-02 — Primer deploy en https://gastos-bot.cjzerpa24.workers.dev (lo corrió el humano desde su máquina; migraciones remotas aplicadas). `workers_dev: true` explícito y `preview_urls: false` (no se usan URLs de preview). Falta `webhook:set` para cerrar 2.11.
+- 2026-12-02 — Primer deploy en https://gastos-bot.cjzerpa24.workers.dev (lo corrió el humano desde su máquina; migraciones remotas aplicadas). `workers_dev: true` explícito y `preview_urls: false` (no se usan URLs de preview). `webhook:set` hecho (bot @gastos_usd_ves_bot); 2.11 cerrada.
 
 ---
 
@@ -363,7 +363,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [x] 2.8 Comando `/tasa`.
 - [x] 2.9 `domain/summary.ts`, `app/expenses/monthly-summary.ts` y `/resumen` con el formato de §6.
 - [x] 2.10 Test de aislamiento: el usuario A no ve ni modifica gastos ni tasas del usuario B.
-- [ ] 2.11 ⚠️ Deploy: 👤 el humano ejecuta `wrangler secret put` para cada secreto; Claude corre `db:migrate:remote`, `deploy` y `webhook:set` tras su confirmación.
+- [x] 2.11 ⚠️ Deploy: 👤 el humano ejecuta `wrangler secret put` para cada secreto; Claude corre `db:migrate:remote`, `deploy` y `webhook:set` tras su confirmación.
 - [ ] 2.12 👤 Prueba manual en Telegram: registro, login, `/g`, `/resumen`; otra cuenta de Telegram no puede usar los datos.
 
 **Aceptación:** flujo completo en producción. `wrangler tail` sin errores durante la prueba.
