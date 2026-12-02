@@ -1,0 +1,42 @@
+{
+  "name": "gastos-bot",
+  "version": "1.0.0",
+  "description": "Telegram bot to track expenses in USD/VES on Cloudflare Workers + D1",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "db:migrate:local": "wrangler d1 migrations apply gastos --local",
+    "db:migrate:remote": "wrangler d1 migrations apply gastos --remote",
+    "deploy": "wrangler deploy",
+    "webhook:set": "tsx --env-file=.dev.vars scripts/set-webhook.ts",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "grammy": "^1.48.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.2",
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-istanbul": "^4.1.12",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.170.0"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,6 @@
+node_modules
+.wrangler
+coverage
+package-lock.json
+docs/PLAN.md
+CLAUDE.md
