@@ -366,7 +366,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [x] 4.1 Handler `scheduled`: según la expresión cron, ejecutar el resumen mensual o la limpieza más el recordatorio de tasa.
 - [x] 4.2 `/recordatorio on|off` (columna nueva en una migración `0002`).
 - [x] 4.3 `/exportar` en CSV con `sendDocument` (`InputFile` desde `Uint8Array`).
-- [ ] 4.4 GitHub Actions: en cada PR → typecheck, lint, test; en push a `main` → `db:migrate:remote` y `deploy`.
+- [x] 4.4 GitHub Actions: en cada PR → typecheck, lint, test; en push a `main` → `db:migrate:remote` y `deploy`.
 - [ ] 4.5 👤 Configurar los secretos de GitHub `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`.
 
 ### Fase 5 — Mini App
