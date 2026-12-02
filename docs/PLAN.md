@@ -341,7 +341,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [x] 2.1 `domain/money.ts`: conversiones y formato USD/VES. Con tests.
 - [x] 2.2 `domain/parse-amount.ts`: tabla de casos de §5. Con tests.
 - [x] 2.3 `domain/catalog.ts`: alias, acentos, prefijos únicos, `@efectivo` según moneda. Con tests.
-- [ ] 2.4 `domain/dates.ts`: hoy y ayer en Caracas, rango de un mes, parseo de `d=`. Con tests (incluye las 23:30 de Caracas, que ya son el día siguiente en UTC).
+- [x] 2.4 `domain/dates.ts`: hoy y ayer en Caracas, rango de un mes, parseo de `d=`. Con tests (incluye las 23:30 de Caracas, que ya son el día siguiente en UTC).
 - [ ] 2.5 `domain/parse-expense.ts`: ≥ 25 casos. En esta fase `#` y `@` son obligatorios; si faltan, error con un ejemplo.
 - [ ] 2.6 Repos D1 de expenses y rates, más `app/rates/resolve-rate.ts`. Con tests.
 - [ ] 2.7 `app/expenses/register-expense.ts` y el comando `/g` con la confirmación de §5.
