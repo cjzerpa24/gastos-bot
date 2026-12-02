@@ -373,7 +373,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 
 - [x] 5.1 `miniapp/init-data.ts`: validación HMAC (`secret = HMAC_SHA256(key="WebAppData", msg=BOT_TOKEN)`), `auth_date` < 24 h. Tests con vectores generados en el propio test.
 - [x] 5.2 API: `GET /api/catalog`, `GET /api/summary?month=`, `GET /api/expenses?month=`, `POST /api/expenses` (reutiliza `register-expense`). Cada endpoint exige initData válido y sesión activa.
-- [ ] 5.3 `public/`: formulario (monto, moneda, tasa sugerida, descripción, categoría, método, estado, fecha, nota), pestaña de resumen con barras por categoría (SVG propio, sin librerías) y lista de gastos recientes. Usar las variables de tema de Telegram.
+- [x] 5.3 `public/`: formulario (monto, moneda, tasa sugerida, descripción, categoría, método, estado, fecha, nota), pestaña de resumen con barras por categoría (SVG propio, sin librerías) y lista de gastos recientes. Usar las variables de tema de Telegram.
 - [ ] 5.4 Comando `/app` y `setChatMenuButton` con `web_app`.
 
 ### Fase 6 — Opcional
