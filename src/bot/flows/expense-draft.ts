@@ -2,11 +2,10 @@ import type { InlineKeyboard } from "grammy";
 import { registerExpense } from "../../app/expenses/register-expense";
 import {
   byCode,
-  CATEGORIES,
   findCategory,
   findPaymentMethod,
-  PAYMENT_METHODS,
   STATUSES,
+  type Catalog,
   type CatalogEntry,
   type LookupError,
   type Status,
@@ -14,7 +13,7 @@ import {
 import { formatDate } from "../../domain/dates";
 import { formatMoney, type Currency } from "../../domain/money";
 import { looksLikeExpense, type ParsedExpense } from "../../domain/parse-expense";
-import { clearFlow, setFlow, type BotContext } from "../context";
+import { clearFlow, setFlow, userCatalog, type BotContext } from "../context";
 import { expenseConfirmation, noRateMessage } from "../format-expenses";
 import { categoryKeyboard, confirmationKeyboard, methodKeyboard } from "../keyboards";
 
@@ -116,18 +115,18 @@ function issueOf(r: { ok: true } | { ok: false; error: LookupError }): LookupErr
   return r.ok ? null : r.error;
 }
 
-export function draftPrompt(d: DraftData): Prompt | null {
+export function draftPrompt(d: DraftData, catalog: Catalog): Prompt | null {
   const issues = {
-    category: d.categoryInput ? issueOf(findCategory(d.categoryInput)) : null,
-    method: d.methodInput ? issueOf(findPaymentMethod(d.methodInput, d.currency)) : null,
+    category: d.categoryInput ? issueOf(findCategory(d.categoryInput, catalog)) : null,
+    method: d.methodInput ? issueOf(findPaymentMethod(d.methodInput, d.currency, catalog)) : null,
   };
   if (!d.category) {
-    const c = choices("categoría", CATEGORIES, issues.category, categoryKeyboard);
+    const c = choices("categoría", catalog.categories, issues.category, categoryKeyboard);
     return { text: `${header(d)}\n${c.question}`, keyboard: c.keyboard };
   }
   if (!d.method) {
-    const m = choices("método de pago", PAYMENT_METHODS, issues.method, methodKeyboard);
-    const cat = byCode(CATEGORIES, d.category)?.name ?? "";
+    const m = choices("método de pago", catalog.methods, issues.method, methodKeyboard);
+    const cat = byCode(catalog.categories, d.category)?.name ?? "";
     return { text: `${header(d)} · ${cat}\n${m.question}`, keyboard: m.keyboard };
   }
   return null;
@@ -144,8 +143,10 @@ export async function finalizeDraft(
   d: DraftData,
 ): Promise<{ text: string; keyboard?: InlineKeyboard }> {
   const session = ctx.app.session;
-  const category = d.category ? byCode(CATEGORIES, d.category) : undefined;
-  const method = d.method ? byCode(PAYMENT_METHODS, d.method) : undefined;
+  const catalog = await userCatalog(ctx);
+  // An own item deleted while the draft was open no longer resolves: the draft expires.
+  const category = d.category ? byCode(catalog.categories, d.category) : undefined;
+  const method = d.method ? byCode(catalog.methods, d.method) : undefined;
   await clearFlow(ctx);
   if (!session || !category || !method)
     return { text: "⌛ El borrador venció. Envía el gasto de nuevo." };
@@ -173,14 +174,15 @@ export async function handleDraftStep(
     return;
   }
   const raw = text.replace(/^[#@]/, "");
+  const catalog = await userCatalog(ctx);
   if (step === "category") {
-    const c = findCategory(raw);
+    const c = findCategory(raw, catalog);
     if (c.ok) d.category = c.value.code;
   } else {
-    const m = findPaymentMethod(raw, d.currency);
+    const m = findPaymentMethod(raw, d.currency, catalog);
     if (m.ok) d.method = m.value.code;
   }
-  const prompt = draftPrompt(d);
+  const prompt = draftPrompt(d, catalog);
   if (!prompt) {
     const done = await finalizeDraft(ctx, d);
     await ctx.reply(done.text, done.keyboard ? { reply_markup: done.keyboard } : {});

@@ -1,8 +1,8 @@
 import type { Bot } from "grammy";
 import { changeStatus, undoExpense } from "../app/expenses/manage-expenses";
-import { byCode, CATEGORIES, PAYMENT_METHODS } from "../domain/catalog";
+import { byCode } from "../domain/catalog";
 import { confirmDelete } from "./commands/manage";
-import { clearFlow, type BotContext } from "./context";
+import { clearFlow, userCatalog, type BotContext } from "./context";
 import {
   DRAFT_FLOW,
   draftPrompt,
@@ -28,7 +28,7 @@ async function currentDraft(ctx: BotContext): Promise<DraftData | null> {
 
 async function advance(ctx: BotContext, d: DraftData): Promise<void> {
   await ctx.answerCallbackQuery();
-  const prompt = draftPrompt(d);
+  const prompt = draftPrompt(d, await userCatalog(ctx));
   if (prompt) {
     await saveDraft(ctx, d);
     await ctx.editMessageText(prompt.text, { reply_markup: prompt.keyboard });
@@ -39,17 +39,19 @@ async function advance(ctx: BotContext, d: DraftData): Promise<void> {
 }
 
 export function registerCallbacks(bot: Bot<BotContext>): void {
-  bot.callbackQuery(/^dc:(c\d+)$/, async (ctx) => {
+  bot.callbackQuery(/^dc:(u?c\d+)$/, async (ctx) => {
     const d = await currentDraft(ctx);
     if (!d) return;
-    if (byCode(CATEGORIES, ctx.match[1] ?? "")) d.category = ctx.match[1] ?? null;
+    const { categories } = await userCatalog(ctx);
+    if (byCode(categories, ctx.match[1] ?? "")) d.category = ctx.match[1] ?? null;
     await advance(ctx, d);
   });
 
-  bot.callbackQuery(/^dm:(m\d+)$/, async (ctx) => {
+  bot.callbackQuery(/^dm:(u?m\d+)$/, async (ctx) => {
     const d = await currentDraft(ctx);
     if (!d) return;
-    if (byCode(PAYMENT_METHODS, ctx.match[1] ?? "")) d.method = ctx.match[1] ?? null;
+    const { methods } = await userCatalog(ctx);
+    if (byCode(methods, ctx.match[1] ?? "")) d.method = ctx.match[1] ?? null;
     await advance(ctx, d);
   });
 
@@ -57,10 +59,11 @@ export function registerCallbacks(bot: Bot<BotContext>): void {
     const d = await currentDraft(ctx);
     if (!d) return;
     await ctx.answerCallbackQuery();
+    const catalog = await userCatalog(ctx);
     const kb =
       ctx.callbackQuery.data === "dca"
-        ? categoryKeyboard(CATEGORIES, false)
-        : methodKeyboard(PAYMENT_METHODS, false);
+        ? categoryKeyboard(catalog.categories, false)
+        : methodKeyboard(catalog.methods, false);
     await ctx.editMessageReplyMarkup({ reply_markup: kb });
   });
 

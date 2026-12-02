@@ -1,3 +1,4 @@
+import type { CatalogKind, CustomItem } from "../domain/catalog";
 import type { PasswordHash } from "../infra/crypto/password";
 
 /** Repository interfaces used by the use cases. D1 implementations live in src/infra/d1. */
@@ -142,4 +143,15 @@ export interface RatesRepo {
   latestBetween(userId: number, from: string, to: string): Promise<RateRecord | null>;
   /** Most recent rate on or before `date`. */
   latestOnOrBefore(userId: number, date: string): Promise<RateRecord | null>;
+}
+
+export interface CatalogRepo {
+  /** The user's own categories and methods, oldest first. */
+  listCustom(userId: number): Promise<CustomItem[]>;
+  /** Codes of base items the user hid. */
+  listHidden(userId: number): Promise<string[]>;
+  /** Null when the user already has an item of that kind with the same compact name. */
+  addCustom(userId: number, kind: CatalogKind, name: string): Promise<CustomItem | null>;
+  deleteCustom(userId: number, id: number): Promise<boolean>;
+  setHidden(userId: number, code: string, hidden: boolean): Promise<void>;
 }

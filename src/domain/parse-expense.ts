@@ -3,6 +3,7 @@ import {
   findPaymentMethod,
   findStatus,
   normalize,
+  type Catalog,
   type CatalogEntry,
   type LookupError,
   type Status,
@@ -66,6 +67,8 @@ export const MAX_NOTE = 500;
 export interface ParseOptions {
   /** PLAN §5 phase 2: `#` and `@` are mandatory. From phase 3 a draft asks for them. */
   requireCategoryAndMethod: boolean;
+  /** The user's catalog (base items minus hidden, plus their own). Defaults to the base lists. */
+  catalog?: Catalog;
 }
 
 function currencyOf(word: string): Currency | undefined {
@@ -182,7 +185,7 @@ export function parseExpense(
   let category: CatalogEntry | null = null;
   let categoryIssue: LookupError | null = null;
   if (categoryRaw !== null) {
-    const c = findCategory(categoryRaw);
+    const c = findCategory(categoryRaw, opts.catalog);
     if (c.ok) category = c.value;
     else if (strict) return err({ kind: "category", error: c.error });
     else categoryIssue = c.error;
@@ -190,7 +193,7 @@ export function parseExpense(
   let method: CatalogEntry | null = null;
   let methodIssue: LookupError | null = null;
   if (methodRaw !== null) {
-    const m = findPaymentMethod(methodRaw, currency);
+    const m = findPaymentMethod(methodRaw, currency, opts.catalog);
     if (m.ok) method = m.value;
     else if (strict) return err({ kind: "method", error: m.error });
     else methodIssue = m.error;

@@ -4,7 +4,7 @@ import { currentRate, saveRate } from "../../app/rates/set-rate";
 import { parseDate, parseMonthArg, todayCaracas } from "../../domain/dates";
 import { parseRate } from "../../domain/parse-amount";
 import { parseExpense } from "../../domain/parse-expense";
-import type { BotContext } from "../context";
+import { userCatalog, type BotContext } from "../context";
 import { draftPrompt, finalizeDraft, saveDraft, toDraftData } from "../flows/expense-draft";
 import {
   invalidMonth,
@@ -27,9 +27,13 @@ export async function expenseCommand(ctx: BotContext, text = commandArgs(ctx)): 
   const session = ctx.app.session;
   if (!session) return;
   const now = ctx.app.deps.now();
-  const parsed = parseExpense(text, now, todayCaracas(now), { requireCategoryAndMethod: false });
+  const catalog = await userCatalog(ctx);
+  const parsed = parseExpense(text, now, todayCaracas(now), {
+    requireCategoryAndMethod: false,
+    catalog,
+  });
   if (!parsed.ok) {
-    await ctx.reply(parseErrorMessage(parsed.error));
+    await ctx.reply(parseErrorMessage(parsed.error, catalog));
     return;
   }
   const p = parsed.value;
@@ -42,7 +46,7 @@ export async function expenseCommand(ctx: BotContext, text = commandArgs(ctx)): 
     }
   }
   const draft = toDraftData(p);
-  const prompt = draftPrompt(draft);
+  const prompt = draftPrompt(draft, catalog);
   if (prompt) {
     await saveDraft(ctx, draft);
     await ctx.reply(prompt.text, { reply_markup: prompt.keyboard });

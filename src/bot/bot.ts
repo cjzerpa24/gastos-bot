@@ -18,6 +18,7 @@ import { exportCommand } from "./commands/export";
 import { makeAppCommand } from "./commands/app";
 import { registerCallbacks } from "./callbacks";
 import { looksLikeExpense } from "../domain/parse-expense";
+import { categoriesCommand, methodsCommand } from "./commands/catalog";
 import { DRAFT_FLOW, handleDraftStep } from "./flows/expense-draft";
 import { registerFlow } from "./flows";
 import type { BotContext } from "./context";
@@ -76,6 +77,8 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("estado", statusCommand);
   bot.command("recordatorio", reminderCommand);
   bot.command("exportar", exportCommand);
+  bot.command("categorias", categoriesCommand);
+  bot.command("metodos", methodsCommand);
   bot.command("app", makeAppCommand(opts.publicUrl ?? (() => undefined)));
   registerCallbacks(bot);
 

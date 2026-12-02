@@ -66,6 +66,7 @@ Después, cada push a `main` corre los checks, las migraciones remotas y el depl
 /tasa 305,50                    guardar la tasa de hoy
 /resumen [AAAA-MM | MM | anterior]
 /ultimos · /borrar 42 · /estado 42 pendiente · /exportar · /recordatorio off · /app
+/categorias · /metodos          ver la lista; agregar Mascotas · ocultar Viajes · mostrar · borrar
 ```
 
 ## Clave olvidada (reset manual por el admin) ⚠️

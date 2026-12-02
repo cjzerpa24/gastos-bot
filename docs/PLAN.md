@@ -31,6 +31,7 @@
 - 2026-12-02 — Primer deploy en https://gastos-bot.cjzerpa24.workers.dev (lo corrió el humano desde su máquina; migraciones remotas aplicadas). `workers_dev: true` explícito y `preview_urls: false` (no se usan URLs de preview). `webhook:set` hecho (bot @gastos_usd_ves_bot); 2.11 cerrada.
 - 2026-12-02 — 1.9: el login usa 37 ms de CPU con 100000 iteraciones (pasa hoy; el plan gratis tolera picos ocasionales). El humano decidió mantener 100000 y vigilar. Si aparecen errores `exceededCpu` en `wrangler tail` o en las métricas, bajar `PBKDF2_ITERATIONS` (~20000) y agregar re-hash al hacer login, o pasar a Workers Paid.
 - 2026-12-02 — `/tasa` con valor completa los gastos de esa misma fecha que se guardaron sin tasa (USD sin `amount_ves_cents`). Los que ya tienen tasa no se tocan, y cambiar la tasa después no reescribe los ya completados. Pedido por el humano tras registrar un gasto con `d=ayer` sin tasa de ese día.
+- 2026-12-02 — Listas propias (pedido del humano): la lista base sigue idéntica a la plantilla Excel para todos, pero cada usuario puede agregar categorías/métodos propios, ocultar los base que no usa y borrar los propios; los base no se renombran ni se borran (así los gastos viejos y el Excel siguen coherentes). Se gestiona por comandos (`/categorias`, `/metodos`), sin pantalla nueva en la Mini App. Contradice "Catálogos idénticos a la plantilla Excel" de CLAUDE.md solo para los ítems agregados por cada usuario.
 
 ---
 
@@ -218,6 +219,20 @@ Coincidencia: minúsculas, sin acentos; se acepta el alias exacto o un prefijo �
 
 **Estados** (`!alias`): `!pagado` (por defecto), `!pendiente`, `!parcial`, `!anulado`.
 
+**Listas propias por usuario** (migración `0003`, ver Decisiones): la lista base de arriba es igual
+para todos y no se renombra. Cada usuario puede:
+
+- agregar sus categorías y métodos (`/categorias agregar Mascotas`, `/metodos agregar Kontigo`):
+  nombre de 2 a 40 caracteres (letras, números, espacios y `. , / ( ) & + ' -`), alias = nombre
+  compacto sin acentos ni espacios, máximo 30 por tipo, sin chocar con un nombre o alias existente;
+  códigos `uc<id>` / `um<id>` para `callback_data`;
+- ocultar ítems base que no usa (`ocultar` / `mostrar`): no salen en botones, Mini App ni `/g`;
+- borrar sus ítems propios (`borrar`). Los gastos guardan el nombre, así que conservan el texto.
+
+Siempre queda al menos un ítem visible por tipo. Tablas: `custom_catalog_items`
+(`user_id, kind, name, name_key`, único por `user_id, kind, name_key`) y `hidden_catalog_items`
+(`user_id, code`).
+
 ## 5. Gramática de `/g`
 
 ```
@@ -279,6 +294,8 @@ categoría desconocida, dos `#`, fecha inválida, `t=0`.
 | `/borrar <id>` | Sí | Pide confirmación con botón y luego borra |
 | `/estado <id> <estado>` | Sí | Cambia el estado |
 | `/exportar [YYYY-MM]` | Sí | CSV (Fase 4) |
+| `/categorias [agregar\|ocultar\|mostrar\|borrar <nombre>]` | Sí | Lista las categorías con sus `#alias`; cambia la lista propia (§4) |
+| `/metodos [agregar\|ocultar\|mostrar\|borrar <nombre>]` | Sí | Igual, para métodos de pago (`@alias`) |
 | `/app` | Sí | Abre la Mini App (Fase 5) |
 
 **Formato de `/resumen`**
@@ -377,6 +394,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [x] 3.3 `/ultimos`, `/borrar` (con confirmación), `/estado`.
 - [x] 3.4 Mensaje sin comando que empieza con un número → `/g`.
 - [x] 3.5 Categoría o método desconocido → "¿Quisiste decir…?" con botones (distancia de Levenshtein ≤ 2).
+- [x] 3.6 `/categorias` y `/metodos`: ver la lista con alias; agregar ítems propios, ocultar/mostrar los base, borrar los propios. Se usan en `/g`, botones y Mini App (migración `0003`).
 
 ### Fase 4 — Automatización
 

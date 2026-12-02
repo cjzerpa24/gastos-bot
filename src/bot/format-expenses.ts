@@ -1,7 +1,7 @@
 import type { MonthlySummaryResult } from "../app/expenses/monthly-summary";
 import type { ExpenseRecord } from "../app/ports";
 import type { ResolvedRate } from "../app/rates/resolve-rate";
-import { CATEGORIES, PAYMENT_METHODS, type LookupError } from "../domain/catalog";
+import { BASE_CATALOG, type Catalog, type LookupError } from "../domain/catalog";
 import { formatDate, formatDayMonth, monthLabel, monthName } from "../domain/dates";
 import { formatMoney, formatRate, formatUsd, formatVes } from "../domain/money";
 import type { AmountError } from "../domain/parse-amount";
@@ -33,20 +33,21 @@ function lookupErrorText(what: "categoría" | "método de pago" | "estado", e: L
   return `No conozco ${what === "categoría" ? "la categoría" : what === "estado" ? "el estado" : "el método de pago"} “${e.input}”.`;
 }
 
-export function categoriesHelp(): string {
-  return CATEGORIES.map((c) => `• ${c.name}: ${c.aliases.map((a) => `#${a}`).join(" ")}`).join(
-    "\n",
-  );
+export function categoriesHelp(catalog: Catalog = BASE_CATALOG): string {
+  return catalog.categories
+    .map((c) => `• ${c.name}: ${c.aliases.map((a) => `#${a}`).join(" ")}`)
+    .join("\n");
 }
 
-export function methodsHelp(): string {
+export function methodsHelp(catalog: Catalog = BASE_CATALOG): string {
+  const cash = catalog.methods.some((m) => m.code === "m1" || m.code === "m2");
   return [
-    "• @efectivo (USD o Bs. según la moneda)",
-    ...PAYMENT_METHODS.map((m) => `• ${m.name}: ${m.aliases.map((a) => `@${a}`).join(" ")}`),
+    ...(cash ? ["• @efectivo (USD o Bs. según la moneda)"] : []),
+    ...catalog.methods.map((m) => `• ${m.name}: ${m.aliases.map((a) => `@${a}`).join(" ")}`),
   ].join("\n");
 }
 
-export function parseErrorMessage(e: ExpenseParseError): string {
+export function parseErrorMessage(e: ExpenseParseError, catalog: Catalog = BASE_CATALOG): string {
   const lead = "❌ ";
   switch (e.kind) {
     case "missing_amount":
@@ -66,9 +67,9 @@ export function parseErrorMessage(e: ExpenseParseError): string {
     case "empty_token":
       return `${lead}Falta el valor después de ${e.token}. ${EX}`;
     case "category":
-      return `${lead}${lookupErrorText("categoría", e.error)}\n\nCategorías:\n${categoriesHelp()}`;
+      return `${lead}${lookupErrorText("categoría", e.error)}\n\nCategorías:\n${categoriesHelp(catalog)}`;
     case "method":
-      return `${lead}${lookupErrorText("método de pago", e.error)}\n\nMétodos:\n${methodsHelp()}`;
+      return `${lead}${lookupErrorText("método de pago", e.error)}\n\nMétodos:\n${methodsHelp(catalog)}`;
     case "status":
       return `${lead}${lookupErrorText("estado", e.error)} Usa !pagado, !pendiente, !parcial o !anulado.`;
     case "invalid_date":
@@ -76,9 +77,9 @@ export function parseErrorMessage(e: ExpenseParseError): string {
     case "rate":
       return `${lead}Tasa inválida: ${amountErrorText(e.error).replace("El monto", "La tasa")} Ejemplo: t=305,50`;
     case "missing_category":
-      return `${lead}Falta la categoría (#). ${EX}\n\nCategorías:\n${categoriesHelp()}`;
+      return `${lead}Falta la categoría (#). ${EX}\n\nCategorías:\n${categoriesHelp(catalog)}`;
     case "missing_method":
-      return `${lead}Falta el método de pago (@). ${EX}\n\nMétodos:\n${methodsHelp()}`;
+      return `${lead}Falta el método de pago (@). ${EX}\n\nMétodos:\n${methodsHelp(catalog)}`;
   }
 }
 

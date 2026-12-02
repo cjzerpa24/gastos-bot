@@ -1,7 +1,9 @@
 import type { Context } from "grammy";
+import { loadCatalog } from "../app/catalog/user-catalog";
 import type { ActiveSession } from "../app/auth/session";
 import type { AppDeps } from "../app/deps";
 import type { Conversation } from "../app/ports";
+import { BASE_CATALOG, type Catalog } from "../domain/catalog";
 
 export interface AppState {
   deps: AppDeps;
@@ -9,11 +11,21 @@ export interface AppState {
   session: ActiveSession | null;
   /** Non-expired multi-step flow in progress, if any. */
   conversation: Conversation | null;
+  /** The user's catalog, loaded on first use within this update. */
+  catalog?: Catalog;
 }
 
 export type BotContext = Context & { app: AppState };
 
 export const FLOW_TTL_MS = 10 * 60_000;
+
+/** Categories and payment methods of the logged-in user (base lists if there is no session). */
+export async function userCatalog(ctx: BotContext): Promise<Catalog> {
+  const session = ctx.app.session;
+  if (!session) return BASE_CATALOG;
+  ctx.app.catalog ??= await loadCatalog(ctx.app.deps.catalog, session.userId);
+  return ctx.app.catalog;
+}
 
 export async function setFlow(
   ctx: BotContext,

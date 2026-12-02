@@ -3,7 +3,8 @@ import type { AppDeps } from "../app/deps";
 import { monthlySummary } from "../app/expenses/monthly-summary";
 import { registerExpense } from "../app/expenses/register-expense";
 import { currentRate } from "../app/rates/set-rate";
-import { byCode, CATEGORIES, PAYMENT_METHODS, STATUSES, type Status } from "../domain/catalog";
+import { loadCatalog } from "../app/catalog/user-catalog";
+import { byCode, STATUSES, type Catalog, type Status } from "../domain/catalog";
 import {
   currentMonth,
   monthLabel,
@@ -44,10 +45,10 @@ async function authenticate(
   return session;
 }
 
-function catalogPayload() {
+function catalogPayload(catalog: Catalog) {
   return {
-    categories: CATEGORIES.map((c) => ({ code: c.code, name: c.name })),
-    methods: PAYMENT_METHODS.map((m) => ({ code: m.code, name: m.name })),
+    categories: catalog.categories.map((c) => ({ code: c.code, name: c.name })),
+    methods: catalog.methods.map((m) => ({ code: m.code, name: m.name })),
     statuses: STATUSES,
   };
 }
@@ -98,9 +99,10 @@ async function createExpense(request: Request, deps: AppDeps, session: ActiveSes
   if (!description || description.length > MAX_DESCRIPTION) {
     return fail(400, "La descripción es obligatoria (máximo 200 caracteres).");
   }
-  const category = byCode(CATEGORIES, str(body.category));
+  const catalog = await loadCatalog(deps.catalog, session.userId);
+  const category = byCode(catalog.categories, str(body.category));
   if (!category) return fail(400, "Elige una categoría.");
-  const method = byCode(PAYMENT_METHODS, str(body.method));
+  const method = byCode(catalog.methods, str(body.method));
   if (!method) return fail(400, "Elige un método de pago.");
   const status = (str(body.status) || "Pagado") as Status;
   if (!STATUSES.includes(status)) return fail(400, "Estado inválido.");
@@ -137,9 +139,12 @@ export async function handleApi(
     switch (route) {
       case "GET /api/catalog": {
         const today = todayCaracas(now);
-        const rate = await currentRate(deps.rates, session.userId, today);
+        const [rate, catalog] = await Promise.all([
+          currentRate(deps.rates, session.userId, today),
+          loadCatalog(deps.catalog, session.userId),
+        ]);
         return json({
-          ...catalogPayload(),
+          ...catalogPayload(catalog),
           today,
           month: currentMonth(now),
           rate: rate ? { rateMilli: rate.rateMilli, rateDate: rate.rateDate } : null,

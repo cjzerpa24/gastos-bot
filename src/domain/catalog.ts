@@ -81,18 +81,104 @@ export function lookup(
   return err({ kind: "unknown", input: raw, suggestions: suggest(entries, q) });
 }
 
-export function findCategory(raw: string) {
-  return lookup(CATEGORIES, raw);
+// ---------- per-user catalog (base items minus hidden ones, plus the user's own items)
+
+export type CatalogKind = "category" | "method";
+
+export interface Catalog {
+  categories: readonly CatalogEntry[];
+  methods: readonly CatalogEntry[];
+}
+
+export const BASE_CATALOG: Catalog = { categories: CATEGORIES, methods: PAYMENT_METHODS };
+
+export interface CustomItem {
+  id: number;
+  kind: CatalogKind;
+  name: string;
+}
+
+export const MAX_CUSTOM_ITEMS = 30;
+export const CATALOG_NAME_MIN = 2;
+export const CATALOG_NAME_MAX = 40;
+
+/** Name without accents, spaces or punctuation: `Gastos médicos` → `gastosmedicos`. */
+export function compactName(name: string): string {
+  return normalize(name).replace(/[^a-z0-9]/g, "");
+}
+
+/** Custom items get codes `uc<id>` / `um<id>` so they never collide with base codes. */
+export function customEntry(kind: CatalogKind, id: number, name: string): CatalogEntry {
+  return { code: `${kind === "category" ? "uc" : "um"}${id}`, name, aliases: [compactName(name)] };
+}
+
+export const isCustomCode = (code: string) => /^u[cm]\d+$/.test(code);
+
+export function buildCatalog(custom: readonly CustomItem[], hidden: readonly string[]): Catalog {
+  const visible = (e: CatalogEntry) => !hidden.includes(e.code);
+  const own = (kind: CatalogKind) =>
+    custom.filter((c) => c.kind === kind).map((c) => customEntry(kind, c.id, c.name));
+  return {
+    categories: [...CATEGORIES.filter(visible), ...own("category")],
+    methods: [...PAYMENT_METHODS.filter(visible), ...own("method")],
+  };
+}
+
+export const baseEntries = (kind: CatalogKind) =>
+  kind === "category" ? CATEGORIES : PAYMENT_METHODS;
+export const entriesOf = (catalog: Catalog, kind: CatalogKind) =>
+  kind === "category" ? catalog.categories : catalog.methods;
+
+export type CatalogNameError =
+  { kind: "length" } | { kind: "chars" } | { kind: "duplicate"; existing: string; hidden: boolean };
+
+/**
+ * Validates a new custom item name: 2–40 chars, letters/digits/spaces and `. , / ( ) & + ' -`,
+ * and no clash (by name or alias, ignoring accents/spaces) with the user's items or any base
+ * item, hidden ones included (those should be shown again instead).
+ */
+export function validateCatalogName(
+  raw: string,
+  kind: CatalogKind,
+  catalog: Catalog,
+): Result<string, CatalogNameError> {
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (name.length < CATALOG_NAME_MIN || name.length > CATALOG_NAME_MAX) {
+    return err({ kind: "length" });
+  }
+  if (!/^[\p{L}\p{N} .,/()&+'-]+$/u.test(name) || !/\p{L}/u.test(name)) {
+    return err({ kind: "chars" });
+  }
+  const key = compactName(name);
+  const keys = (e: CatalogEntry) => [compactName(e.name), ...e.aliases];
+  if (kind === "method" && key === "efectivo") {
+    return err({ kind: "duplicate", existing: "@efectivo", hidden: false });
+  }
+  const current = entriesOf(catalog, kind);
+  const clash = [...current, ...baseEntries(kind)].find((e) => keys(e).includes(key));
+  if (clash) {
+    const hidden = !current.some((e) => e.code === clash.code);
+    return err({ kind: "duplicate", existing: clash.name, hidden });
+  }
+  return ok(name);
+}
+
+export function findCategory(raw: string, catalog: Catalog = BASE_CATALOG) {
+  return lookup(catalog.categories, raw);
 }
 
 /** `@efectivo` resolves to Efectivo USD or Efectivo VES depending on the currency. */
-export function findPaymentMethod(raw: string, currency: Currency) {
+export function findPaymentMethod(
+  raw: string,
+  currency: Currency,
+  catalog: Catalog = BASE_CATALOG,
+) {
   if (normalize(raw) === "efectivo") {
     const code = currency === "USD" ? "m1" : "m2";
-    const entry = PAYMENT_METHODS.find((m) => m.code === code);
+    const entry = catalog.methods.find((m) => m.code === code);
     if (entry) return ok(entry);
   }
-  return lookup(PAYMENT_METHODS, raw);
+  return lookup(catalog.methods, raw);
 }
 
 export function findStatus(raw: string): Result<Status, LookupError> {
