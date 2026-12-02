@@ -1,0 +1,45 @@
+import { webhookCallback, type Bot } from "grammy";
+import type { BotContext } from "./bot/context";
+import type { Env } from "./env";
+import { log } from "./log";
+
+export type BotFactory = (env: Env) => Bot<BotContext>;
+type Handler = (request: Request) => Promise<Response>;
+
+/** Builds the Worker handlers. The bot and its webhook handler are cached per isolate. */
+export function createWorker(makeBot: BotFactory) {
+  let webhook: Handler | undefined;
+
+  function getWebhook(env: Env): Handler {
+    webhook ??= webhookCallback(makeBot(env), "cloudflare-mod", {
+      secretToken: env.WEBHOOK_SECRET,
+    });
+    return webhook;
+  }
+
+  return {
+    async fetch(request: Request, env: Env): Promise<Response> {
+      const url = new URL(request.url);
+      if (url.pathname === "/health" && request.method === "GET") {
+        return new Response("ok", { status: 200 });
+      }
+      if (url.pathname === "/webhook") {
+        if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+        // Reject before parsing anything if the secret header is wrong (grammY checks again).
+        if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
+          return new Response("Unauthorized", { status: 401 });
+        }
+        try {
+          return await getWebhook(env)(request);
+        } catch (e) {
+          log.error("webhook_error", { error: e });
+          // 200 so Telegram does not retry an update that crashes deterministically.
+          return new Response("error", { status: 200 });
+        }
+      }
+      if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
+      if (env.ASSETS) return env.ASSETS.fetch(request);
+      return new Response("Not found", { status: 404 });
+    },
+  };
+}

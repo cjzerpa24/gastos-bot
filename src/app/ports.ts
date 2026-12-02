@@ -78,6 +78,8 @@ export interface Conversation<D = Record<string, unknown>> {
 
 export interface ConversationsRepo {
   get(telegramUserId: number, now: Date): Promise<Conversation | null>;
+  /** Like `get` but also returns an expired conversation (to tell the user it expired). */
+  peek(telegramUserId: number): Promise<Conversation | null>;
   set(conversation: Conversation): Promise<void>;
   delete(telegramUserId: number): Promise<void>;
   deleteExpired(now: Date): Promise<number>;

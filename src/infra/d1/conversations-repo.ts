@@ -20,6 +20,16 @@ function parseData(raw: string): Record<string, unknown> {
   }
 }
 
+function toConversation(row: ConversationRow): Conversation {
+  return {
+    telegramUserId: row.telegram_user_id,
+    flow: row.flow,
+    step: row.step,
+    data: parseData(row.data),
+    expiresAt: fromSqlTime(row.expires_at),
+  };
+}
+
 export class D1ConversationsRepo implements ConversationsRepo {
   constructor(private readonly db: D1Database) {}
 
@@ -28,14 +38,15 @@ export class D1ConversationsRepo implements ConversationsRepo {
       .prepare("SELECT * FROM conversations WHERE telegram_user_id = ?1 AND expires_at > ?2")
       .bind(telegramUserId, toSqlTime(now))
       .first<ConversationRow>();
-    if (!row) return null;
-    return {
-      telegramUserId: row.telegram_user_id,
-      flow: row.flow,
-      step: row.step,
-      data: parseData(row.data),
-      expiresAt: fromSqlTime(row.expires_at),
-    };
+    return row ? toConversation(row) : null;
+  }
+
+  async peek(telegramUserId: number): Promise<Conversation | null> {
+    const row = await this.db
+      .prepare("SELECT * FROM conversations WHERE telegram_user_id = ?1")
+      .bind(telegramUserId)
+      .first<ConversationRow>();
+    return row ? toConversation(row) : null;
   }
 
   async set(c: Conversation) {
