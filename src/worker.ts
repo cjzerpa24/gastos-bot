@@ -6,16 +6,18 @@ import { log } from "./log";
 import { handleApi } from "./miniapp/api";
 import { runScheduled } from "./scheduled";
 
-export type BotFactory = (env: Env) => Bot<BotContext>;
+/** `publicUrl` returns the Worker's https origin, learned from the webhook request. */
+export type BotFactory = (env: Env, publicUrl: () => string | undefined) => Bot<BotContext>;
 type Handler = (request: Request) => Promise<Response>;
 
 /** Builds the Worker handlers. The bot and its webhook handler are cached per isolate. */
 export function createWorker(makeBot: BotFactory, makeDeps: (env: Env) => AppDeps) {
   let bot: Bot<BotContext> | undefined;
   let webhook: Handler | undefined;
+  let origin: string | undefined;
 
   function getBot(env: Env): Bot<BotContext> {
-    bot ??= makeBot(env);
+    bot ??= makeBot(env, () => origin);
     return bot;
   }
 
@@ -38,6 +40,7 @@ export function createWorker(makeBot: BotFactory, makeDeps: (env: Env) => AppDep
         if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
           return new Response("Unauthorized", { status: 401 });
         }
+        if (url.protocol === "https:") origin = url.origin;
         try {
           return await getWebhook(env)(request);
         } catch (e) {

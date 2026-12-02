@@ -57,6 +57,9 @@ async function main(): Promise<void> {
   });
   await call(token, "setMyCommands", { commands: COMMANDS, language_code: "es" });
   await call(token, "setMyCommands", { commands: COMMANDS });
+  await call(token, "setChatMenuButton", {
+    menu_button: { type: "web_app", text: "Gastos", web_app: { url: `${publicUrl}/` } },
+  });
   console.log(`Webhook set to ${publicUrl}/webhook`);
 }
 

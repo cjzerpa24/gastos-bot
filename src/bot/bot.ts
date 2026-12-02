@@ -15,6 +15,7 @@ import { expenseCommand, rateCommand, summaryCommand } from "./commands/expenses
 import { deleteCommand, latestCommand, statusCommand } from "./commands/manage";
 import { reminderCommand } from "./commands/reminder";
 import { exportCommand } from "./commands/export";
+import { makeAppCommand } from "./commands/app";
 import { registerCallbacks } from "./callbacks";
 import { looksLikeExpense } from "../domain/parse-expense";
 import { DRAFT_FLOW, handleDraftStep } from "./flows/expense-draft";
@@ -32,6 +33,8 @@ export interface CreateBotOptions {
   botInfo?: BotConfig<BotContext>["botInfo"];
   /** Intercepts Bot API calls (tests never hit the real API). */
   transformer?: Transformer;
+  /** Public https origin of this Worker (for the Mini App button). */
+  publicUrl?: () => string | undefined;
 }
 
 registerFlow(DRAFT_FLOW, {
@@ -73,6 +76,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("estado", statusCommand);
   bot.command("recordatorio", reminderCommand);
   bot.command("exportar", exportCommand);
+  bot.command("app", makeAppCommand(opts.publicUrl ?? (() => undefined)));
   registerCallbacks(bot);
 
   // Steps of multi-step flows.

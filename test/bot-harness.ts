@@ -43,8 +43,9 @@ export function makeHarness(opts: { now?: () => Date } = {}) {
     return Promise.resolve({ ok: true, result } as never);
   };
   const worker = createWorker(
-    (e) =>
+    (e, publicUrl) =>
       createBot({
+        publicUrl,
         token: e.BOT_TOKEN,
         botInfo,
         transformer,

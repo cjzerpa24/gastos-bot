@@ -4,7 +4,8 @@ import { buildDeps } from "./infra/d1/deps";
 import { createWorker } from "./worker";
 
 const worker = createWorker(
-  (env: Env) => createBot({ token: env.BOT_TOKEN, makeDeps: () => buildDeps(env) }),
+  (env: Env, publicUrl) =>
+    createBot({ token: env.BOT_TOKEN, makeDeps: () => buildDeps(env), publicUrl }),
   (env: Env) => buildDeps(env),
 );
 
