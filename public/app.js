@@ -166,7 +166,7 @@
       });
       if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
       showBanner(
-        `✅ Gasto #${expense.id} registrado: ${fmtMoney(expense.amountCents, expense.currency)} · ${expense.description}`,
+        `✅ Gasto #${expense.number} registrado: ${fmtMoney(expense.amountCents, expense.currency)} · ${expense.description}`,
       );
       form.amount.value = "";
       form.description.value = "";
@@ -263,7 +263,7 @@
       ul.replaceChildren(
         ...r.expenses.map((e) =>
           el("li", {}, [
-            el("span", { textContent: `#${e.id} ${e.description}` }),
+            el("span", { textContent: `#${e.number} ${e.description}` }),
             el("span", { className: "amount", textContent: fmtMoney(e.amountCents, e.currency) }),
             el("span", {
               className: "meta",

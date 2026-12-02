@@ -85,19 +85,19 @@ describe("saveRate backfills expenses without a rate", () => {
       source: "manual",
     });
 
-    const t = await expenses.findById(a.id, target.id);
+    const t = await expenses.findByNumber(a.id, target.number);
     expect(t).toMatchObject({
       rateMilli: 934_300,
       amountUsdCents: 4250,
       amountVesCents: 3_970_775,
     });
-    expect((await expenses.findById(a.id, withRate.id))?.rateMilli).toBe(305_000);
-    expect((await expenses.findById(a.id, otherDay.id))?.rateMilli).toBeNull();
-    expect((await expenses.findById(b.id, otherUser.id))?.rateMilli).toBeNull();
+    expect((await expenses.findByNumber(a.id, withRate.number))?.rateMilli).toBe(305_000);
+    expect((await expenses.findByNumber(a.id, otherDay.number))?.rateMilli).toBeNull();
+    expect((await expenses.findByNumber(b.id, otherUser.number))?.rateMilli).toBeNull();
 
     // Idempotent: nothing left to fill, and changing the rate does not rewrite filled rows.
     expect((await saveRate({ rates, expenses }, a.id, "2026-12-01", 940_000)).filled).toBe(0);
-    expect((await expenses.findById(a.id, target.id))?.rateMilli).toBe(934_300);
+    expect((await expenses.findByNumber(a.id, target.number))?.rateMilli).toBe(934_300);
   });
 
   it("computes the USD amount for rate-less VES expenses", async () => {
@@ -112,7 +112,7 @@ describe("saveRate backfills expenses without a rate", () => {
       }),
     );
     expect((await saveRate({ rates, expenses }, u.id, "2026-12-02", 305_000)).filled).toBe(1);
-    expect(await expenses.findById(u.id, e.id)).toMatchObject({
+    expect(await expenses.findByNumber(u.id, e.number)).toMatchObject({
       rateMilli: 305_000,
       amountUsdCents: 3934,
       amountVesCents: 1_200_000,

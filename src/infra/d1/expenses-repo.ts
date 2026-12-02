@@ -3,6 +3,7 @@ import { toSqlTime } from "./sql-time";
 
 interface ExpenseRow {
   id: number;
+  user_seq: number;
   user_id: number;
   spent_on: string;
   description: string;
@@ -20,6 +21,7 @@ interface ExpenseRow {
 
 const toRecord = (r: ExpenseRow): ExpenseRecord => ({
   id: r.id,
+  number: r.user_seq,
   userId: r.user_id,
   spentOn: r.spent_on,
   description: r.description,
@@ -39,11 +41,17 @@ export class D1ExpensesRepo implements ExpensesRepo {
   constructor(private readonly db: D1Database) {}
 
   async create(e: NewExpense): Promise<ExpenseRecord> {
-    const row = await this.db
+    // A D1 batch runs as one transaction: take the user's next number and insert atomically.
+    const bump = this.db
+      .prepare("UPDATE users SET expense_seq = expense_seq + 1 WHERE id = ?1")
+      .bind(e.userId);
+    const insert = this.db
       .prepare(
         `INSERT INTO expenses (user_id, spent_on, description, category, currency, amount_cents,
-           rate_milli, amount_usd_cents, amount_ves_cents, payment_method, status, note, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, COALESCE(?13, datetime('now')))
+           rate_milli, amount_usd_cents, amount_ves_cents, payment_method, status, note, created_at,
+           user_seq)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, COALESCE(?13, datetime('now')),
+           (SELECT expense_seq FROM users WHERE id = ?1))
          RETURNING *`,
       )
       .bind(
@@ -60,16 +68,17 @@ export class D1ExpensesRepo implements ExpensesRepo {
         e.status,
         e.note,
         e.createdAt ? toSqlTime(e.createdAt) : null,
-      )
-      .first<ExpenseRow>();
+      );
+    const [, inserted] = await this.db.batch<ExpenseRow>([bump, insert]);
+    const row = inserted?.results[0];
     if (!row) throw new Error("insert expense returned no row");
     return toRecord(row);
   }
 
-  async findById(userId: number, id: number): Promise<ExpenseRecord | null> {
+  async findByNumber(userId: number, number: number): Promise<ExpenseRecord | null> {
     const row = await this.db
-      .prepare("SELECT * FROM expenses WHERE user_id = ?1 AND id = ?2")
-      .bind(userId, id)
+      .prepare("SELECT * FROM expenses WHERE user_id = ?1 AND user_seq = ?2")
+      .bind(userId, number)
       .first<ExpenseRow>();
     return row ? toRecord(row) : null;
   }
@@ -95,12 +104,12 @@ export class D1ExpensesRepo implements ExpensesRepo {
 
   async updateStatus(
     userId: number,
-    id: number,
+    number: number,
     status: ExpenseRecord["status"],
   ): Promise<boolean> {
     const res = await this.db
-      .prepare("UPDATE expenses SET status = ?3 WHERE user_id = ?1 AND id = ?2")
-      .bind(userId, id, status)
+      .prepare("UPDATE expenses SET status = ?3 WHERE user_id = ?1 AND user_seq = ?2")
+      .bind(userId, number, status)
       .run();
     return res.meta.changes > 0;
   }
@@ -127,10 +136,10 @@ export class D1ExpensesRepo implements ExpensesRepo {
     return res.meta.changes > 0;
   }
 
-  async delete(userId: number, id: number): Promise<boolean> {
+  async delete(userId: number, number: number): Promise<boolean> {
     const res = await this.db
-      .prepare("DELETE FROM expenses WHERE user_id = ?1 AND id = ?2")
-      .bind(userId, id)
+      .prepare("DELETE FROM expenses WHERE user_id = ?1 AND user_seq = ?2")
+      .bind(userId, number)
       .run();
     return res.meta.changes > 0;
   }

@@ -73,6 +73,24 @@ describe("/tasa", () => {
   });
 });
 
+describe("per-user expense numbers", () => {
+  it("each user sees their own #1, #2…", async () => {
+    const { h, tg } = await loggedIn();
+    const other = nextTgId();
+    await registerViaBot(h, other);
+    expect((await h.text(tg, "/g 1 usd a #comida @pm")).replies[0]).toMatch(/^✅ Gasto #1 /);
+    expect((await h.text(other, "/g 1 usd b #comida @pm")).replies[0]).toMatch(/^✅ Gasto #1 /);
+    expect((await h.text(tg, "/g 2 usd c #comida @pm")).replies[0]).toMatch(/^✅ Gasto #2 /);
+    expect((await h.text(tg, "/ultimos")).replies[0]).toContain("#2 · ");
+    expect((await h.text(other, "/estado 1 pendiente")).replies[0]).toContain(
+      "✅ Gasto #1 ahora está Pendiente",
+    );
+    expect((await h.text(other, "/estado 2 pendiente")).replies[0]).toContain(
+      "No encontré el gasto #2",
+    );
+  });
+});
+
 describe("/tasa backfill", () => {
   it("fills earlier rate-less expenses of that date and says how many", async () => {
     const { h, tg } = await loggedIn();

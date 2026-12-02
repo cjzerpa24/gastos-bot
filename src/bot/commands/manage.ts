@@ -49,7 +49,7 @@ export async function deleteCommand(ctx: BotContext): Promise<void> {
     return;
   }
   await ctx.reply(`¿Borrar este gasto?\n${expenseLine(e)}`, {
-    reply_markup: deleteConfirmKeyboard(e.id),
+    reply_markup: deleteConfirmKeyboard(e.number),
   });
 }
 

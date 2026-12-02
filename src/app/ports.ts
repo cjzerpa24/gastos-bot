@@ -91,7 +91,10 @@ export interface ConversationsRepo {
 // ---- expenses & rates (phase 2)
 
 export interface ExpenseRecord {
+  /** Internal id (global). Never shown to users. */
   id: number;
+  /** Per-user number shown as #1, #2… and used by /borrar, /estado and buttons. */
+  number: number;
   userId: number;
   spentOn: string;
   description: string;
@@ -107,20 +110,23 @@ export interface ExpenseRecord {
   createdAt: string;
 }
 
-export type NewExpense = Omit<ExpenseRecord, "id" | "createdAt"> & { createdAt?: Date };
+export type NewExpense = Omit<ExpenseRecord, "id" | "number" | "createdAt"> & {
+  createdAt?: Date;
+};
 
 export interface ExpensesRepo {
   create(e: NewExpense): Promise<ExpenseRecord>;
-  findById(userId: number, id: number): Promise<ExpenseRecord | null>;
+  /** By per-user number (`#n`). */
+  findByNumber(userId: number, number: number): Promise<ExpenseRecord | null>;
   /** Expenses with `start <= spent_on < end`, oldest first. */
   listBetween(userId: number, start: string, end: string): Promise<ExpenseRecord[]>;
   latest(userId: number, limit: number): Promise<ExpenseRecord[]>;
-  updateStatus(userId: number, id: number, status: ExpenseRecord["status"]): Promise<boolean>;
+  updateStatus(userId: number, number: number, status: ExpenseRecord["status"]): Promise<boolean>;
   /** Expenses dated `date` that were saved without a rate. */
   listMissingRate(userId: number, date: string): Promise<ExpenseRecord[]>;
   /** Sets the rate and both amounts, only if the expense still has no rate. */
   fillRate(userId: number, id: number, fill: RateFill): Promise<boolean>;
-  delete(userId: number, id: number): Promise<boolean>;
+  delete(userId: number, number: number): Promise<boolean>;
 }
 
 export interface RateFill {

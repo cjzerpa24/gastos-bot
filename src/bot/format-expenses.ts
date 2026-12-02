@@ -88,7 +88,7 @@ export function noRateMessage(date: string): string {
 }
 
 export function expenseConfirmation(e: ExpenseRecord, rate: ResolvedRate | null): string {
-  const lines = [`✅ Gasto #${e.id} registrado`];
+  const lines = [`✅ Gasto #${e.number} registrado`];
   lines.push(`📅 ${formatDate(e.spentOn)} · ${e.category} · ${e.paymentMethod} · ${e.status}`);
   const paid = formatMoney(e.amountCents, e.currency);
   if (e.rateMilli === null) {
@@ -108,7 +108,7 @@ export function expenseLine(e: ExpenseRecord): string {
   const usd =
     e.amountUsdCents !== null && e.currency === "VES" ? ` (${formatUsd(e.amountUsdCents)})` : "";
   const status = e.status === "Pagado" ? "" : ` · ${e.status}`;
-  return `#${e.id} · ${formatDayMonth(e.spentOn)} · ${formatMoney(e.amountCents, e.currency)}${usd} · ${e.description} · ${e.category}${status}`;
+  return `#${e.number} · ${formatDayMonth(e.spentOn)} · ${formatMoney(e.amountCents, e.currency)}${usd} · ${e.description} · ${e.category}${status}`;
 }
 
 export function rateSaved(date: string, rateMilli: number, filled = 0): string {

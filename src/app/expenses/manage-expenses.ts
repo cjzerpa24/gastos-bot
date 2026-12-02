@@ -14,7 +14,7 @@ export function latestExpenses(deps: Pick<Deps, "expenses">, userId: number, n?:
 }
 
 export function getExpense(deps: Pick<Deps, "expenses">, userId: number, id: number) {
-  return deps.expenses.findById(userId, id);
+  return deps.expenses.findByNumber(userId, id);
 }
 
 export async function deleteExpense(
@@ -31,7 +31,7 @@ export async function undoExpense(
   userId: number,
   id: number,
 ): Promise<Result<ExpenseRecord, "not_found" | "expired">> {
-  const e = await deps.expenses.findById(userId, id);
+  const e = await deps.expenses.findByNumber(userId, id);
   if (!e) return err("not_found");
   const created = new Date(`${e.createdAt.replace(" ", "T")}Z`).getTime();
   if (deps.now().getTime() - created > UNDO_WINDOW_MS) return err("expired");
@@ -46,5 +46,5 @@ export async function changeStatus(
   status: Status,
 ): Promise<ExpenseRecord | null> {
   if (!(await deps.expenses.updateStatus(userId, id, status))) return null;
-  return deps.expenses.findById(userId, id);
+  return deps.expenses.findByNumber(userId, id);
 }

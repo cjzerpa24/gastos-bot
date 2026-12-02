@@ -155,7 +155,7 @@ export async function finalizeDraft(
   const e = r.value.expense;
   return {
     text: expenseConfirmation(e, r.value.rate),
-    keyboard: confirmationKeyboard(e.id, e.status === "Pagado"),
+    keyboard: confirmationKeyboard(e.number, e.status === "Pagado"),
   };
 }
 

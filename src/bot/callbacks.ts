@@ -103,7 +103,7 @@ export function registerCallbacks(bot: Bot<BotContext>): void {
     }
     await ctx.answerCallbackQuery({ text: "Marcado como pendiente" });
     await ctx.editMessageText(expenseConfirmation(e, null), {
-      reply_markup: confirmationKeyboard(e.id, false),
+      reply_markup: confirmationKeyboard(e.number, false),
     });
   });
 

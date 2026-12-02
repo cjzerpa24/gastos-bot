@@ -20,10 +20,13 @@ describe("manage expenses", () => {
     const e = await expenses.create({ ...expense(u.id), createdAt: t0 });
     const at = (ms: number) => ({ expenses, now: () => new Date(t0.getTime() + ms) });
 
-    expect(await undoExpense(at(0), other.id, e.id)).toEqual({ ok: false, error: "not_found" });
-    expect(await undoExpense(at(11 * 60_000), u.id, e.id)).toEqual({ ok: false, error: "expired" });
-    expect((await undoExpense(at(9 * 60_000), u.id, e.id)).ok).toBe(true);
-    expect(await getExpense({ expenses }, u.id, e.id)).toBeNull();
+    expect(await undoExpense(at(0), other.id, e.number)).toEqual({ ok: false, error: "not_found" });
+    expect(await undoExpense(at(11 * 60_000), u.id, e.number)).toEqual({
+      ok: false,
+      error: "expired",
+    });
+    expect((await undoExpense(at(9 * 60_000), u.id, e.number)).ok).toBe(true);
+    expect(await getExpense({ expenses }, u.id, e.number)).toBeNull();
   });
 
   it("lists latest with clamped limits, changes status and deletes", async () => {
@@ -35,9 +38,11 @@ describe("manage expenses", () => {
     expect((await latestExpenses({ expenses }, u.id, 999)).length).toBe(3);
 
     const [first] = await latestExpenses({ expenses }, u.id, 1);
-    expect((await changeStatus({ expenses }, u.id, first!.id, "Anulado"))?.status).toBe("Anulado");
-    expect(await changeStatus({ expenses }, u.id + 999_999, first!.id, "Pagado")).toBeNull();
-    expect(await deleteExpense({ expenses }, u.id, first!.id)).toBe(true);
-    expect(await deleteExpense({ expenses }, u.id, first!.id)).toBe(false);
+    expect((await changeStatus({ expenses }, u.id, first!.number, "Anulado"))?.status).toBe(
+      "Anulado",
+    );
+    expect(await changeStatus({ expenses }, u.id + 999_999, first!.number, "Pagado")).toBeNull();
+    expect(await deleteExpense({ expenses }, u.id, first!.number)).toBe(true);
+    expect(await deleteExpense({ expenses }, u.id, first!.number)).toBe(false);
   });
 });
