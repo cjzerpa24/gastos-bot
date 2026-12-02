@@ -42,8 +42,15 @@ export function makeHarness(opts: { now?: () => Date } = {}) {
         : true;
     return Promise.resolve({ ok: true, result } as never);
   };
-  const worker = createWorker((e) =>
-    createBot({ token: e.BOT_TOKEN, botInfo, transformer, makeDeps: () => buildDeps(e, opts.now) }),
+  const worker = createWorker(
+    (e) =>
+      createBot({
+        token: e.BOT_TOKEN,
+        botInfo,
+        transformer,
+        makeDeps: () => buildDeps(e, opts.now),
+      }),
+    (e) => buildDeps(e, opts.now),
   );
 
   async function post(update: unknown, secret: string | null = env.WEBHOOK_SECRET) {
@@ -114,7 +121,7 @@ export function makeHarness(opts: { now?: () => Date } = {}) {
     return { res, calls: calls.slice(start), replies: repliesFrom(calls.slice(start)) };
   }
 
-  return { calls, post, text, contact, callback, message };
+  return { calls, post, text, contact, callback, message, worker };
 }
 
 function repliesFrom(calls: ApiCall[]): string[] {

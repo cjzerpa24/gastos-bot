@@ -1,17 +1,25 @@
 import { webhookCallback, type Bot } from "grammy";
+import type { AppDeps } from "./app/deps";
 import type { BotContext } from "./bot/context";
 import type { Env } from "./env";
 import { log } from "./log";
+import { runScheduled } from "./scheduled";
 
 export type BotFactory = (env: Env) => Bot<BotContext>;
 type Handler = (request: Request) => Promise<Response>;
 
 /** Builds the Worker handlers. The bot and its webhook handler are cached per isolate. */
-export function createWorker(makeBot: BotFactory) {
+export function createWorker(makeBot: BotFactory, makeDeps: (env: Env) => AppDeps) {
+  let bot: Bot<BotContext> | undefined;
   let webhook: Handler | undefined;
 
+  function getBot(env: Env): Bot<BotContext> {
+    bot ??= makeBot(env);
+    return bot;
+  }
+
   function getWebhook(env: Env): Handler {
-    webhook ??= webhookCallback(makeBot(env), "cloudflare-mod", {
+    webhook ??= webhookCallback(getBot(env), "cloudflare-mod", {
       secretToken: env.WEBHOOK_SECRET,
     });
     return webhook;
@@ -40,6 +48,10 @@ export function createWorker(makeBot: BotFactory) {
       if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
       if (env.ASSETS) return env.ASSETS.fetch(request);
       return new Response("Not found", { status: 404 });
+    },
+
+    async scheduled(controller: { cron: string }, env: Env): Promise<void> {
+      await runScheduled(controller.cron, makeDeps(env), getBot(env).api);
     },
   };
 }

@@ -13,6 +13,7 @@ import {
 } from "./commands/account";
 import { expenseCommand, rateCommand, summaryCommand } from "./commands/expenses";
 import { deleteCommand, latestCommand, statusCommand } from "./commands/manage";
+import { reminderCommand } from "./commands/reminder";
 import { registerCallbacks } from "./callbacks";
 import { looksLikeExpense } from "../domain/parse-expense";
 import { DRAFT_FLOW, handleDraftStep } from "./flows/expense-draft";
@@ -69,6 +70,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("ultimos", latestCommand);
   bot.command("borrar", deleteCommand);
   bot.command("estado", statusCommand);
+  bot.command("recordatorio", reminderCommand);
   registerCallbacks(bot);
 
   // Steps of multi-step flows.

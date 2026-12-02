@@ -3,10 +3,14 @@ import type { Env } from "./env";
 import { buildDeps } from "./infra/d1/deps";
 import { createWorker } from "./worker";
 
-const worker = createWorker((env: Env) =>
-  createBot({ token: env.BOT_TOKEN, makeDeps: () => buildDeps(env) }),
+const worker = createWorker(
+  (env: Env) => createBot({ token: env.BOT_TOKEN, makeDeps: () => buildDeps(env) }),
+  (env: Env) => buildDeps(env),
 );
 
 export default {
   fetch: (request, env) => worker.fetch(request, env),
+  scheduled: (controller, env, ctx) => {
+    ctx.waitUntil(worker.scheduled(controller, env));
+  },
 } satisfies ExportedHandler<Env>;

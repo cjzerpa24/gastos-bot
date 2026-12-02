@@ -9,6 +9,7 @@ export interface UserRecord {
   phone: string | null;
   phoneVerified: boolean;
   password: PasswordHash;
+  rateReminder: boolean;
   createdAt: string;
 }
 
@@ -32,6 +33,7 @@ export interface UsersRepo {
   setEmail(userId: number, email: string): Promise<boolean>;
   /** Returns false when the phone is already used by someone else. */
   setPhone(userId: number, phone: string, verified: boolean): Promise<boolean>;
+  setRateReminder(userId: number, enabled: boolean): Promise<void>;
 }
 
 export interface SessionRecord {
