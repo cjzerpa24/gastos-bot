@@ -1,4 +1,5 @@
 import type { ExpenseRecord, ExpensesRepo, NewExpense, RateFill } from "../../app/ports";
+import type { ExpenseFilter } from "../../domain/expense-filter";
 import { toSqlTime } from "./sql-time";
 
 interface ExpenseRow {
@@ -112,6 +113,60 @@ export class D1ExpensesRepo implements ExpensesRepo {
       .bind(userId, number, status)
       .run();
     return res.meta.changes > 0;
+  }
+
+  async search(
+    userId: number,
+    f: ExpenseFilter,
+    limit: number,
+    offset: number,
+  ): Promise<{ rows: ExpenseRecord[]; total: number; sumUsdCents: number }> {
+    // Only fixed SQL fragments are concatenated; every value is a bound parameter.
+    const where = ["user_id = ?", "spent_on >= ?", "spent_on <= ?"];
+    const binds: (string | number)[] = [userId, f.from, f.to];
+    const add = (sql: string, v: string | number | null) => {
+      if (v === null) return;
+      where.push(sql);
+      binds.push(v);
+    };
+    add("category = ?", f.category);
+    add("payment_method = ?", f.method);
+    add("status = ?", f.status);
+    add("amount_usd_cents >= ?", f.minUsdCents);
+    add("amount_usd_cents <= ?", f.maxUsdCents);
+    const cond = where.join(" AND ");
+    const [page, agg] = await this.db.batch([
+      this.db
+        .prepare(
+          `SELECT * FROM expenses WHERE ${cond} ORDER BY spent_on DESC, user_seq DESC LIMIT ? OFFSET ?`,
+        )
+        .bind(...binds, limit, offset),
+      this.db
+        .prepare(
+          `SELECT COUNT(*) AS total,
+             COALESCE(SUM(CASE WHEN status != 'Anulado' THEN amount_usd_cents END), 0) AS sum_usd
+           FROM expenses WHERE ${cond}`,
+        )
+        .bind(...binds),
+    ]);
+    const rows = (page?.results ?? []) as ExpenseRow[];
+    const a = (agg?.results[0] ?? { total: 0, sum_usd: 0 }) as { total: number; sum_usd: number };
+    return { rows: rows.map(toRecord), total: a.total, sumUsdCents: a.sum_usd };
+  }
+
+  async usedNames(userId: number): Promise<{ categories: string[]; methods: string[] }> {
+    const [c, m] = await this.db.batch<{ v: string }>([
+      this.db
+        .prepare("SELECT DISTINCT category AS v FROM expenses WHERE user_id = ?1 ORDER BY v")
+        .bind(userId),
+      this.db
+        .prepare("SELECT DISTINCT payment_method AS v FROM expenses WHERE user_id = ?1 ORDER BY v")
+        .bind(userId),
+    ]);
+    return {
+      categories: (c?.results ?? []).map((r) => r.v),
+      methods: (m?.results ?? []).map((r) => r.v),
+    };
   }
 
   async listMissingRate(userId: number, date: string): Promise<ExpenseRecord[]> {

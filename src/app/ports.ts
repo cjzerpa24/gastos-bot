@@ -1,4 +1,5 @@
 import type { CatalogKind, CustomItem } from "../domain/catalog";
+import type { ExpenseFilter } from "../domain/expense-filter";
 import type { PasswordHash } from "../infra/crypto/password";
 
 /** Repository interfaces used by the use cases. D1 implementations live in src/infra/d1. */
@@ -130,6 +131,15 @@ export interface ExpensesRepo {
   listBetween(userId: number, start: string, end: string): Promise<ExpenseRecord[]>;
   latest(userId: number, limit: number): Promise<ExpenseRecord[]>;
   updateStatus(userId: number, number: number, status: ExpenseRecord["status"]): Promise<boolean>;
+  /** Filtered page, newest first, plus the match count and the USD sum of non-voided matches. */
+  search(
+    userId: number,
+    filter: ExpenseFilter,
+    limit: number,
+    offset: number,
+  ): Promise<{ rows: ExpenseRecord[]; total: number; sumUsdCents: number }>;
+  /** Distinct category and payment-method names used in the user's expenses. */
+  usedNames(userId: number): Promise<{ categories: string[]; methods: string[] }>;
   /** Expenses dated `date` that were saved without a rate. */
   listMissingRate(userId: number, date: string): Promise<ExpenseRecord[]>;
   /** Sets the rate and both amounts, only if the expense still has no rate. */

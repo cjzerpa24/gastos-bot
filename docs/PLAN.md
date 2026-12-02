@@ -440,7 +440,7 @@ Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estátic
 
 - [x] 7.1 Dominio: filtros (`expense-filter.ts`) y serie por día/mes (`summary.ts`).
 - [x] 7.2 Sesiones web: migración `0005`, repo, login/logout/sesión, revocación al cambiar la clave y limpieza.
-- [ ] 7.3 API `/api/web/*` (login, logout, me, catalog, dashboard, expenses GET/POST, export.csv) con tests de aislamiento.
+- [x] 7.3 API `/api/web/*` (login, logout, me, catalog, dashboard, expenses GET/POST, export.csv) con tests de aislamiento.
 - [ ] 7.4 Frontend `public/web/` (login, dashboard con gráficos, gastos con filtros) y cabeceras de seguridad.
 - [ ] 7.5 👤 Prueba manual en el navegador.
 

@@ -1,0 +1,274 @@
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { makeHarness, registerViaBot, type Harness } from "../bot-harness";
+import { nextTgId } from "../helpers";
+
+const now = new Date("2026-12-15T15:00:00Z");
+const ORIGIN = "https://bot.example.com";
+
+/** A browser-like client that keeps the session cookie. */
+function client(h: Harness, ip = "203.0.113.7") {
+  let cookie = "";
+  async function call(
+    path: string,
+    init: { method?: string; body?: unknown; origin?: string | null } = {},
+  ) {
+    const headers: Record<string, string> = { "cf-connecting-ip": ip };
+    if (init.body !== undefined) headers["content-type"] = "application/json";
+    if (init.origin !== null) headers.origin = init.origin ?? ORIGIN;
+    if (cookie) headers.cookie = cookie;
+    const res = await h.worker.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method: init.method ?? (init.body === undefined ? "GET" : "POST"),
+        headers,
+        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      }),
+      env,
+    );
+    const set = res.headers.get("set-cookie");
+    if (set) cookie = set.split(";")[0] ?? "";
+    return res;
+  }
+  return { call, cookie: () => cookie, setCookie: (c: string) => (cookie = c) };
+}
+
+async function setup() {
+  const h = makeHarness({ now: () => now });
+  const tg = nextTgId();
+  await registerViaBot(h, tg); // email user<tg>@example.com, password Gastos2026
+  return { h, tg, email: `user${String(tg)}@example.com` };
+}
+
+async function loggedIn() {
+  const s = await setup();
+  const c = client(s.h);
+  const r = await c.call("/api/web/login", {
+    body: { identifier: s.email, password: "Gastos2026" },
+  });
+  expect(r.status).toBe(200);
+  return { ...s, c };
+}
+
+describe("web login", () => {
+  it("sets a secure HttpOnly cookie and /me works with it", async () => {
+    const { h, email } = await setup();
+    const c = client(h);
+    expect((await c.call("/api/web/me")).status).toBe(401);
+    const r = await c.call("/api/web/login", {
+      body: { identifier: email, password: "Gastos2026" },
+    });
+    expect(r.status).toBe(200);
+    const set = r.headers.get("set-cookie") ?? "";
+    expect(set).toMatch(/^__Host-gb_session=[A-Za-z0-9_-]{43};/);
+    for (const attr of ["Path=/", "HttpOnly", "Secure", "SameSite=Strict", "Max-Age="]) {
+      expect(set).toContain(attr);
+    }
+    const me = await c.call("/api/web/me");
+    expect(me.status).toBe(200);
+    expect(await me.json()).toEqual({ user: { identifier: "u***@example.com" } });
+
+    const out = await c.call("/api/web/logout", { body: {} });
+    expect(out.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect((await c.call("/api/web/me")).status).toBe(401);
+  });
+
+  it("rejects bad credentials, invalid identifiers and locks after 5 failures", async () => {
+    const { h, email } = await setup();
+    const c = client(h, "198.51.100.9");
+    const bad = await c.call("/api/web/login", {
+      body: { identifier: email, password: "Nope12345" },
+    });
+    expect(bad.status).toBe(401);
+    expect(await bad.json()).toEqual({ error: "Email/teléfono o clave incorrectos." });
+    expect(
+      (await c.call("/api/web/login", { body: { identifier: "no-es-email", password: "x" } }))
+        .status,
+    ).toBe(400);
+    for (let i = 0; i < 4; i++) {
+      await c.call("/api/web/login", { body: { identifier: email, password: "Nope12345" } });
+    }
+    const locked = await c.call("/api/web/login", {
+      body: { identifier: email, password: "Gastos2026" },
+    });
+    expect(locked.status).toBe(429);
+  });
+
+  it("blocks cross-site POSTs and non-JSON bodies (CSRF)", async () => {
+    const { h, email } = await setup();
+    const c = client(h);
+    const body = { identifier: email, password: "Gastos2026" };
+    expect((await c.call("/api/web/login", { body, origin: "https://evil.example" })).status).toBe(
+      403,
+    );
+    expect((await c.call("/api/web/login", { body, origin: null })).status).toBe(403);
+    const form = await h.worker.fetch(
+      new Request(`${ORIGIN}/api/web/login`, {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
+        body: "identifier=x&password=y",
+      }),
+      env,
+    );
+    expect(form.status).toBe(415);
+  });
+
+  it("a forged or bot-only session cookie is not accepted", async () => {
+    const { h } = await setup(); // has a bot session, but no web login
+    const c = client(h);
+    c.setCookie("__Host-gb_session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    expect((await c.call("/api/web/dashboard")).status).toBe(401);
+    expect((await c.call("/api/web/expenses")).status).toBe(401);
+  });
+});
+
+describe("web data", () => {
+  async function seed(h: Harness, tg: number) {
+    await h.text(tg, "/tasa 300 d=2026-12-01");
+    await h.text(tg, "/g 10 usd almuerzo #comida @pm d=2026-12-01");
+    await h.text(tg, "/g 3.000 bs taxi #transporte @pm d=2026-12-01"); // $10.00
+    await h.text(tg, "/g 50 usd cena #comida @zelle d=2026-12-03 !pendiente");
+    await h.text(tg, "/g 99 usd error #otros @zelle d=2026-12-03 !anulado");
+    await h.text(tg, "/g 5 usd cafe #comida @cash d=2026-11-20");
+  }
+
+  it("catalog returns the user's lists and the names used in past expenses", async () => {
+    const { h, tg, c } = await loggedIn();
+    await h.text(tg, "/categorias agregar Mascotas");
+    await seed(h, tg);
+    const r = (await (await c.call("/api/web/catalog")).json()) as {
+      categories: { name: string }[];
+      statuses: string[];
+      used: { categories: string[]; methods: string[] };
+      today: string;
+    };
+    expect(r.categories.map((x) => x.name)).toContain("Mascotas");
+    expect(r.statuses).toEqual(["Pagado", "Pendiente", "Parcial", "Anulado"]);
+    expect(r.used.categories).toEqual(["Alimentación", "Otros", "Transporte / Vehículo"]);
+    expect(r.today).toBe("2026-12-15");
+  });
+
+  it("dashboard aggregates the range by category, method and day", async () => {
+    const { h, tg, c } = await loggedIn();
+    await seed(h, tg);
+    const r = await c.call("/api/web/dashboard?from=2026-12-01&to=2026-12-04");
+    expect(r.status).toBe(200);
+    const d = (await r.json()) as {
+      summary: {
+        totalUsdCents: number;
+        count: number;
+        byCategory: { name: string; usdCents: number }[];
+        byMethod: { name: string; usdCents: number }[];
+        voided: number;
+      };
+      series: { granularity: string; points: { key: string; usdCents: number }[] };
+    };
+    expect(d.summary.totalUsdCents).toBe(7000);
+    expect(d.summary.count).toBe(3);
+    expect(d.summary.voided).toBe(1);
+    expect(d.summary.byCategory[0]).toMatchObject({ name: "Alimentación", usdCents: 6000 });
+    expect(d.summary.byMethod.map((m) => m.name)).toEqual(["Zelle", "Pago Móvil"]);
+    expect(d.series).toEqual({
+      granularity: "day",
+      points: [
+        { key: "2026-12-01", usdCents: 2000 },
+        { key: "2026-12-02", usdCents: 0 },
+        { key: "2026-12-03", usdCents: 5000 },
+        { key: "2026-12-04", usdCents: 0 },
+      ],
+    });
+    expect((await c.call("/api/web/dashboard?from=2026-12-05&to=2026-12-01")).status).toBe(400);
+  });
+
+  it("lists expenses with every filter and pagination", async () => {
+    const { h, tg, c } = await loggedIn();
+    await seed(h, tg);
+    type List = {
+      expenses: { number: number; description: string }[];
+      total: number;
+      sumUsdCents: number;
+      page: number;
+      pageSize: number;
+    };
+    const list = async (qs: string) =>
+      (await (await c.call(`/api/web/expenses?${qs}`)).json()) as List;
+
+    const all = await list("from=2026-11-01&to=2026-12-31");
+    expect(all.total).toBe(5);
+    expect(all.sumUsdCents).toBe(7500); // voided excluded from the sum
+    // Newest date first, then newest number first.
+    expect(all.expenses.map((e) => e.description)).toEqual([
+      "error",
+      "cena",
+      "taxi",
+      "almuerzo",
+      "cafe",
+    ]);
+
+    expect((await list("from=2026-12-01&to=2026-12-31")).total).toBe(4);
+    expect((await list("from=2026-11-01&to=2026-12-31&category=Alimentación")).total).toBe(3);
+    expect((await list("from=2026-11-01&to=2026-12-31&method=Zelle")).total).toBe(2);
+    expect(
+      (await list("from=2026-11-01&to=2026-12-31&status=Pendiente")).expenses[0]?.description,
+    ).toBe("cena");
+    const range = await list("from=2026-11-01&to=2026-12-31&min=6&max=20");
+    expect(range.expenses.map((e) => e.description).sort()).toEqual(["almuerzo", "taxi"]);
+    const page2 = await list("from=2026-11-01&to=2026-12-31&page=2&pageSize=2");
+    expect(page2).toMatchObject({ page: 2, pageSize: 2, total: 5 });
+    expect(page2.expenses).toHaveLength(2);
+
+    const bad = await c.call("/api/web/expenses?min=abc");
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: "Monto inválido. Ejemplo: 25,50" });
+  });
+
+  it("creates an expense and exports the filtered list as CSV", async () => {
+    const { h, tg, c } = await loggedIn();
+    await seed(h, tg);
+    const created = await c.call("/api/web/expenses", {
+      body: {
+        amount: "12,50",
+        currency: "USD",
+        description: "libro",
+        category: "c6",
+        method: "m3",
+        date: "2026-12-10",
+      },
+    });
+    expect(created.status).toBe(201);
+    expect(((await created.json()) as { expense: { number: number } }).expense.number).toBe(6);
+
+    const csv = await c.call("/api/web/export.csv?from=2026-12-01&to=2026-12-31&method=Zelle");
+    expect(csv.status).toBe(200);
+    expect(csv.headers.get("content-type")).toContain("text/csv");
+    expect(csv.headers.get("content-disposition")).toContain(
+      'attachment; filename="gastos-2026-12-01_2026-12-31.csv"',
+    );
+    const text = await csv.text();
+    expect(text.trim().split("\r\n")).toHaveLength(3); // header + cena + error
+  });
+
+  it("never shows another user's data", async () => {
+    const a = await loggedIn();
+    await seed(a.h, a.tg);
+    const otherTg = nextTgId();
+    await registerViaBot(a.h, otherTg);
+    const b = client(a.h, "203.0.113.99");
+    await b.call("/api/web/login", {
+      body: { identifier: `user${String(otherTg)}@example.com`, password: "Gastos2026" },
+    });
+    const list = (await (
+      await b.call("/api/web/expenses?from=2026-11-01&to=2026-12-31")
+    ).json()) as {
+      total: number;
+    };
+    expect(list.total).toBe(0);
+    const dash = (await (
+      await b.call("/api/web/dashboard?from=2026-11-01&to=2026-12-31")
+    ).json()) as {
+      summary: { count: number };
+    };
+    expect(dash.summary.count).toBe(0);
+    const csv = await (await b.call("/api/web/export.csv?from=2026-11-01&to=2026-12-31")).text();
+    expect(csv.trim().split("\r\n")).toHaveLength(1);
+  });
+});

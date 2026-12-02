@@ -5,6 +5,7 @@ import type { Env } from "./env";
 import { log } from "./log";
 import { handleApi } from "./miniapp/api";
 import { runScheduled } from "./scheduled";
+import { handleWebApi } from "./web/api";
 
 /** `publicUrl` returns the Worker's https origin, learned from the webhook request. */
 export type BotFactory = (env: Env, publicUrl: () => string | undefined) => Bot<BotContext>;
@@ -48,6 +49,9 @@ export function createWorker(makeBot: BotFactory, makeDeps: (env: Env) => AppDep
           // 200 so Telegram does not retry an update that crashes deterministically.
           return new Response("error", { status: 200 });
         }
+      }
+      if (url.pathname.startsWith("/api/web/")) {
+        return handleWebApi(request, makeDeps(env));
       }
       if (url.pathname.startsWith("/api/")) {
         return handleApi(request, env.BOT_TOKEN, makeDeps(env));
