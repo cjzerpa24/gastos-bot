@@ -6,9 +6,8 @@
 - Última actualización: 2026-12-02
 - Resumen: el código de las fases 0 a 5 está hecho y probado (300 tests, cobertura de `domain/`
   ≥ 99 % en líneas y de `app/auth/` al 100 %). Ninguna fase se cerró formalmente porque quedan:
-  H1–H3 (secretos del bot), 1.9 (medir CPU,
-  ⚠️; una prueba previa en Node da ~17 ms por PBKDF2 de 100000 iteraciones, ver Riesgos),
-  2.12 (prueba manual 👤) y 4.5 (secretos de GitHub 👤). La fase 6 es
+  2.12 (prueba manual 👤, falta probar con otra cuenta) y 4.5 (secretos de GitHub 👤).
+  Desplegado en https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). La fase 6 es
   opcional y no se empezó.
 
 ## Decisiones
@@ -30,6 +29,7 @@
 - 2026-12-02 — 0.3 hecha: D1 `gastos` creada en Cloudflare (región ENAM); `wrangler.jsonc` usa su `database_id` real (los tests siguen usando D1 local).
 - 2026-12-02 — Node mínimo 22.12 (no 20): Wrangler 4 se niega a correr en Node 20. Se actualizaron `engines`, README y CLAUDE.md, y se agregó `.nvmrc`. CI ya usaba Node 22.
 - 2026-12-02 — Primer deploy en https://gastos-bot.cjzerpa24.workers.dev (lo corrió el humano desde su máquina; migraciones remotas aplicadas). `workers_dev: true` explícito y `preview_urls: false` (no se usan URLs de preview). `webhook:set` hecho (bot @gastos_usd_ves_bot); 2.11 cerrada.
+- 2026-12-02 — 1.9: el login usa 37 ms de CPU con 100000 iteraciones (pasa hoy; el plan gratis tolera picos ocasionales). El humano decidió mantener 100000 y vigilar. Si aparecen errores `exceededCpu` en `wrangler tail` o en las métricas, bajar `PBKDF2_ITERATIONS` (~20000) y agregar re-hash al hacer login, o pasar a Workers Paid.
 
 ---
 
@@ -347,7 +347,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [x] 1.6 Flujos `/registro`, `/login`, `/logout`, `/clave`, `/perfil`, `/cancelar`, `/start`, `/ayuda`, con `deleteMessage` en cada mensaje que trae clave y vencimiento a los 10 min.
 - [x] 1.7 Tests de integración del webhook con updates simulados (interceptar la API de Telegram con un transformer de grammY; nunca llamar la API real en tests): sin secret → 401; sin sesión → mensaje de login; registro completo; login con clave mala; el mensaje con la clave se borra.
 - [x] 1.8 `scripts/set-webhook.ts`: `setWebhook` (url `${PUBLIC_URL}/webhook`, `secret_token`, `allowed_updates: ["message","callback_query"]`, `drop_pending_updates: true`) y `setMyCommands` con descripciones en español.
-- [ ] 1.9 ⚠️ Medir el CPU de login y registro con `wrangler dev`. Si se acerca a 10 ms, detenerse y reportar (§2.4).
+- [x] 1.9 ⚠️ Medir el CPU de login y registro con `wrangler dev`. Si se acerca a 10 ms, detenerse y reportar (§2.4).
 
 **Aceptación:** un usuario sin sesión no puede usar nada fuera de la lista blanca; registro, login, logout y cambio de clave funcionan en los tests de integración; ningún log contiene claves.
 
@@ -403,6 +403,8 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 
 - **CPU de 10 ms (plan gratis):** PBKDF2 es lo más caro. Medir en 1.9. Lo demás es liviano.
   Prueba previa (Node 22, sin Workers): 100000 iteraciones ≈ 17 ms, 50000 ≈ 8 ms, 20000 ≈ 3 ms.
+  Medido en producción (2026-12-02, `wrangler tail`): paso de clave del login = 37 ms de CPU
+  (outcome ok); el resto de requests 4–6 ms. Se mantiene 100000 y se vigila (ver Decisiones).
   Es muy probable que login, registro y `/clave` superen el límite con 100000. Pendiente de decisión
   (ver 1.9).
 - **Cron en UTC:** documentado en §7.
