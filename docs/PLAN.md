@@ -325,7 +325,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 ### Fase 1 — Autenticación
 
 - [x] 1.1 `domain/credentials.ts`: validar email, normalizar teléfono a E.164 (+58), reglas de clave, enmascarar identificador. Con tests.
-- [ ] 1.2 `infra/crypto/password.ts`: `hashPassword`, `verifyPassword` (PBKDF2, tiempo constante). Tests: el mismo input con salts distintos da hashes distintos; verify ok/fail; respeta las iteraciones guardadas.
+- [x] 1.2 `infra/crypto/password.ts`: `hashPassword`, `verifyPassword` (PBKDF2, tiempo constante). Tests: el mismo input con salts distintos da hashes distintos; verify ok/fail; respeta las iteraciones guardadas.
 - [ ] 1.3 Repos D1: users, sessions, auth_attempts, conversations. Tests de integración.
 - [ ] 1.4 Casos de uso `app/auth/*`: register, login, logout, changePassword, getActiveSession (sliding), rate limiting. Con tests (incluye bloqueo tras 5 fallos y la cuenta ligada a otro `telegram_user_id`).
 - [ ] 1.5 `bot/bot.ts`: grammY, `secretToken`, error handler y middleware `require-session` con la lista blanca de §6.
