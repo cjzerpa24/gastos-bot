@@ -32,7 +32,7 @@ export function computeAmounts(
 }
 
 export async function registerExpense(
-  deps: { expenses: ExpensesRepo; rates: RatesRepo },
+  deps: { expenses: ExpensesRepo; rates: RatesRepo; now?: () => Date },
   userId: number,
   input: ExpenseInput,
 ): Promise<Result<{ expense: ExpenseRecord; rate: ResolvedRate | null }, RegisterExpenseError>> {
@@ -52,6 +52,7 @@ export async function registerExpense(
     paymentMethod: input.method.name,
     status: input.status,
     note: input.note,
+    ...(deps.now ? { createdAt: deps.now() } : {}),
   });
   return ok({ expense, rate });
 }

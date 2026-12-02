@@ -27,6 +27,8 @@ describe("parseExpense — valid", () => {
       spentOn: today,
       category: expect.objectContaining({ name: "Alimentación" }),
       method: expect.objectContaining({ name: "Efectivo USD" }),
+      categoryIssue: null,
+      methodIssue: null,
       status: "Pagado",
       description: "almuerzo",
       note: null,
@@ -106,6 +108,15 @@ describe("parseExpense — valid", () => {
     const v = okValue("5 usd pan", false);
     expect(v.category).toBeNull();
     expect(v.method).toBeNull();
+  });
+});
+
+describe("parseExpense — lenient catalogs (phase 3)", () => {
+  it("keeps going with unknown or ambiguous # and @", () => {
+    const v = okValue("5 usd pan #comdia @t", false);
+    expect(v.category).toBeNull();
+    expect(v.categoryIssue).toMatchObject({ kind: "unknown", input: "comdia" });
+    expect(v.methodIssue).toMatchObject({ kind: "ambiguous" });
   });
 });
 

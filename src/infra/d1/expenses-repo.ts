@@ -1,4 +1,5 @@
 import type { ExpenseRecord, ExpensesRepo, NewExpense } from "../../app/ports";
+import { toSqlTime } from "./sql-time";
 
 interface ExpenseRow {
   id: number;
@@ -41,8 +42,9 @@ export class D1ExpensesRepo implements ExpensesRepo {
     const row = await this.db
       .prepare(
         `INSERT INTO expenses (user_id, spent_on, description, category, currency, amount_cents,
-           rate_milli, amount_usd_cents, amount_ves_cents, payment_method, status, note)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) RETURNING *`,
+           rate_milli, amount_usd_cents, amount_ves_cents, payment_method, status, note, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, COALESCE(?13, datetime('now')))
+         RETURNING *`,
       )
       .bind(
         e.userId,
@@ -57,6 +59,7 @@ export class D1ExpensesRepo implements ExpensesRepo {
         e.paymentMethod,
         e.status,
         e.note,
+        e.createdAt ? toSqlTime(e.createdAt) : null,
       )
       .first<ExpenseRow>();
     if (!row) throw new Error("insert expense returned no row");

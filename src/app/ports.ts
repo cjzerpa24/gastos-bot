@@ -104,7 +104,7 @@ export interface ExpenseRecord {
   createdAt: string;
 }
 
-export type NewExpense = Omit<ExpenseRecord, "id" | "createdAt">;
+export type NewExpense = Omit<ExpenseRecord, "id" | "createdAt"> & { createdAt?: Date };
 
 export interface ExpensesRepo {
   create(e: NewExpense): Promise<ExpenseRecord>;

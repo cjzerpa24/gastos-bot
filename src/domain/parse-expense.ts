@@ -21,6 +21,10 @@ export interface ParsedExpense {
   spentOn: string;
   category: CatalogEntry | null;
   method: CatalogEntry | null;
+  /** Lenient mode only: why `#…` did not resolve (for "¿Quisiste decir…?"). */
+  categoryIssue: LookupError | null;
+  /** Lenient mode only: why `@…` did not resolve. */
+  methodIssue: LookupError | null;
   status: Status;
   description: string;
   note: string | null;
@@ -174,17 +178,22 @@ export function parseExpense(
   if (!description) return err({ kind: "missing_description" });
   if (description.length > MAX_DESCRIPTION) return err({ kind: "description_too_long" });
 
+  const strict = opts.requireCategoryAndMethod;
   let category: CatalogEntry | null = null;
+  let categoryIssue: LookupError | null = null;
   if (categoryRaw !== null) {
     const c = findCategory(categoryRaw);
-    if (!c.ok) return err({ kind: "category", error: c.error });
-    category = c.value;
+    if (c.ok) category = c.value;
+    else if (strict) return err({ kind: "category", error: c.error });
+    else categoryIssue = c.error;
   }
   let method: CatalogEntry | null = null;
+  let methodIssue: LookupError | null = null;
   if (methodRaw !== null) {
     const m = findPaymentMethod(methodRaw, currency);
-    if (!m.ok) return err({ kind: "method", error: m.error });
-    method = m.value;
+    if (m.ok) method = m.value;
+    else if (strict) return err({ kind: "method", error: m.error });
+    else methodIssue = m.error;
   }
   let status: Status = "Pagado";
   if (statusRaw !== null) {
@@ -205,6 +214,8 @@ export function parseExpense(
     spentOn: spentOn ?? today,
     category,
     method,
+    categoryIssue,
+    methodIssue,
     status,
     description,
     note,
