@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import type { NewUser } from "../src/app/ports";
+import type { NewExpense, NewUser } from "../src/app/ports";
 import { D1UsersRepo } from "../src/infra/d1/users-repo";
 
 let seq = 1_000;
@@ -26,3 +26,21 @@ export async function insertUser(overrides: Partial<NewUser> = {}) {
 }
 
 export const minutes = (n: number) => n * 60_000;
+
+export function expense(userId: number, overrides: Partial<NewExpense> = {}): NewExpense {
+  return {
+    userId,
+    spentOn: "2026-12-02",
+    description: "almuerzo",
+    category: "Alimentación",
+    currency: "USD",
+    amountCents: 2500,
+    rateMilli: 305_000,
+    amountUsdCents: 2500,
+    amountVesCents: 762_500,
+    paymentMethod: "Efectivo USD",
+    status: "Pagado",
+    note: null,
+    ...overrides,
+  };
+}

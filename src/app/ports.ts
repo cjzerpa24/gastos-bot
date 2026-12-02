@@ -84,3 +84,50 @@ export interface ConversationsRepo {
   delete(telegramUserId: number): Promise<void>;
   deleteExpired(now: Date): Promise<number>;
 }
+
+// ---- expenses & rates (phase 2)
+
+export interface ExpenseRecord {
+  id: number;
+  userId: number;
+  spentOn: string;
+  description: string;
+  category: string;
+  currency: "USD" | "VES";
+  amountCents: number;
+  rateMilli: number | null;
+  amountUsdCents: number | null;
+  amountVesCents: number | null;
+  paymentMethod: string;
+  status: "Pagado" | "Pendiente" | "Parcial" | "Anulado";
+  note: string | null;
+  createdAt: string;
+}
+
+export type NewExpense = Omit<ExpenseRecord, "id" | "createdAt">;
+
+export interface ExpensesRepo {
+  create(e: NewExpense): Promise<ExpenseRecord>;
+  findById(userId: number, id: number): Promise<ExpenseRecord | null>;
+  /** Expenses with `start <= spent_on < end`, oldest first. */
+  listBetween(userId: number, start: string, end: string): Promise<ExpenseRecord[]>;
+  latest(userId: number, limit: number): Promise<ExpenseRecord[]>;
+  updateStatus(userId: number, id: number, status: ExpenseRecord["status"]): Promise<boolean>;
+  delete(userId: number, id: number): Promise<boolean>;
+}
+
+export interface RateRecord {
+  userId: number;
+  rateDate: string;
+  rateMilli: number;
+  source: string;
+}
+
+export interface RatesRepo {
+  upsert(rate: RateRecord): Promise<void>;
+  get(userId: number, date: string): Promise<RateRecord | null>;
+  /** Most recent rate with `from <= rate_date <= to`. */
+  latestBetween(userId: number, from: string, to: string): Promise<RateRecord | null>;
+  /** Most recent rate on or before `date`. */
+  latestOnOrBefore(userId: number, date: string): Promise<RateRecord | null>;
+}
