@@ -355,11 +355,11 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 
 ### Fase 3 — Comodidad
 
-- [ ] 3.1 Si faltan `#` o `@`: borrador en `conversations` (flow `expense_draft`) y teclado inline para elegirlos. `callback_data` con códigos cortos (menos de 64 bytes).
-- [ ] 3.2 Botones en la confirmación: ↩️ Deshacer (válido 10 min) y ⏳ Pendiente.
-- [ ] 3.3 `/ultimos`, `/borrar` (con confirmación), `/estado`.
-- [ ] 3.4 Mensaje sin comando que empieza con un número → `/g`.
-- [ ] 3.5 Categoría o método desconocido → "¿Quisiste decir…?" con botones (distancia de Levenshtein ≤ 2).
+- [x] 3.1 Si faltan `#` o `@`: borrador en `conversations` (flow `expense_draft`) y teclado inline para elegirlos. `callback_data` con códigos cortos (menos de 64 bytes).
+- [x] 3.2 Botones en la confirmación: ↩️ Deshacer (válido 10 min) y ⏳ Pendiente.
+- [x] 3.3 `/ultimos`, `/borrar` (con confirmación), `/estado`.
+- [x] 3.4 Mensaje sin comando que empieza con un número → `/g`.
+- [x] 3.5 Categoría o método desconocido → "¿Quisiste decir…?" con botones (distancia de Levenshtein ≤ 2).
 
 ### Fase 4 — Automatización
 

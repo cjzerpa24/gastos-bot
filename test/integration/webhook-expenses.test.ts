@@ -47,17 +47,8 @@ describe("/g", () => {
   it("explains parse errors in Spanish with an example", async () => {
     const { h, tg } = await loggedIn();
     expect((await h.text(tg, "/g")).replies[0]).toContain("Empieza con el monto");
-    expect((await h.text(tg, "/g 25 usd almuerzo @cash")).replies[0]).toContain(
-      "Falta la categoría",
-    );
-    expect((await h.text(tg, "/g 25 usd almuerzo #comida")).replies[0]).toContain(
-      "Falta el método de pago",
-    );
     expect((await h.text(tg, "/g 25 eur almuerzo #comida @cash")).replies[0]).toContain(
       "Indica la moneda",
-    );
-    expect((await h.text(tg, "/g 25 usd almuerzo #xyz @cash")).replies[0]).toContain(
-      "No conozco la categoría",
     );
     expect((await h.text(tg, "/g 25,555 usd x #comida @cash")).replies[0]).toContain(
       "máximo 2 decimales",

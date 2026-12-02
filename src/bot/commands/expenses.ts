@@ -1,12 +1,12 @@
 import { monthlySummary } from "../../app/expenses/monthly-summary";
-import { registerExpense } from "../../app/expenses/register-expense";
+import { resolveRate } from "../../app/rates/resolve-rate";
 import { currentRate, setRate } from "../../app/rates/set-rate";
 import { parseDate, parseMonthArg, todayCaracas } from "../../domain/dates";
 import { parseRate } from "../../domain/parse-amount";
 import { parseExpense } from "../../domain/parse-expense";
 import type { BotContext } from "../context";
+import { draftPrompt, finalizeDraft, saveDraft, toDraftData } from "../flows/expense-draft";
 import {
-  expenseConfirmation,
   invalidMonth,
   noRateMessage,
   parseErrorMessage,
@@ -22,24 +22,34 @@ export function commandArgs(ctx: BotContext): string {
   return typeof ctx.match === "string" ? ctx.match.trim() : "";
 }
 
-/** `/g <monto><moneda> …` — PLAN §5. */
+/** `/g <monto><moneda> …` — PLAN §5. Missing/unknown `#`/`@` open a draft with buttons. */
 export async function expenseCommand(ctx: BotContext, text = commandArgs(ctx)): Promise<void> {
   const session = ctx.app.session;
   if (!session) return;
   const now = ctx.app.deps.now();
-  const parsed = parseExpense(text, now, todayCaracas(now), { requireCategoryAndMethod: true });
+  const parsed = parseExpense(text, now, todayCaracas(now), { requireCategoryAndMethod: false });
   if (!parsed.ok) {
     await ctx.reply(parseErrorMessage(parsed.error));
     return;
   }
-  const { category, method, ...rest } = parsed.value;
-  if (!category || !method) return; // guaranteed by requireCategoryAndMethod
-  const r = await registerExpense(ctx.app.deps, session.userId, { ...rest, category, method });
-  if (!r.ok) {
-    await ctx.reply(noRateMessage(r.error.date));
+  const p = parsed.value;
+  // Fail fast on a missing VES rate instead of after the user picks from the keyboards.
+  if (p.currency === "VES" && p.rateMilli === null) {
+    const rate = await resolveRate(ctx.app.deps.rates, session.userId, p.spentOn, null);
+    if (!rate) {
+      await ctx.reply(noRateMessage(p.spentOn));
+      return;
+    }
+  }
+  const draft = toDraftData(p);
+  const prompt = draftPrompt(draft);
+  if (prompt) {
+    await saveDraft(ctx, draft);
+    await ctx.reply(prompt.text, { reply_markup: prompt.keyboard });
     return;
   }
-  await ctx.reply(expenseConfirmation(r.value.expense, r.value.rate));
+  const done = await finalizeDraft(ctx, draft);
+  await ctx.reply(done.text, done.keyboard ? { reply_markup: done.keyboard } : {});
 }
 
 /** `/tasa [valor] [d=fecha]` */

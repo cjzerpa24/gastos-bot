@@ -12,6 +12,11 @@ import {
   startCommand,
 } from "./commands/account";
 import { expenseCommand, rateCommand, summaryCommand } from "./commands/expenses";
+import { deleteCommand, latestCommand, statusCommand } from "./commands/manage";
+import { registerCallbacks } from "./callbacks";
+import { looksLikeExpense } from "../domain/parse-expense";
+import { DRAFT_FLOW, handleDraftStep } from "./flows/expense-draft";
+import { registerFlow } from "./flows";
 import type { BotContext } from "./context";
 import { getFlow } from "./flows";
 import { msg } from "./format";
@@ -26,6 +31,12 @@ export interface CreateBotOptions {
   /** Intercepts Bot API calls (tests never hit the real API). */
   transformer?: Transformer;
 }
+
+registerFlow(DRAFT_FLOW, {
+  public: false,
+  secretSteps: [],
+  handle: (ctx, step, data) => handleDraftStep(ctx, step, data, expenseCommand),
+});
 
 export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   const bot = new Bot<BotContext>(opts.token, opts.botInfo ? { botInfo: opts.botInfo } : {});
@@ -55,6 +66,10 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("g", (ctx) => expenseCommand(ctx));
   bot.command("tasa", rateCommand);
   bot.command("resumen", summaryCommand);
+  bot.command("ultimos", latestCommand);
+  bot.command("borrar", deleteCommand);
+  bot.command("estado", statusCommand);
+  registerCallbacks(bot);
 
   // Steps of multi-step flows.
   bot.on(["message:text", "message:contact"], async (ctx, next) => {
@@ -66,6 +81,15 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
       return;
     }
     await flow.handle(ctx, conv.step, conv.data);
+  });
+
+  // A plain message that starts with a number is treated as /g (PLAN §5, phase 3).
+  bot.on("message:text", async (ctx, next) => {
+    if (ctx.app.session && looksLikeExpense(ctx.message.text)) {
+      await expenseCommand(ctx, ctx.message.text);
+      return;
+    }
+    await next();
   });
 
   bot.on("message", async (ctx) => {
