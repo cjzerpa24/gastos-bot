@@ -2,9 +2,14 @@
 
 ## Estado
 
-- Fase actual: **0**
+- Fase actual: **1–2** (código de las fases 0–5 terminado; esperan tareas 👤 y ⚠️)
 - Última actualización: 2026-12-02
-- Resumen de la última fase cerrada: —
+- Resumen: el código de las fases 0 a 5 está hecho y probado (300 tests, cobertura de `domain/`
+  ≥ 99 % en líneas y de `app/auth/` al 100 %). Ninguna fase se cerró formalmente porque quedan:
+  H1–H3 y 0.3 (crear D1: el token de Cloudflare aún no tiene permiso D1), 1.9 (medir CPU,
+  ⚠️; una prueba previa en Node da ~17 ms por PBKDF2 de 100000 iteraciones, ver Riesgos),
+  2.11 (deploy ⚠️), 2.12 (prueba manual 👤) y 4.5 (secretos de GitHub 👤). La fase 6 es
+  opcional y no se empezó.
 
 ## Decisiones
 
@@ -14,6 +19,14 @@
 - 2026-12-02 — Exportación en CSV (XLSX es demasiado pesado para 10 ms de CPU).
 - 2026-12-02 — Tests con `@cloudflare/vitest-plugin` (nuevo nombre oficial de `@cloudflare/vitest-pool-workers`, que quedó deprecado) + Vitest 4. Misma integración, solo cambia el paquete.
 - 2026-12-02 — `npm install` usa `legacy-peer-deps` (`.npmrc`) por un bug de npm 10 al resolver los peers opcionales de Vite. TypeScript fijado en 6.0 (typescript-eslint aún no soporta 7).
+- 2026-12-02 — `/registro` verifica primero si el `telegram_user_id` ya tiene cuenta y después pide el código (el PLAN lo pide al revés); así no se gastan intentos de código. Las fallas del código de invitación comparten el bloqueo por `tg:<id>` con `/login`.
+- 2026-12-02 — "La clave no puede contener el identificador": como la clave es alfanumérica y el email lleva `@`, se compara contra fragmentos alfanuméricos (email sin símbolos, parte local del email, dígitos del teléfono en formato internacional y nacional) de 4+ caracteres.
+- 2026-12-02 — Bloqueo: 5 fallos dentro de 15 min bloquean 15 min desde el 5.º fallo; un login exitoso reinicia el conteo.
+- 2026-12-02 — `d=dd/mm` sin año usa el año actual, o el anterior si esa fecha aún no llega. Igual para `/resumen MM`.
+- 2026-12-02 — Solo chats privados (en grupos el bot responde que no funciona ahí), para que nunca se escriban claves en un grupo.
+- 2026-12-02 — La URL de la Mini App para `/app` se toma del origen del request del webhook (sin variable nueva). `webhook:set` también configura `setChatMenuButton` con `PUBLIC_URL`.
+- 2026-12-02 — `/api/catalog` incluye la tasa sugerida (`rate`) para el formulario de la Mini App.
+- 2026-12-02 — El CSV neutraliza celdas que empiezan con `= + - @` (inyección de fórmulas) anteponiendo `'`.
 - 2026-12-02 — 0.3 pendiente (requiere H2): `wrangler.jsonc` tiene un `database_id` de ceros que sirve para local y tests; hay que reemplazarlo antes del deploy.
 
 ---
@@ -387,6 +400,9 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 ## 9. Riesgos conocidos
 
 - **CPU de 10 ms (plan gratis):** PBKDF2 es lo más caro. Medir en 1.9. Lo demás es liviano.
+  Prueba previa (Node 22, sin Workers): 100000 iteraciones ≈ 17 ms, 50000 ≈ 8 ms, 20000 ≈ 3 ms.
+  Es muy probable que login, registro y `/clave` superen el límite con 100000. Pendiente de decisión
+  (ver 1.9).
 - **Cron en UTC:** documentado en §7.
 - **Workers no acepta PBKDF2 con más de 100000 iteraciones**, y no hay bcrypt ni argon2 nativos.
 - **Telegram reintenta el webhook si no recibe 200:** responder rápido y que los handlers sean idempotentes cuando aplique (deduplicar por `update_id` si hace falta).
