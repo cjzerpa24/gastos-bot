@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gastos-bot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-02",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gastos",
+      // TODO(0.3): replace with the id printed by `npx wrangler d1 create gastos`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "vars": {
+    "REGISTRATION_MODE": "invite",
+    "PBKDF2_ITERATIONS": "100000",
+    "SESSION_TTL_DAYS": "30",
+    "TZ_NAME": "America/Caracas",
+  },
+  "triggers": {
+    // UTC. "0 12 1 * *" = 08:00 Caracas on day 1 (monthly summary).
+    // "0 13 * * *" = 09:00 Caracas daily (cleanup + rate reminder).
+    "crons": ["0 12 1 * *", "0 13 * * *"],
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/webhook", "/api/*", "/health"],
+  },
+}
