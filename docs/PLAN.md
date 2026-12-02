@@ -338,7 +338,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 
 ### Fase 2 — Gastos (MVP)
 
-- [ ] 2.1 `domain/money.ts`: conversiones y formato USD/VES. Con tests.
+- [x] 2.1 `domain/money.ts`: conversiones y formato USD/VES. Con tests.
 - [ ] 2.2 `domain/parse-amount.ts`: tabla de casos de §5. Con tests.
 - [ ] 2.3 `domain/catalog.ts`: alias, acentos, prefijos únicos, `@efectivo` según moneda. Con tests.
 - [ ] 2.4 `domain/dates.ts`: hoy y ayer en Caracas, rango de un mes, parseo de `d=`. Con tests (incluye las 23:30 de Caracas, que ya son el día siguiente en UTC).
