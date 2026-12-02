@@ -30,6 +30,7 @@
 - 2026-12-02 — Node mínimo 22.12 (no 20): Wrangler 4 se niega a correr en Node 20. Se actualizaron `engines`, README y CLAUDE.md, y se agregó `.nvmrc`. CI ya usaba Node 22.
 - 2026-12-02 — Primer deploy en https://gastos-bot.cjzerpa24.workers.dev (lo corrió el humano desde su máquina; migraciones remotas aplicadas). `workers_dev: true` explícito y `preview_urls: false` (no se usan URLs de preview). `webhook:set` hecho (bot @gastos_usd_ves_bot); 2.11 cerrada.
 - 2026-12-02 — 1.9: el login usa 37 ms de CPU con 100000 iteraciones (pasa hoy; el plan gratis tolera picos ocasionales). El humano decidió mantener 100000 y vigilar. Si aparecen errores `exceededCpu` en `wrangler tail` o en las métricas, bajar `PBKDF2_ITERATIONS` (~20000) y agregar re-hash al hacer login, o pasar a Workers Paid.
+- 2026-12-02 — `/tasa` con valor completa los gastos de esa misma fecha que se guardaron sin tasa (USD sin `amount_ves_cents`). Los que ya tienen tasa no se tocan, y cambiar la tasa después no reescribe los ya completados. Pedido por el humano tras registrar un gasto con `d=ayer` sin tasa de ese día.
 
 ---
 
@@ -246,7 +247,7 @@ Coincidencia: minúsculas, sin acentos; se acepta el alias exacto o un prefijo �
 1. `t=` explícito.
 2. `rates[user, spent_on]`.
 3. La tasa más reciente de los 3 días anteriores, avisando "Usé la tasa del dd/mm".
-4. Si no hay ninguna: con VES, error "No tengo tasa para dd/mm. Envía /tasa 305,50 o agrega t=…"; con USD se guarda sin tasa (`amount_ves_cents = NULL`).
+4. Si no hay ninguna: con VES, error "No tengo tasa para dd/mm. Envía /tasa 305,50 o agrega t=…"; con USD se guarda sin tasa (`amount_ves_cents = NULL`). Si después se carga la tasa de ese día con `/tasa`, el gasto se completa (ver 2.8b).
 
 **Confirmación**
 
@@ -272,7 +273,7 @@ categoría desconocida, dos `#`, fecha inválida, `t=0`.
 | `/registro`, `/login`, `/cancelar` | No | Ver §2.5 |
 | `/logout`, `/clave`, `/perfil` | Sí | Ver §2.5 |
 | `/g` | Sí | Registrar un gasto |
-| `/tasa [valor] [d=fecha]` | Sí | Sin valor: muestra la tasa vigente. Con valor: la guarda (upsert) |
+| `/tasa [valor] [d=fecha]` | Sí | Sin valor: muestra la tasa vigente. Con valor: la guarda (upsert) y completa los gastos de esa fecha que quedaron sin tasa |
 | `/resumen [YYYY-MM \| MM \| anterior]` | Sí | Resumen del mes (por defecto, el mes en curso) |
 | `/ultimos [n≤20]` | Sí | Últimos gastos con su ID |
 | `/borrar <id>` | Sí | Pide confirmación con botón y luego borra |
@@ -361,6 +362,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [x] 2.6 Repos D1 de expenses y rates, más `app/rates/resolve-rate.ts`. Con tests.
 - [x] 2.7 `app/expenses/register-expense.ts` y el comando `/g` con la confirmación de §5.
 - [x] 2.8 Comando `/tasa`.
+- [x] 2.8b `/tasa` completa los gastos de esa fecha guardados sin tasa (solo `rate_milli IS NULL`; nunca reescribe uno con tasa) e informa cuántos.
 - [x] 2.9 `domain/summary.ts`, `app/expenses/monthly-summary.ts` y `/resumen` con el formato de §6.
 - [x] 2.10 Test de aislamiento: el usuario A no ve ni modifica gastos ni tasas del usuario B.
 - [x] 2.11 ⚠️ Deploy: 👤 el humano ejecuta `wrangler secret put` para cada secreto; Claude corre `db:migrate:remote`, `deploy` y `webhook:set` tras su confirmación.

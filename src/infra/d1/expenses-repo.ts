@@ -1,4 +1,4 @@
-import type { ExpenseRecord, ExpensesRepo, NewExpense } from "../../app/ports";
+import type { ExpenseRecord, ExpensesRepo, NewExpense, RateFill } from "../../app/ports";
 import { toSqlTime } from "./sql-time";
 
 interface ExpenseRow {
@@ -101,6 +101,28 @@ export class D1ExpensesRepo implements ExpensesRepo {
     const res = await this.db
       .prepare("UPDATE expenses SET status = ?3 WHERE user_id = ?1 AND id = ?2")
       .bind(userId, id, status)
+      .run();
+    return res.meta.changes > 0;
+  }
+
+  async listMissingRate(userId: number, date: string): Promise<ExpenseRecord[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT * FROM expenses WHERE user_id = ?1 AND spent_on = ?2 AND rate_milli IS NULL
+         ORDER BY id ASC`,
+      )
+      .bind(userId, date)
+      .all<ExpenseRow>();
+    return results.map(toRecord);
+  }
+
+  async fillRate(userId: number, id: number, fill: RateFill): Promise<boolean> {
+    const res = await this.db
+      .prepare(
+        `UPDATE expenses SET rate_milli = ?3, amount_usd_cents = ?4, amount_ves_cents = ?5
+         WHERE user_id = ?1 AND id = ?2 AND rate_milli IS NULL`,
+      )
+      .bind(userId, id, fill.rateMilli, fill.amountUsdCents, fill.amountVesCents)
       .run();
     return res.meta.changes > 0;
   }

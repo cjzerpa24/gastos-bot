@@ -1,11 +1,13 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { pickRate, resolveRate } from "../../src/app/rates/resolve-rate";
-import { currentRate, setRate } from "../../src/app/rates/set-rate";
+import { currentRate, saveRate, setRate } from "../../src/app/rates/set-rate";
+import { D1ExpensesRepo } from "../../src/infra/d1/expenses-repo";
 import { D1RatesRepo } from "../../src/infra/d1/rates-repo";
-import { insertUser } from "../helpers";
+import { expense, insertUser } from "../helpers";
 
 const rates = new D1RatesRepo(env.DB);
+const expenses = new D1ExpensesRepo(env.DB);
 
 describe("pickRate", () => {
   const exact = { rateDate: "2026-12-02", rateMilli: 305_000 };
@@ -58,5 +60,62 @@ describe("rates repo + resolveRate", () => {
     await setRate(rates, a.id, "2026-12-02", 305_000);
     expect(await rates.get(b.id, "2026-12-02")).toBeNull();
     expect(await resolveRate(rates, b.id, "2026-12-02", null)).toBeNull();
+  });
+});
+
+describe("saveRate backfills expenses without a rate", () => {
+  const noRate = { rateMilli: null, amountVesCents: null };
+
+  it("fills only that day's rate-less expenses of that user", async () => {
+    const a = await insertUser();
+    const b = await insertUser();
+    const target = await expenses.create(
+      expense(a.id, { spentOn: "2026-12-01", amountCents: 4250, amountUsdCents: 4250, ...noRate }),
+    );
+    const withRate = await expenses.create(expense(a.id, { spentOn: "2026-12-01" })); // 305,000 already
+    const otherDay = await expenses.create(expense(a.id, { spentOn: "2026-11-30", ...noRate }));
+    const otherUser = await expenses.create(expense(b.id, { spentOn: "2026-12-01", ...noRate }));
+
+    const r = await saveRate({ rates, expenses }, a.id, "2026-12-01", 934_300);
+    expect(r.filled).toBe(1);
+    expect(r.rate).toEqual({
+      userId: a.id,
+      rateDate: "2026-12-01",
+      rateMilli: 934_300,
+      source: "manual",
+    });
+
+    const t = await expenses.findById(a.id, target.id);
+    expect(t).toMatchObject({
+      rateMilli: 934_300,
+      amountUsdCents: 4250,
+      amountVesCents: 3_970_775,
+    });
+    expect((await expenses.findById(a.id, withRate.id))?.rateMilli).toBe(305_000);
+    expect((await expenses.findById(a.id, otherDay.id))?.rateMilli).toBeNull();
+    expect((await expenses.findById(b.id, otherUser.id))?.rateMilli).toBeNull();
+
+    // Idempotent: nothing left to fill, and changing the rate does not rewrite filled rows.
+    expect((await saveRate({ rates, expenses }, a.id, "2026-12-01", 940_000)).filled).toBe(0);
+    expect((await expenses.findById(a.id, target.id))?.rateMilli).toBe(934_300);
+  });
+
+  it("computes the USD amount for rate-less VES expenses", async () => {
+    const u = await insertUser();
+    const e = await expenses.create(
+      expense(u.id, {
+        currency: "VES",
+        amountCents: 1_200_000,
+        rateMilli: null,
+        amountUsdCents: null,
+        amountVesCents: 1_200_000,
+      }),
+    );
+    expect((await saveRate({ rates, expenses }, u.id, "2026-12-02", 305_000)).filled).toBe(1);
+    expect(await expenses.findById(u.id, e.id)).toMatchObject({
+      rateMilli: 305_000,
+      amountUsdCents: 3934,
+      amountVesCents: 1_200_000,
+    });
   });
 });

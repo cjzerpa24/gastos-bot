@@ -110,8 +110,14 @@ export function expenseLine(e: ExpenseRecord): string {
   return `#${e.id} · ${formatDayMonth(e.spentOn)} · ${formatMoney(e.amountCents, e.currency)}${usd} · ${e.description} · ${e.category}${status}`;
 }
 
-export function rateSaved(date: string, rateMilli: number): string {
-  return `✅ Tasa del ${formatDate(date)}: ${formatRate(rateMilli)} Bs/USD`;
+export function rateSaved(date: string, rateMilli: number, filled = 0): string {
+  const head = `✅ Tasa del ${formatDate(date)}: ${formatRate(rateMilli)} Bs/USD`;
+  if (filled === 0) return head;
+  const what =
+    filled === 1
+      ? "1 gasto de ese día que no tenía tasa"
+      : `${filled} gastos de ese día que no tenían tasa`;
+  return `${head}\n🔄 Completé ${what}.`;
 }
 
 export function rateCurrent(date: string, rateMilli: number, today: string): string {

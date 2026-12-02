@@ -115,7 +115,17 @@ export interface ExpensesRepo {
   listBetween(userId: number, start: string, end: string): Promise<ExpenseRecord[]>;
   latest(userId: number, limit: number): Promise<ExpenseRecord[]>;
   updateStatus(userId: number, id: number, status: ExpenseRecord["status"]): Promise<boolean>;
+  /** Expenses dated `date` that were saved without a rate. */
+  listMissingRate(userId: number, date: string): Promise<ExpenseRecord[]>;
+  /** Sets the rate and both amounts, only if the expense still has no rate. */
+  fillRate(userId: number, id: number, fill: RateFill): Promise<boolean>;
   delete(userId: number, id: number): Promise<boolean>;
+}
+
+export interface RateFill {
+  rateMilli: number;
+  amountUsdCents: number;
+  amountVesCents: number;
 }
 
 export interface RateRecord {

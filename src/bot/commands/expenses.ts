@@ -1,6 +1,6 @@
 import { monthlySummary } from "../../app/expenses/monthly-summary";
 import { resolveRate } from "../../app/rates/resolve-rate";
-import { currentRate, setRate } from "../../app/rates/set-rate";
+import { currentRate, saveRate } from "../../app/rates/set-rate";
 import { parseDate, parseMonthArg, todayCaracas } from "../../domain/dates";
 import { parseRate } from "../../domain/parse-amount";
 import { parseExpense } from "../../domain/parse-expense";
@@ -91,8 +91,8 @@ export async function rateCommand(ctx: BotContext): Promise<void> {
     await ctx.reply(rateErrorMessage(rate.error));
     return;
   }
-  await setRate(ctx.app.deps.rates, session.userId, date, rate.value);
-  await ctx.reply(rateSaved(date, rate.value));
+  const saved = await saveRate(ctx.app.deps, session.userId, date, rate.value);
+  await ctx.reply(rateSaved(date, rate.value, saved.filled));
 }
 
 /** `/resumen [YYYY-MM | MM | anterior]` */

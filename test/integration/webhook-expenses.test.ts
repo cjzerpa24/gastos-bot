@@ -73,6 +73,22 @@ describe("/tasa", () => {
   });
 });
 
+describe("/tasa backfill", () => {
+  it("fills earlier rate-less expenses of that date and says how many", async () => {
+    const { h, tg } = await loggedIn();
+    const g = await h.text(tg, "/g 42.50 usd fibex #internet @pm d=ayer");
+    expect(g.replies[0]).toContain("$42.50 (sin tasa)");
+    const r = await h.text(tg, "/tasa 934,30 d=ayer");
+    expect(r.replies[0]).toBe(
+      "✅ Tasa del 01/12/2026: 934,30 Bs/USD\n🔄 Completé 1 gasto de ese día que no tenía tasa.",
+    );
+    expect((await h.text(tg, "/ultimos")).replies[0]).toContain("$42.50");
+    expect((await h.text(tg, "/tasa 934,30 d=ayer")).replies[0]).toBe(
+      "✅ Tasa del 01/12/2026: 934,30 Bs/USD",
+    );
+  });
+});
+
 describe("/resumen", () => {
   it("summarizes the current month", async () => {
     const { h, tg } = await loggedIn();
