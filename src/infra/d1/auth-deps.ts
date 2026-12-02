@@ -1,0 +1,19 @@
+import type { AuthDeps } from "../../app/auth/deps";
+import { readConfig, type Env } from "../../env";
+import { hashPassword, verifyPassword } from "../crypto/password";
+import { D1AuthAttemptsRepo } from "./auth-attempts-repo";
+import { D1SessionsRepo } from "./sessions-repo";
+import { D1UsersRepo } from "./users-repo";
+
+export const webCryptoHasher = { hash: hashPassword, verify: verifyPassword };
+
+export function buildAuthDeps(env: Env, now: () => Date = () => new Date()): AuthDeps {
+  return {
+    users: new D1UsersRepo(env.DB),
+    sessions: new D1SessionsRepo(env.DB),
+    attempts: new D1AuthAttemptsRepo(env.DB),
+    hasher: webCryptoHasher,
+    config: readConfig(env),
+    now,
+  };
+}

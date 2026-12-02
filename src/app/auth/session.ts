@@ -1,0 +1,55 @@
+import type { SessionRecord, UserRecord } from "../ports";
+import type { AuthDeps } from "./deps";
+
+const DAY_MS = 86_400_000;
+/** Avoid a write on every update: only slide the expiry when it moved by more than this. */
+const EXTEND_GRANULARITY_MS = 60 * 60_000;
+
+export interface ActiveSession {
+  sessionId: string;
+  userId: number;
+  telegramUserId: number;
+}
+
+export function sessionExpiry(deps: Pick<AuthDeps, "config">, now: Date): Date {
+  return new Date(now.getTime() + deps.config.sessionTtlDays * DAY_MS);
+}
+
+export async function createSession(
+  deps: Pick<AuthDeps, "sessions" | "config" | "now">,
+  user: Pick<UserRecord, "id" | "telegramUserId">,
+): Promise<ActiveSession> {
+  const now = deps.now();
+  const id = crypto.randomUUID();
+  await deps.sessions.create({
+    id,
+    userId: user.id,
+    telegramUserId: user.telegramUserId,
+    expiresAt: sessionExpiry(deps, now),
+  });
+  return { sessionId: id, userId: user.id, telegramUserId: user.telegramUserId };
+}
+
+/** Active session for this Telegram user, extending it (sliding expiration). */
+export async function getActiveSession(
+  deps: Pick<AuthDeps, "sessions" | "config" | "now">,
+  telegramUserId: number,
+): Promise<ActiveSession | null> {
+  const now = deps.now();
+  const s: SessionRecord | null = await deps.sessions.findActive(telegramUserId, now);
+  if (!s) return null;
+  const next = sessionExpiry(deps, now);
+  const current = new Date(`${s.expiresAt.replace(" ", "T")}Z`);
+  if (next.getTime() - current.getTime() > EXTEND_GRANULARITY_MS) {
+    await deps.sessions.extend(s.id, next);
+  }
+  return { sessionId: s.id, userId: s.userId, telegramUserId: s.telegramUserId };
+}
+
+/** Revokes every active session of the Telegram user. Returns false if there was none. */
+export async function logout(
+  deps: Pick<AuthDeps, "sessions" | "now">,
+  telegramUserId: number,
+): Promise<boolean> {
+  return (await deps.sessions.revokeAll(telegramUserId, deps.now())) > 0;
+}
