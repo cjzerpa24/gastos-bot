@@ -8,7 +8,7 @@ y una Mini App. Corre en Cloudflare Workers (plan gratis) + D1.
 
 ## Requisitos
 
-- Node 20+ y npm
+- Node 22.12+ y npm (lo exige Wrangler 4; con nvm: `nvm install` usa `.nvmrc`)
 - Cuenta de Cloudflare y un bot creado con @BotFather
 
 ## Desarrollo local

@@ -11,7 +11,7 @@ Si algo de esta guía choca con el PLAN, gana el PLAN; anota la contradicción e
 
 ## Stack (no cambiar sin preguntar)
 
-- TypeScript `strict: true`, módulos ES. Node 20+ solo para tooling.
+- TypeScript `strict: true`, módulos ES. Node 22.12+ solo para tooling (mínimo de Wrangler 4).
 - Cloudflare Workers + D1 (binding `DB`) + Cron Triggers + Static Assets (Mini App, Fase 5).
 - grammY: `webhookCallback(bot, "cloudflare-mod", { secretToken })`.
   - Una instancia de `Bot` por isolate (cache a nivel de módulo) y `await bot.init()` perezoso,
