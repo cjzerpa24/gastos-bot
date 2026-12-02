@@ -14,6 +14,7 @@ import {
 import { expenseCommand, rateCommand, summaryCommand } from "./commands/expenses";
 import { deleteCommand, latestCommand, statusCommand } from "./commands/manage";
 import { reminderCommand } from "./commands/reminder";
+import { exportCommand } from "./commands/export";
 import { registerCallbacks } from "./callbacks";
 import { looksLikeExpense } from "../domain/parse-expense";
 import { DRAFT_FLOW, handleDraftStep } from "./flows/expense-draft";
@@ -71,6 +72,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("borrar", deleteCommand);
   bot.command("estado", statusCommand);
   bot.command("recordatorio", reminderCommand);
+  bot.command("exportar", exportCommand);
   registerCallbacks(bot);
 
   // Steps of multi-step flows.
