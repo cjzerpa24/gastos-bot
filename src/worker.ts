@@ -3,6 +3,7 @@ import type { AppDeps } from "./app/deps";
 import type { BotContext } from "./bot/context";
 import type { Env } from "./env";
 import { log } from "./log";
+import { handleApi } from "./miniapp/api";
 import { runScheduled } from "./scheduled";
 
 export type BotFactory = (env: Env) => Bot<BotContext>;
@@ -45,7 +46,9 @@ export function createWorker(makeBot: BotFactory, makeDeps: (env: Env) => AppDep
           return new Response("error", { status: 200 });
         }
       }
-      if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
+      if (url.pathname.startsWith("/api/")) {
+        return handleApi(request, env.BOT_TOKEN, makeDeps(env));
+      }
       if (env.ASSETS) return env.ASSETS.fetch(request);
       return new Response("Not found", { status: 404 });
     },

@@ -8,8 +8,8 @@ describe("GET /health", () => {
     expect(await res.text()).toBe("ok");
   });
 
-  it("returns 404 for unknown API paths", async () => {
+  it("requires initData on API paths", async () => {
     const res = await exports.default.fetch("https://example.com/api/nope");
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(401);
   });
 });
