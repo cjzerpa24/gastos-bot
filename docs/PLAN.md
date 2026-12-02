@@ -29,6 +29,7 @@
 - 2026-12-02 — El CSV neutraliza celdas que empiezan con `= + - @` (inyección de fórmulas) anteponiendo `'`.
 - 2026-12-02 — 0.3 hecha: D1 `gastos` creada en Cloudflare (región ENAM); `wrangler.jsonc` usa su `database_id` real (los tests siguen usando D1 local).
 - 2026-12-02 — Node mínimo 22.12 (no 20): Wrangler 4 se niega a correr en Node 20. Se actualizaron `engines`, README y CLAUDE.md, y se agregó `.nvmrc`. CI ya usaba Node 22.
+- 2026-12-02 — Primer deploy en https://gastos-bot.cjzerpa24.workers.dev (lo corrió el humano desde su máquina; migraciones remotas aplicadas). `workers_dev: true` explícito y `preview_urls: false` (no se usan URLs de preview). Falta `webhook:set` para cerrar 2.11.
 
 ---
 
