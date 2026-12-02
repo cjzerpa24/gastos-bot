@@ -1,0 +1,139 @@
+import { env } from "cloudflare:workers";
+import type { BotConfig, Transformer } from "grammy";
+import { createBot } from "../src/bot/bot";
+import type { BotContext } from "../src/bot/context";
+import { buildDeps } from "../src/infra/d1/deps";
+import { createWorker } from "../src/worker";
+
+export const botInfo = {
+  id: 42,
+  is_bot: true,
+  first_name: "Gastos",
+  username: "gastos_test_bot",
+  can_join_groups: false,
+  can_read_all_group_messages: false,
+  supports_inline_queries: false,
+  can_connect_to_business: false,
+  has_main_web_app: false,
+} as unknown as NonNullable<BotConfig<BotContext>["botInfo"]>;
+
+export interface ApiCall {
+  method: string;
+  payload: Record<string, unknown>;
+}
+
+let updateId = 1;
+let messageId = 5000;
+
+/** A worker wired to a bot whose Bot API calls are intercepted (never hits Telegram). */
+export function makeHarness(opts: { now?: () => Date } = {}) {
+  const calls: ApiCall[] = [];
+  const transformer: Transformer = (_prev, method, payload) => {
+    const p = payload as unknown as Record<string, unknown>;
+    calls.push({ method, payload: p });
+    const result =
+      method === "sendMessage" || method === "sendDocument"
+        ? {
+            message_id: ++messageId,
+            date: 0,
+            chat: { id: p.chat_id, type: "private" },
+            text: p.text,
+          }
+        : true;
+    return Promise.resolve({ ok: true, result } as never);
+  };
+  const worker = createWorker((e) =>
+    createBot({ token: e.BOT_TOKEN, botInfo, transformer, makeDeps: () => buildDeps(e, opts.now) }),
+  );
+
+  async function post(update: unknown, secret: string | null = env.WEBHOOK_SECRET) {
+    const headers: Record<string, string> = { "content-type": "application/json" };
+    if (secret !== null) headers["X-Telegram-Bot-Api-Secret-Token"] = secret;
+    return worker.fetch(
+      new Request("https://bot.example.com/webhook", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(update),
+      }),
+      env,
+    );
+  }
+
+  function message(tg: number, extra: Record<string, unknown>) {
+    return {
+      update_id: ++updateId,
+      message: {
+        message_id: ++messageId,
+        date: Math.floor(Date.now() / 1000),
+        chat: { id: tg, type: "private", first_name: "Ana" },
+        from: { id: tg, is_bot: false, first_name: "Ana" },
+        ...extra,
+      },
+    };
+  }
+
+  /** Sends a text message; returns the replies (sendMessage texts) produced by it. */
+  async function text(tg: number, body: string) {
+    const start = calls.length;
+    const entities = body.startsWith("/")
+      ? [{ type: "bot_command", offset: 0, length: body.split(/\s/)[0]!.length }]
+      : undefined;
+    const update = message(tg, { text: body, ...(entities ? { entities } : {}) });
+    const res = await post(update);
+    return { res, update, calls: calls.slice(start), replies: repliesFrom(calls.slice(start)) };
+  }
+
+  async function contact(tg: number, phone: string, userId: number = tg) {
+    const start = calls.length;
+    const update = message(tg, {
+      contact: { phone_number: phone, first_name: "Ana", user_id: userId },
+    });
+    const res = await post(update);
+    return { res, update, calls: calls.slice(start), replies: repliesFrom(calls.slice(start)) };
+  }
+
+  async function callback(tg: number, data: string, messageIdOfButton = 1) {
+    const start = calls.length;
+    const update = {
+      update_id: ++updateId,
+      callback_query: {
+        id: String(++messageId),
+        chat_instance: "x",
+        data,
+        from: { id: tg, is_bot: false, first_name: "Ana" },
+        message: {
+          message_id: messageIdOfButton,
+          date: 0,
+          chat: { id: tg, type: "private", first_name: "Ana" },
+          from: { id: 42, is_bot: true, first_name: "Gastos" },
+          text: "x",
+        },
+      },
+    };
+    const res = await post(update);
+    return { res, calls: calls.slice(start), replies: repliesFrom(calls.slice(start)) };
+  }
+
+  return { calls, post, text, contact, callback, message };
+}
+
+function repliesFrom(calls: ApiCall[]): string[] {
+  return calls
+    .filter((c) => c.method === "sendMessage" || c.method === "editMessageText")
+    .map((c) => String(c.payload.text));
+}
+
+export type Harness = ReturnType<typeof makeHarness>;
+
+/** Registers + logs in a fresh user through the bot. Returns its Telegram id. */
+export async function registerViaBot(h: Harness, tg: number, password = "Gastos2026") {
+  await h.text(tg, "/registro");
+  await h.text(tg, "INVITE123");
+  await h.text(tg, `user${tg}@example.com`);
+  await h.text(tg, password);
+  const r = await h.text(tg, password);
+  if (!r.replies.some((t) => t.startsWith("✅ Cuenta creada"))) {
+    throw new Error(`registration failed: ${r.replies.join(" | ")}`);
+  }
+  return tg;
+}
