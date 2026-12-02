@@ -331,7 +331,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [x] 1.5 `bot/bot.ts`: grammY, `secretToken`, error handler y middleware `require-session` con la lista blanca de §6.
 - [x] 1.6 Flujos `/registro`, `/login`, `/logout`, `/clave`, `/perfil`, `/cancelar`, `/start`, `/ayuda`, con `deleteMessage` en cada mensaje que trae clave y vencimiento a los 10 min.
 - [x] 1.7 Tests de integración del webhook con updates simulados (interceptar la API de Telegram con un transformer de grammY; nunca llamar la API real en tests): sin secret → 401; sin sesión → mensaje de login; registro completo; login con clave mala; el mensaje con la clave se borra.
-- [ ] 1.8 `scripts/set-webhook.ts`: `setWebhook` (url `${PUBLIC_URL}/webhook`, `secret_token`, `allowed_updates: ["message","callback_query"]`, `drop_pending_updates: true`) y `setMyCommands` con descripciones en español.
+- [x] 1.8 `scripts/set-webhook.ts`: `setWebhook` (url `${PUBLIC_URL}/webhook`, `secret_token`, `allowed_updates: ["message","callback_query"]`, `drop_pending_updates: true`) y `setMyCommands` con descripciones en español.
 - [ ] 1.9 ⚠️ Medir el CPU de login y registro con `wrangler dev`. Si se acerca a 10 ms, detenerse y reportar (§2.4).
 
 **Aceptación:** un usuario sin sesión no puede usar nada fuera de la lista blanca; registro, login, logout y cambio de clave funcionan en los tests de integración; ningún log contiene claves.
