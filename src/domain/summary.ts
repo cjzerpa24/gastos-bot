@@ -70,3 +70,36 @@ export function percentChange(current: number, previous: number): number | null 
   if (previous <= 0) return null;
   return Math.round(((current - previous) * 100) / previous);
 }
+
+export interface SeriesRow {
+  spentOn: string;
+  status: SummaryInputRow["status"];
+  amountUsdCents: number | null;
+}
+
+export interface TimeSeries {
+  granularity: "day" | "month";
+  points: { key: string; usdCents: number }[];
+}
+
+/** Longer ranges are grouped by month so the bar chart stays readable. */
+export const MAX_DAILY_POINTS = 62;
+
+/** USD spent per day (or per month for long ranges) in `[from, to]`, zero-filled; no voided rows. */
+export function timeSeries(rows: SeriesRow[], from: string, to: string): TimeSeries {
+  const days =
+    Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+  const granularity = days > MAX_DAILY_POINTS ? "month" : "day";
+  const keyOf = (date: string) => (granularity === "day" ? date : date.slice(0, 7));
+  const totals = new Map<string, number>();
+  for (let i = 0; i < days; i++) {
+    const d = new Date(Date.parse(`${from}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10);
+    totals.set(keyOf(d), 0);
+  }
+  for (const r of rows) {
+    const k = keyOf(r.spentOn);
+    if (r.status === "Anulado" || !totals.has(k)) continue;
+    totals.set(k, (totals.get(k) ?? 0) + (r.amountUsdCents ?? 0));
+  }
+  return { granularity, points: [...totals].map(([key, usdCents]) => ({ key, usdCents })) };
+}

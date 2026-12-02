@@ -33,6 +33,7 @@
 - 2026-12-02 — `/tasa` con valor completa los gastos de esa misma fecha que se guardaron sin tasa (USD sin `amount_ves_cents`). Los que ya tienen tasa no se tocan, y cambiar la tasa después no reescribe los ya completados. Pedido por el humano tras registrar un gasto con `d=ayer` sin tasa de ese día.
 - 2026-12-02 — Listas propias (pedido del humano): la lista base sigue idéntica a la plantilla Excel para todos, pero cada usuario puede agregar categorías/métodos propios, ocultar los base que no usa y borrar los propios; los base no se renombran ni se borran (así los gastos viejos y el Excel siguen coherentes). Se gestiona por comandos (`/categorias`, `/metodos`), sin pantalla nueva en la Mini App. Contradice "Catálogos idénticos a la plantilla Excel" de CLAUDE.md solo para los ítems agregados por cada usuario.
 - 2026-12-02 — Número de gasto por usuario (pedido del humano): el `#n` que ve cada usuario es `expenses.user_seq` (1, 2, 3… por usuario), no el `id` global, que ya no se muestra. `users.expense_seq` guarda el último número entregado; se asigna en una transacción (batch de D1) y nunca se reutiliza tras borrar, para que un `#n` viejo no apunte a otro gasto. La migración `0004` numera los gastos existentes por orden de creación (backfill de una sola vez dentro de la migración).
+- 2026-12-02 — Web con login y dashboard (pedido del humano): en el mismo repo y el mismo Worker (misma URL, cookie de sesión sin CORS, código compartido, un solo deploy), en JS vanilla + Chart.js (sin build). Ver Fase 7. El filtro de "monto pagado" es rango de monto en USD + estado.
 
 ---
 
@@ -418,6 +419,30 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [ ] 6.1 Verificar el email con un código de 6 dígitos (proveedor de email con plan gratis) y recuperar la clave por email.
 - [ ] 6.2 Tasa BCV automática con proveedor configurable, campo `source`, y respaldo manual si falla.
 - [ ] 6.3 Presupuestos por categoría con alertas al 80 % y al 100 %.
+
+### Fase 7 — Web (login + dashboard)
+
+Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estáticas en `public/web/`
+(HTML/CSS/JS vanilla + Chart.js desde cdnjs con SRI) y API JSON en `/api/web/*`.
+
+- Login con la misma cuenta (email o teléfono + clave). Sesión web propia en `web_sessions`
+  (token aleatorio de 32 bytes en la cookie `__Host-gb_session`, `Secure; HttpOnly; SameSite=Strict`;
+  en la base solo el SHA-256). Dura `SESSION_TTL_DAYS`. Las sesiones web y las del bot son
+  independientes: una no habilita la otra.
+- Fuerza bruta: mismo bloqueo (5 fallos → 15 min) por identificador (`id:`) y por IP (`ip:`).
+- Todo POST exige `content-type: application/json` y `Origin` igual al del Worker (CSRF).
+- `/clave` y `scripts/reset-password.ts` revocan también las sesiones web. El cron diario borra las vencidas.
+- Dashboard por rango de fechas (por defecto el mes en curso): totales, dona por categoría, dona por
+  método y barras por día (por mes si el rango supera 62 días). `Anulado` no suma.
+- Gastos: formulario de alta (igual a la Mini App) y lista con filtros: rango de fechas, categoría,
+  método, estado y monto en USD (mín./máx.); paginada (50 por página) y exportable a CSV con los
+  mismos filtros. Rango máximo: 366 días.
+
+- [x] 7.1 Dominio: filtros (`expense-filter.ts`) y serie por día/mes (`summary.ts`).
+- [ ] 7.2 Sesiones web: migración `0005`, repo, login/logout/sesión, revocación al cambiar la clave y limpieza.
+- [ ] 7.3 API `/api/web/*` (login, logout, me, catalog, dashboard, expenses GET/POST, export.csv) con tests de aislamiento.
+- [ ] 7.4 Frontend `public/web/` (login, dashboard con gráficos, gastos con filtros) y cabeceras de seguridad.
+- [ ] 7.5 👤 Prueba manual en el navegador.
 
 ---
 
