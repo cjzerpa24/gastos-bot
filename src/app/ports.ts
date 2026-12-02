@@ -1,0 +1,84 @@
+import type { PasswordHash } from "../infra/crypto/password";
+
+/** Repository interfaces used by the use cases. D1 implementations live in src/infra/d1. */
+
+export interface UserRecord {
+  id: number;
+  telegramUserId: number;
+  email: string | null;
+  phone: string | null;
+  phoneVerified: boolean;
+  password: PasswordHash;
+  createdAt: string;
+}
+
+export interface NewUser {
+  telegramUserId: number;
+  email: string | null;
+  phone: string | null;
+  phoneVerified: boolean;
+  password: PasswordHash;
+}
+
+export interface UsersRepo {
+  findById(id: number): Promise<UserRecord | null>;
+  findByTelegramId(telegramUserId: number): Promise<UserRecord | null>;
+  findByEmail(email: string): Promise<UserRecord | null>;
+  findByPhone(phone: string): Promise<UserRecord | null>;
+  /** Returns null when the telegram id, email or phone is already taken. */
+  create(user: NewUser): Promise<UserRecord | null>;
+  updatePassword(userId: number, password: PasswordHash): Promise<void>;
+  /** Returns false when the email is already used by someone else. */
+  setEmail(userId: number, email: string): Promise<boolean>;
+  /** Returns false when the phone is already used by someone else. */
+  setPhone(userId: number, phone: string, verified: boolean): Promise<boolean>;
+}
+
+export interface SessionRecord {
+  id: string;
+  userId: number;
+  telegramUserId: number;
+  createdAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+}
+
+export interface SessionsRepo {
+  create(session: {
+    id: string;
+    userId: number;
+    telegramUserId: number;
+    expiresAt: Date;
+  }): Promise<void>;
+  /** Latest non-revoked, non-expired session for this Telegram user. */
+  findActive(telegramUserId: number, now: Date): Promise<SessionRecord | null>;
+  extend(id: string, expiresAt: Date): Promise<void>;
+  revoke(id: string, now: Date): Promise<void>;
+  /** Revokes every active session of the Telegram user except `exceptId`. */
+  revokeAll(telegramUserId: number, now: Date, exceptId?: string): Promise<number>;
+  /** Telegram ids that currently hold an active session, with their user ids. */
+  listActive(now: Date): Promise<{ userId: number; telegramUserId: number }[]>;
+  deleteExpired(now: Date): Promise<number>;
+}
+
+export interface AuthAttemptsRepo {
+  record(key: string, success: boolean, now: Date): Promise<void>;
+  /** Failure timestamps (ascending) newer than `since` and newer than the key's last success. */
+  recentFailures(key: string, since: Date): Promise<Date[]>;
+  deleteOlderThan(cutoff: Date): Promise<number>;
+}
+
+export interface Conversation<D = Record<string, unknown>> {
+  telegramUserId: number;
+  flow: string;
+  step: string;
+  data: D;
+  expiresAt: Date;
+}
+
+export interface ConversationsRepo {
+  get(telegramUserId: number, now: Date): Promise<Conversation | null>;
+  set(conversation: Conversation): Promise<void>;
+  delete(telegramUserId: number): Promise<void>;
+  deleteExpired(now: Date): Promise<number>;
+}
