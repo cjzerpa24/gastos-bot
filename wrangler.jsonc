@@ -8,8 +8,7 @@
     {
       "binding": "DB",
       "database_name": "gastos",
-      // TODO(0.3): replace with the id printed by `npx wrangler d1 create gastos`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "f449edf1-2e30-4cc6-a9ad-2ddc22640190",
       "migrations_dir": "migrations",
     },
   ],

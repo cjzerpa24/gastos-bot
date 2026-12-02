@@ -6,7 +6,7 @@
 - Última actualización: 2026-12-02
 - Resumen: el código de las fases 0 a 5 está hecho y probado (300 tests, cobertura de `domain/`
   ≥ 99 % en líneas y de `app/auth/` al 100 %). Ninguna fase se cerró formalmente porque quedan:
-  H1–H3 y 0.3 (crear D1: el token de Cloudflare aún no tiene permiso D1), 1.9 (medir CPU,
+  H1–H3 (secretos del bot), 1.9 (medir CPU,
   ⚠️; una prueba previa en Node da ~17 ms por PBKDF2 de 100000 iteraciones, ver Riesgos),
   2.11 (deploy ⚠️), 2.12 (prueba manual 👤) y 4.5 (secretos de GitHub 👤). La fase 6 es
   opcional y no se empezó.
@@ -27,7 +27,7 @@
 - 2026-12-02 — La URL de la Mini App para `/app` se toma del origen del request del webhook (sin variable nueva). `webhook:set` también configura `setChatMenuButton` con `PUBLIC_URL`.
 - 2026-12-02 — `/api/catalog` incluye la tasa sugerida (`rate`) para el formulario de la Mini App.
 - 2026-12-02 — El CSV neutraliza celdas que empiezan con `= + - @` (inyección de fórmulas) anteponiendo `'`.
-- 2026-12-02 — 0.3 pendiente (requiere H2): `wrangler.jsonc` tiene un `database_id` de ceros que sirve para local y tests; hay que reemplazarlo antes del deploy.
+- 2026-12-02 — 0.3 hecha: D1 `gastos` creada en Cloudflare (región ENAM); `wrangler.jsonc` usa su `database_id` real (los tests siguen usando D1 local).
 
 ---
 
@@ -329,7 +329,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [ ] 👤 H3 Generar `WEBHOOK_SECRET` y `REGISTRATION_CODE`, y crear `.dev.vars` a partir de `.dev.vars.example`.
 - [x] 0.1 Scaffold: `package.json` con los scripts de CLAUDE.md, `tsconfig` strict, ESLint, Prettier, Vitest con pool de Workers, `.gitignore` (`.dev.vars`, `.wrangler/`, `node_modules/`), `.dev.vars.example`.
 - [x] 0.2 `wrangler.jsonc`: `name: gastos-bot`, `main: src/index.ts`, `compatibility_date` = la fecha de hoy, binding D1 `DB`, vars, crons, `assets.directory: ./public`.
-- [ ] 0.3 `npx wrangler d1 create gastos` y pegar el `database_id` (requiere H2).
+- [x] 0.3 `npx wrangler d1 create gastos` y pegar el `database_id` (requiere H2).
 - [x] 0.4 `migrations/0001_init.sql` (§3) y `npm run db:migrate:local`.
 - [x] 0.5 `src/index.ts` con `GET /health` → 200 `ok`, más su test. `src/log.ts` con un logger que redacta secretos.
 
