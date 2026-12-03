@@ -7,6 +7,11 @@
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => [...(root || document).querySelectorAll(sel)];
 
+  // ---------- language and theme (i18n.js, loaded in <head>)
+  const prefs = window.GastosPrefs;
+  const t = prefs.t;
+  const en = () => prefs.lang === "en";
+
   // ---------- formatting (mirrors src/domain/money.ts)
   const group = (s, sep) => s.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
   function split(c) {
@@ -17,35 +22,79 @@
       dec: String(a % 100).padStart(2, "0"),
     };
   }
+  // Spanish (VE): $1,234.56 · Bs. 1.234,56 · dd/mm/aaaa. English (US): Bs. 1,234.56 · mm/dd/yyyy.
   const fmtUsd = (c) => {
     const p = split(c);
     return `${p.sign}$${group(p.int, ",")}.${p.dec}`;
   };
   const fmtVes = (c) => {
     const p = split(c);
-    return `${p.sign}Bs. ${group(p.int, ".")},${p.dec}`;
+    return en()
+      ? `${p.sign}Bs. ${group(p.int, ",")}.${p.dec}`
+      : `${p.sign}Bs. ${group(p.int, ".")},${p.dec}`;
   };
   const fmtMoney = (c, cur) => (cur === "USD" ? fmtUsd(c) : fmtVes(c));
   const fmtRate = (m) => {
     const f = String(m % 1000).padStart(3, "0");
-    return `${group(String(Math.floor(m / 1000)), ".")},${f.endsWith("0") ? f.slice(0, 2) : f}`;
+    const dec = f.endsWith("0") ? f.slice(0, 2) : f;
+    const int = String(Math.floor(m / 1000));
+    return en() ? `${group(int, ",")}.${dec}` : `${group(int, ".")},${dec}`;
   };
-  const fmtDate = (iso) => iso.split("-").reverse().join("/");
-  const MONTHS = [
-    "ene",
-    "feb",
-    "mar",
-    "abr",
-    "may",
-    "jun",
-    "jul",
-    "ago",
-    "sep",
-    "oct",
-    "nov",
-    "dic",
-  ];
-  const fmtMonth = (ym) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+  const fmtDate = (iso) => {
+    const [y, m, d] = iso.split("-");
+    return en() ? `${m}/${d}/${y}` : `${d}/${m}/${y}`;
+  };
+  /** Day and month only, for chart axes. */
+  const fmtDay = (iso) => (en() ? iso.slice(5).replace("-", "/") : fmtDate(iso).slice(0, 5));
+  const MONTHS = {
+    es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
+    en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  };
+  const MONTHS_LONG = {
+    es: [
+      "enero",
+      "febrero",
+      "marzo",
+      "abril",
+      "mayo",
+      "junio",
+      "julio",
+      "agosto",
+      "septiembre",
+      "octubre",
+      "noviembre",
+      "diciembre",
+    ],
+    en: [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ],
+  };
+  const monthIndex = (ym) => Number(ym.slice(5, 7)) - 1;
+  const fmtMonth = (ym) => `${MONTHS[prefs.lang][monthIndex(ym)]} ${ym.slice(0, 4)}`;
+  const fmtMonthLong = (ym) => MONTHS_LONG[prefs.lang][monthIndex(ym)];
+  const statusLabel = (s) => t(`status.${s}`);
+  const budgetAlertText = (a) =>
+    t(a.threshold === 100 ? "budget.alert100" : "budget.alertN", {
+      threshold: a.threshold,
+      category: a.category,
+      month: fmtMonthLong(a.month),
+      amounts: t("budget.alertAmounts", {
+        spent: fmtUsd(a.spentCents),
+        limit: fmtUsd(a.limitCents),
+        pct: Math.round((a.spentCents * 100) / a.limitCents),
+      }),
+    });
 
   // Same separator rules as src/domain/parse-amount.ts, for the live preview only.
   function parseScaled(raw, decimals) {
@@ -98,8 +147,9 @@
       credentials: "same-origin",
     });
     const data = await res.json().catch(() => ({}));
-    if (res.status === 401 && path !== "/api/web/login") throw new AuthError(data.error || "");
-    if (!res.ok) throw new Error(data.error || "Error inesperado.");
+    const error = prefs.serverText(data.error) || t("error.unexpected");
+    if (res.status === 401 && path !== "/api/web/login") throw new AuthError(error);
+    if (!res.ok) throw new Error(error);
     return data;
   }
 
@@ -114,7 +164,7 @@
   }
 
   function handleError(e) {
-    if (e instanceof AuthError) return showLogin("Tu sesión terminó. Entra de nuevo.");
+    if (e instanceof AuthError) return showLogin(t("login.sessionEnded"));
     showBanner(`❌ ${e.message}`, "error");
   }
 
@@ -236,7 +286,7 @@
       const r = await api("/api/web/forgot", {
         body: { identifier: form.identifier.value.trim() },
       });
-      formMessage(form, ".ok-text", "✅ " + r.message);
+      formMessage(form, ".ok-text", "✅ " + prefs.serverText(r.message));
     } catch (e) {
       formMessage(form, ".error", e.message);
     } finally {
@@ -250,7 +300,7 @@
     const form = ev.currentTarget;
     formMessage(form, ".error", "");
     if (form.password.value !== form.confirm.value) {
-      formMessage(form, ".error", "Las claves no coinciden.");
+      formMessage(form, ".error", t("reset.mismatch"));
       return;
     }
     const btn = $("button[type=submit]", form);
@@ -260,7 +310,7 @@
       resetToken = "";
       showLogin();
       const info = $("#login-error");
-      info.textContent = "✅ Clave cambiada. Entra con tu clave nueva.";
+      info.textContent = t("reset.done");
       info.className = "ok-text";
       info.hidden = false;
     } catch (e) {
@@ -278,7 +328,7 @@
     const form = ev.currentTarget;
     formMessage(form, ".error", "");
     if (form.password.value !== form.confirm.value) {
-      formMessage(form, ".error", "Las claves nuevas no coinciden.");
+      formMessage(form, ".error", t("acct.mismatch"));
       return;
     }
     const btn = $("button[type=submit]", form);
@@ -287,7 +337,7 @@
       await api("/api/web/password", {
         body: { current: form.current.value, password: form.password.value },
       });
-      showBanner("✅ Clave cambiada. Cerré tus otras sesiones (bot y web).", "ok");
+      showBanner(t("acct.changed"), "ok");
     } catch (e) {
       if (e instanceof AuthError) return handleError(e);
       formMessage(form, ".error", e.message);
@@ -298,14 +348,14 @@
   });
 
   $("#logout-all").addEventListener("click", async () => {
-    if (!confirm("¿Cerrar la sesión en el bot y en todos los navegadores?")) return;
+    if (!confirm(t("acct.confirmLogoutAll"))) return;
     try {
       await api("/api/web/logout-all", { body: {} });
     } catch (e) {
       if (!(e instanceof AuthError)) return handleError(e);
     }
     Object.values(charts).forEach((c) => c.destroy());
-    showLogin("Cerraste todas tus sesiones.");
+    showLogin(t("login.allClosed"));
   });
 
   // ---------- tabs
@@ -402,7 +452,12 @@
             callbacks: {
               label: (ctx) => {
                 const b = buckets[ctx.dataIndex];
-                return ` ${b.name}: ${fmtUsd(b.usdCents)} · ${b.pct} % · ${b.count} gasto(s)`;
+                return t("dash.tooltip", {
+                  name: b.name,
+                  amount: fmtUsd(b.usdCents),
+                  pct: b.pct,
+                  count: b.count,
+                });
               },
             },
           },
@@ -413,14 +468,15 @@
 
   function drawSeries(series) {
     const byMonth = series.granularity === "month";
-    $("#series-title").textContent = byMonth ? "Por mes" : "Por día";
+    $("#series-title").dataset.i18n = byMonth ? "dash.byMonth" : "dash.byDay";
+    $("#series-title").textContent = t($("#series-title").dataset.i18n);
     charts.series?.destroy();
     const grid = css("--border");
     const text = css("--muted");
     charts.series = new Chart($("#chart-series"), {
       type: "bar",
       data: {
-        labels: series.points.map((p) => (byMonth ? fmtMonth(p.key) : fmtDate(p.key).slice(0, 5))),
+        labels: series.points.map((p) => (byMonth ? fmtMonth(p.key) : fmtDay(p.key))),
         datasets: [
           {
             label: "USD",
@@ -487,17 +543,17 @@
       type: "button",
       className: "ghost small remove",
       textContent: "✕",
-      title: "Quitar presupuesto",
+      title: t("budget.remove"),
     });
-    remove.setAttribute("aria-label", `Quitar el presupuesto de ${b.category}`);
+    remove.setAttribute("aria-label", t("budget.removeOf", { category: b.category }));
     remove.addEventListener("click", async (ev) => {
       ev.stopPropagation();
-      if (!confirm(`¿Quitar el presupuesto de ${b.category}?`)) return;
+      if (!confirm(t("budget.confirmRemove", { category: b.category }))) return;
       try {
         await api("/api/web/budgets", {
           body: { category: b.code || "", name: b.category, amount: "0" },
         });
-        showBanner(`🗑 Quitaste el presupuesto de ${b.category}.`, "ok");
+        showBanner(t("budget.removed", { category: b.category }), "ok");
         await loadBudgets();
       } catch (e) {
         handleError(e);
@@ -509,8 +565,14 @@
         el("span", {
           className: "muted small",
           textContent:
-            `${fmtUsd(b.spentCents)} de ${fmtUsd(b.limitCents)} · ${b.percent} % · ` +
-            (left >= 0 ? `quedan ${fmtUsd(left)}` : `te pasaste ${fmtUsd(-left)}`),
+            t("budget.line", {
+              spent: fmtUsd(b.spentCents),
+              limit: fmtUsd(b.limitCents),
+              pct: b.percent,
+            }) +
+            (left >= 0
+              ? t("budget.left", { amount: fmtUsd(left) })
+              : t("budget.over", { amount: fmtUsd(-left) })),
         }),
         remove,
       ]),
@@ -519,7 +581,8 @@
     const edit = () => {
       if (!b.code) return;
       budgetForm.category.value = b.code;
-      budgetForm.amount.value = (b.limitCents / 100).toFixed(2).replace(".", ",");
+      const fixed = (b.limitCents / 100).toFixed(2);
+      budgetForm.amount.value = en() ? fixed : fixed.replace(".", ",");
       budgetForm.amount.focus();
     };
     row.addEventListener("click", edit);
@@ -532,7 +595,7 @@
   async function loadBudgets() {
     const month = rangeForm.to.value.slice(0, 7);
     const d = await api(`/api/web/budgets?${new URLSearchParams({ month })}`);
-    $("#budgets-title").textContent = `Presupuestos · ${fmtMonth(d.month)}`;
+    $("#budgets-title").textContent = t("budget.titleMonth", { month: fmtMonth(d.month) });
     $("#budget-list").replaceChildren(...d.budgets.map(budgetRow));
     $("#budgets-empty").hidden = d.budgets.length > 0;
   }
@@ -547,8 +610,8 @@
       });
       showBanner(
         r.removed
-          ? `🗑 Quitaste el presupuesto de ${r.removed}.`
-          : `✅ Presupuesto de ${r.saved}: ${fmtUsd(r.amountCents)} al mes.`,
+          ? t("budget.removed", { category: r.removed })
+          : t("budget.saved", { category: r.saved, amount: fmtUsd(r.amountCents) }),
         "ok",
       );
       budgetForm.amount.value = "";
@@ -564,47 +627,61 @@
   const form = $("#expense-form");
   const filterForm = $("#filter-form");
 
-  function setupForms() {
-    fillSelect(budgetForm.category, catalog.categories, {
-      value: "code",
-      label: "name",
-      placeholder: "Elige…",
-    });
-    fillSelect(form.category, catalog.categories, {
-      value: "code",
-      label: "name",
-      placeholder: "Elige…",
-      required: true,
-    });
-    fillSelect(form.method, catalog.methods, {
-      value: "code",
-      label: "name",
-      placeholder: "Elige…",
-      required: true,
-    });
-    fillSelect(form.status, catalog.statuses);
-    form.date.value = today;
-    form.date.max = today;
-    if (catalog.rate) {
-      form.rate.value = fmtRate(catalog.rate.rateMilli);
-      $("#rate-hint").textContent =
-        catalog.rate.source === "bcv"
-          ? `Tasa BCV del ${fmtDate(catalog.rate.rateDate)}`
-          : `Tu tasa del ${fmtDate(catalog.rate.rateDate)}`;
-    } else {
-      $("#rate-hint").textContent = "Sin tasa cargada. Para gastos en Bs. es obligatoria.";
-    }
+  // Keeps the selection when the options are rebuilt in another language.
+  function refill(select, items, opts) {
+    const keep = select.value;
+    fillSelect(select, items, opts);
+    if (keep && [...select.options].some((o) => o.value === keep && !o.disabled))
+      select.value = keep;
+  }
 
-    // Filters: current lists plus names used in past expenses (hidden or deleted items too).
+  /** Select placeholders, statuses and the rate hint: they depend on the language. */
+  function localizeForms() {
+    const choose = t("exp.choose");
+    const opts = { value: "code", label: "name", placeholder: choose };
+    refill(budgetForm.category, catalog.categories, opts);
+    refill(form.category, catalog.categories, { ...opts, required: true });
+    refill(form.method, catalog.methods, { ...opts, required: true });
+    const statuses = catalog.statuses.map((s) => ({ value: s, label: statusLabel(s) }));
+    refill(form.status, statuses, { value: "value", label: "label" });
+    refill(filterForm.status, statuses, {
+      value: "value",
+      label: "label",
+      placeholder: t("filter.allM"),
+    });
     const names = (items, used) =>
       [...new Set([...items.map((i) => i.name), ...used])].sort((a, b) => a.localeCompare(b, "es"));
-    fillSelect(filterForm.category, names(catalog.categories, catalog.used.categories), {
-      placeholder: "Todas",
+    refill(filterForm.category, names(catalog.categories, catalog.used.categories), {
+      placeholder: t("filter.allF"),
     });
-    fillSelect(filterForm.method, names(catalog.methods, catalog.used.methods), {
-      placeholder: "Todos",
+    refill(filterForm.method, names(catalog.methods, catalog.used.methods), {
+      placeholder: t("filter.allM"),
     });
-    fillSelect(filterForm.status, catalog.statuses, { placeholder: "Todos" });
+    $$("[data-num-placeholder]").forEach((i) => {
+      if (!i.dataset.esPlaceholder) i.dataset.esPlaceholder = i.placeholder;
+      i.placeholder = en() ? i.dataset.numPlaceholder : i.dataset.esPlaceholder;
+    });
+    if (catalog.rate) {
+      const date = fmtDate(catalog.rate.rateDate);
+      $("#rate-hint").textContent = t(
+        catalog.rate.source === "bcv" ? "exp.rateBcv" : "exp.rateOwn",
+        { date },
+      );
+    } else {
+      $("#rate-hint").textContent = t("exp.noRate");
+    }
+  }
+
+  function setupForms() {
+    form.date.value = today;
+    form.date.max = today;
+    form.rate.value = catalog.rate ? fmtRate(catalog.rate.rateMilli) : "";
+    // Filters list current names plus names used in past expenses (hidden or deleted items too).
+    for (const sel of [budgetForm.category, form.category, form.method, form.status])
+      sel.replaceChildren();
+    for (const sel of [filterForm.category, filterForm.method, filterForm.status])
+      sel.replaceChildren();
+    localizeForms();
     resetFilters();
   }
 
@@ -614,8 +691,7 @@
     const rate = parseScaled(form.rate.value, 3);
     const out = $("#preview");
     if (!amount) return (out.textContent = "");
-    if (!rate)
-      return (out.textContent = cur === "VES" ? "Indica la tasa para convertir a USD." : "");
+    if (!rate) return (out.textContent = cur === "VES" ? t("exp.needRate") : "");
     out.textContent =
       cur === "USD"
         ? `${fmtUsd(amount)} → ${fmtVes(Math.round((amount * rate) / 1000))}`
@@ -629,11 +705,17 @@
     btn.disabled = true;
     try {
       const payload = Object.fromEntries(new FormData(form).entries());
-      const { expense, budgetAlert } = await api("/api/web/expenses", { body: payload });
+      const { expense, budgetAlert, budgetAlertInfo } = await api("/api/web/expenses", {
+        body: payload,
+      });
+      const alert = budgetAlertInfo ? budgetAlertText(budgetAlertInfo) : budgetAlert;
       showBanner(
-        `✅ Gasto #${expense.number} registrado: ${fmtMoney(expense.amountCents, expense.currency)} · ${expense.description}` +
-          (budgetAlert ? `\n${budgetAlert}` : ""),
-        budgetAlert ? "warn" : "ok",
+        t("exp.saved", {
+          number: expense.number,
+          amount: fmtMoney(expense.amountCents, expense.currency),
+          description: expense.description,
+        }) + (alert ? `\n${alert}` : ""),
+        alert ? "warn" : "ok",
       );
       form.amount.value = "";
       form.description.value = "";
@@ -687,8 +769,8 @@
     page = r.page;
     pages = Math.max(1, Math.ceil(r.total / r.pageSize));
     $("#list-summary").textContent = r.total
-      ? `${r.total} gasto(s) · total ${fmtUsd(r.sumUsdCents)} (sin anulados)`
-      : "No hay gastos con estos filtros.";
+      ? t("list.summary", { count: r.total, total: fmtUsd(r.sumUsdCents) })
+      : t("list.none");
     $("#rows").replaceChildren(
       ...r.expenses.map((e) =>
         el("tr", { className: e.status === "Anulado" ? "voided" : "" }, [
@@ -700,7 +782,9 @@
           }),
           el("td", { textContent: e.category }),
           el("td", { textContent: e.paymentMethod }),
-          el("td", {}, [el("span", { className: `badge ${e.status}`, textContent: e.status })]),
+          el("td", {}, [
+            el("span", { className: `badge ${e.status}`, textContent: statusLabel(e.status) }),
+          ]),
           el("td", { className: "num", textContent: fmtMoney(e.amountCents, e.currency) }),
           el("td", {
             className: "num",
@@ -709,7 +793,7 @@
         ]),
       ),
     );
-    $("#page-info").textContent = `Página ${page} de ${pages}`;
+    $("#page-info").textContent = t("list.page", { page, pages });
     $("#prev").disabled = page <= 1;
     $("#next").disabled = page >= pages;
   }
@@ -735,9 +819,54 @@
       const link = $("#signup-link");
       link.href = `https://t.me/${b.username}?start=registro`;
       link.hidden = false;
-      $("#signup-fallback").textContent = `O escribe /registro a @${b.username}.`;
+      const fallback = $("#signup-fallback");
+      fallback.dataset.i18n = "login.signupFallbackBot";
+      fallback.dataset.bot = b.username;
+      fallback.textContent = t("login.signupFallbackBot", { bot: b.username });
     })
     .catch(() => undefined);
+
+  // ---------- language and theme switches
+  function syncPrefControls() {
+    $$("[data-lang]").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.lang === prefs.lang)),
+    );
+    const dark = prefs.theme === "dark";
+    $$("[data-theme-toggle]").forEach((b) => {
+      b.textContent = dark ? "☀️" : "🌙";
+      const label = t(dark ? "pref.themeToLight" : "pref.themeToDark");
+      b.title = label;
+      b.setAttribute("aria-label", label);
+    });
+  }
+
+  const activeTab = () => $(".tabs button[aria-selected=true]")?.dataset.tab;
+
+  // Charts read the colors from CSS variables and the labels from the dictionary: redraw.
+  function rerender(what) {
+    syncPrefControls();
+    const fallback = $("#signup-fallback");
+    if (fallback.dataset.bot)
+      fallback.textContent = t("login.signupFallbackBot", { bot: fallback.dataset.bot });
+    if ($("#app-view").hidden || !catalog) return;
+    if (what === "lang") {
+      showBanner("");
+      $$(".error, .ok-text").forEach((n) => (n.hidden = true));
+      localizeForms();
+      updatePreview();
+    }
+    const tab = activeTab();
+    if (tab === "dashboard") loadDashboard().catch(handleError);
+    else if (tab === "expenses" && what === "lang") loadList(page).catch(handleError);
+  }
+
+  $$("[data-lang]").forEach((b) =>
+    b.addEventListener("click", () => prefs.setLang(b.dataset.lang)),
+  );
+  $$("[data-theme-toggle]").forEach((b) => b.addEventListener("click", () => prefs.toggleTheme()));
+  prefs.onChange(rerender);
+  prefs.apply();
+  syncPrefControls();
 
   if (!openResetLink()) {
     api("/api/web/me")

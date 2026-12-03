@@ -11,10 +11,12 @@
   --warn: #a15c00;
   --radius: 12px;
   --shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  color-scheme: light;
 }
 
+/* Dark theme: follows the system unless the toggle saved a choice (data-theme on <html>). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #111214;
     --surface: #1c1d21;
     --text: #ececf1;
@@ -26,7 +28,23 @@
     --ok: #4cc97a;
     --warn: #f0b44c;
     --shadow: none;
+    color-scheme: dark;
   }
+}
+
+:root[data-theme="dark"] {
+  --bg: #111214;
+  --surface: #1c1d21;
+  --text: #ececf1;
+  --muted: #9aa0aa;
+  --border: #2c2e33;
+  --accent: #5b8cff;
+  --accent-text: #0b0c0e;
+  --danger: #ff6b6b;
+  --ok: #4cc97a;
+  --warn: #f0b44c;
+  --shadow: none;
+  color-scheme: dark;
 }
 
 * {
@@ -544,4 +562,55 @@ a.button {
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 12px;
   align-items: start;
+}
+
+/* ---------- preferences: language and theme (PLAN 7.12) */
+.prefs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.login > .prefs {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+}
+
+.lang-switch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.lang-switch button {
+  border: 0;
+  border-radius: 0;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.lang-switch button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.icon-button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  border-color: var(--border);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.login {
+  position: relative;
+  padding-top: 60px;
 }

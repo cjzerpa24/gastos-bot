@@ -97,7 +97,13 @@ export async function createExpense(request: Request, deps: AppDeps, userId: num
   if (!r.ok) return fail(400, `No tengo tasa para ${spentOn}. Indica la tasa.`);
   const { expense, rate, budgetAlert } = r.value;
   return json(
-    { expense, rate, budgetAlert: budgetAlert ? budgetAlertMessage(budgetAlert) : null },
+    {
+      expense,
+      rate,
+      budgetAlert: budgetAlert ? budgetAlertMessage(budgetAlert) : null,
+      // Structured copy so the web page can show it in the viewer's language.
+      budgetAlertInfo: budgetAlert,
+    },
     201,
   );
 }

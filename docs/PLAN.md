@@ -4,7 +4,7 @@
 
 - Fase actual: **cerradas 0–3, 5 y 7**; Fase 4 espera 4.5 (👤); Fase 6: 6.2–6.4 hechas, 6.1 pendiente.
 - Última actualización: 2026-12-03
-- Resumen: todo el código está hecho, probado (458 tests) y desplegado en
+- Resumen: todo el código está hecho, probado (460 tests) y desplegado en
   https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). Pruebas manuales 2.12 (bot,
   incluida otra cuenta de Telegram) y 7.5 (web y recuperación de clave) aprobadas por el humano el
   2026-12-03. Después del MVP se agregaron: menú de botones, tasas automáticas BCV/USDT (MontosVE),
@@ -45,6 +45,7 @@
 - 2026-12-03 — Menú de botones en el bot (pedido del humano): teclado fijo con ➕ Nuevo gasto, 💱 Tasas, 📊 Resumen, 🧾 Últimos, 📤 Exportar y ⚙️ Más (botones inline para el resto). Al tocar una acción el bot pide los datos paso a paso (flows `new_expense`: monto → moneda con botones → descripción, y `rate_input`). Un toque del menú cancela el flujo en curso. Sin sesión se muestra otro teclado (🔑 Iniciar sesión, 📝 Crear cuenta, 🆘 Olvidé mi clave): `require-session` deja pasar esas tres etiquetas porque equivalen a `/login`, `/registro` y `/recuperar` (amplía la regla 2 de seguridad solo con esos alias). Los comandos siguen funcionando igual.
 - 2026-12-03 — Fase 6.3 adelantada (pedido del humano): presupuesto mensual por categoría, **solo en dólares** (todo gasto tiene su monto en USD; los gastos en Bs. cuentan con su equivalente). Tabla `budgets` (migración `0008`, PK `user_id`+nombre de la categoría). Cuenta lo gastado en el mes del gasto (no Anulado, incluye Pendiente/Parcial). El aviso es sin estado: sale cuando un gasto hace cruzar el 80 % o el 100 % (si cruza ambos, solo el de 100 %); por eso deshacer y volver a cargar puede repetirlo, y cambiar un gasto de Anulado a Pagado no avisa. En el bot llega como un mensaje aparte después de la confirmación; en la Mini App y la web, dentro del aviso de "registrado" (campo `budgetAlert` de la API).
 - 2026-12-03 — Factura por foto (pedido del humano; eligió Workers AI frente a OCR.space y Google Vision). Se agrega el binding `AI` de Workers AI al Stack (no es dependencia npm; plan gratis con cuota diaria). Modelo `@cf/meta/llama-4-scout-17b-16e-instruct` (visión; no pide aceptar licencia), que solo **transcribe**: los campos los extrae `src/domain/receipt.ts` (testeable). Comercio = primera línea útil debajo de `SENIAT` (salta RIF y palabras clave); fecha = `FECHA` (si falta o es futura, hoy, y se avisa); total = `TOTAL A PAGAR` si existe (IGTF), si no el último `TOTAL` que no sea SUBTOTAL/IVA/EXENTO/BASE/IGTF. Tasa: la vigente en la fecha de la factura (`resolveRate`); si no hay, se pide `/tasa … d=fecha`. El resultado va al borrador `expense_draft` (botones de categoría y método, ❌ Cancelar). Imágenes de hasta 1,5 MB (foto o archivo JPG/PNG/WebP). El OCR corre con `ctx.waitUntil` después de responder el webhook (el Worker guarda el `waitUntil` por `update_id`), así Telegram no espera ni reintenta. Nunca se loguea el texto de la factura ni la URL de descarga (lleva el token). Los tests desactivan los bindings remotos (`remoteBindings: false`) y usan un OCR falso.
+- 2026-12-03 — Tema e idioma en la web (pedido del humano): botón 🌙/☀️ (por defecto sigue el tema del sistema; al tocarlo se fija claro u oscuro) y selector ES/EN en el login y en la barra superior. Se guardan en `localStorage` de cada navegador (no en la cuenta) y los aplica `public/web/i18n.js`, cargado en `<head>` para que no parpadee (la CSP no permite scripts inline). **Solo la web**: el bot y la Mini App siguen en español, como pide CLAUDE.md ("Mensajes al usuario: español"); esto lo contradice solo para la web y solo si el usuario elige inglés. En inglés: fechas mm/dd/aaaa, `Bs. 1,234.56`, meses y estados (Pagado → Paid…) traducidos; los nombres de categorías y métodos son datos del usuario y no se traducen. Los errores de la API siguen en español y la página traduce los conocidos (los desconocidos se muestran tal cual); el aviso de presupuesto llega además estructurado (`budgetAlertInfo`) para armarlo en el idioma elegido.
 
 ---
 
@@ -472,6 +473,7 @@ Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estátic
 - [x] 7.9 `/g` y texto libre reconocen la categoría y el método sin `#`/`@` (§5), con tests.
 - [x] 7.10 Dashboard web: tarjeta de presupuestos del mes de la fecha "Hasta" (barras, definir, cambiar, quitar), con tests de API y aislamiento.
 - [x] 7.11 Login web: botón "📝 Crear cuenta en Telegram" con enlace profundo `t.me/<bot>?start=registro` (el bot inicia `/registro`); el @usuario sale de `GET /api/web/bot` (público, desde `getMe`, sin variable nueva).
+- [x] 7.12 Web: botón de modo claro/oscuro y selector de idioma ES (Venezuela) / EN (Estados Unidos), guardados en el navegador; ver Decisiones 2026-12-03.
 - [x] 7.5 👤 Prueba manual en el navegador (incluye recuperar la clave desde la web y `/recuperar`).
 
 ---

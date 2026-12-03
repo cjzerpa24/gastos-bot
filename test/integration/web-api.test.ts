@@ -248,9 +248,20 @@ describe("web data", () => {
         date: "2026-12-11",
       },
     });
-    expect(((await over.json()) as { budgetAlert: string | null }).budgetAlert).toBe(
+    const overBody = (await over.json()) as {
+      budgetAlert: string | null;
+      budgetAlertInfo: Record<string, unknown> | null;
+    };
+    expect(overBody.budgetAlert).toBe(
       "🔴 Llegaste al presupuesto de Educación de diciembre: $20.50 de $20.00 (102 %).",
     );
+    expect(overBody.budgetAlertInfo).toMatchObject({
+      category: "Educación",
+      month: "2026-12",
+      threshold: 100,
+      spentCents: 2_050,
+      limitCents: 2_000,
+    });
 
     const csv = await c.call("/api/web/export.csv?from=2026-12-01&to=2026-12-31&method=Zelle");
     expect(csv.status).toBe(200);
