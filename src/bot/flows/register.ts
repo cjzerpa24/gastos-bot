@@ -11,6 +11,7 @@ import { validatePassword } from "../../domain/credentials";
 import { clearFlow, deleteIncoming, setFlow, type BotContext } from "../context";
 import { msg, passwordErrorMessage } from "../format";
 import { removeKeyboard, sharePhoneKeyboard } from "../keyboards";
+import { mainKeyboard } from "../menu";
 import { isIdentifier, readIdentifier } from "./identifier-input";
 import { isPasswordHash } from "./pending-hash";
 
@@ -130,7 +131,7 @@ export async function handleRegisterStep(
         return;
       }
       ctx.app.session = r.value;
-      await ctx.reply(msg.accountCreated);
+      await ctx.reply(msg.accountCreated, { reply_markup: mainKeyboard() });
       return;
     }
   }

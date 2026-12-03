@@ -6,10 +6,12 @@ import { showProfile } from "../flows/profile";
 import { startRecover } from "../flows/recover";
 import { startRegister } from "../flows/register";
 import { msg } from "../format";
-import { removeKeyboard } from "../keyboards";
+import { anonKeyboard, menuFor } from "../menu";
 
 export async function startCommand(ctx: BotContext) {
-  await ctx.reply(ctx.app.session ? msg.welcomeUser : msg.welcomeAnon);
+  await ctx.reply(ctx.app.session ? msg.welcomeUser : msg.welcomeAnon, {
+    reply_markup: menuFor(ctx),
+  });
 }
 
 export async function helpCommand(ctx: BotContext) {
@@ -19,14 +21,14 @@ export async function helpCommand(ctx: BotContext) {
 export async function cancelCommand(ctx: BotContext) {
   const had = ctx.app.conversation !== null;
   await clearFlow(ctx);
-  await ctx.reply(had ? msg.cancelled : msg.nothingToCancel, { reply_markup: removeKeyboard });
+  await ctx.reply(had ? msg.cancelled : msg.nothingToCancel, { reply_markup: menuFor(ctx) });
 }
 
 export async function logoutCommand(ctx: BotContext) {
   if (ctx.from) await logout(ctx.app.deps, ctx.from.id);
   await clearFlow(ctx);
   ctx.app.session = null;
-  await ctx.reply(msg.loggedOut, { reply_markup: removeKeyboard });
+  await ctx.reply(msg.loggedOut, { reply_markup: anonKeyboard() });
 }
 
 export const registerCommand = startRegister;

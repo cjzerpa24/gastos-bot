@@ -13,7 +13,8 @@ export const msg = {
     "• /ayuda — ver la ayuda",
   welcomeUser:
     "👋 ¡Hola de nuevo! Ya tienes sesión activa.\n\n" +
-    `Registra un gasto así: ${EXAMPLE_EXPENSE}\n` +
+    "Toca ➕ Nuevo gasto en el menú de abajo, o escríbelo así: " +
+    `${EXAMPLE_EXPENSE}\n` +
     "Usa /ayuda para ver todos los comandos.",
   helpAnon:
     "ℹ️ Ayuda\n\n" +
@@ -24,6 +25,7 @@ export const msg = {
     "• /cancelar — cancelar el proceso en curso",
   helpUser:
     "ℹ️ Ayuda\n\n" +
+    "Usa los botones del menú (➕ Nuevo gasto, 💱 Tasas, 📊 Resumen…): te pido los datos paso a paso. Si no ves el menú, envía /menu.\n\n" +
     "Gastos\n" +
     `• /g <monto> <moneda> <descripción> <categoría> <método> — ej.: ${EXAMPLE_EXPENSE}\n` +
     "   La categoría y el método se reconocen por su nombre (comida, pm, zelle…); si falta alguno te pregunto con botones.\n" +

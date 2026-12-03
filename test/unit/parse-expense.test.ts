@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { buildCatalog } from "../../src/domain/catalog";
-import { looksLikeExpense, parseExpense, type ParsedExpense } from "../../src/domain/parse-expense";
+import {
+  formatAmountInput,
+  looksLikeExpense,
+  parseAmountInput,
+  parseExpense,
+  type ParsedExpense,
+} from "../../src/domain/parse-expense";
 
 const now = new Date("2026-12-02T15:00:00Z");
 const today = "2026-12-02";
@@ -267,6 +273,55 @@ describe("parseExpense — words without # and @", () => {
     expect(r).toMatchObject({
       ok: true,
       value: { method: { name: "Zelle Personal" }, category: null, description: "hotel viajes" },
+    });
+  });
+});
+
+describe("parseAmountInput", () => {
+  it("reads an amount with or without a currency", () => {
+    expect(parseAmountInput("25")).toEqual({
+      ok: true,
+      value: { amountCents: 2500, currency: null, rest: "" },
+    });
+    expect(parseAmountInput(" 12.000 bs ")).toEqual({
+      ok: true,
+      value: { amountCents: 1_200_000, currency: "VES", rest: "" },
+    });
+    expect(parseAmountInput("$25,5")).toMatchObject({
+      ok: true,
+      value: { amountCents: 2550, currency: "USD" },
+    });
+    expect(parseAmountInput("25usd")).toMatchObject({ value: { currency: "USD" } });
+  });
+
+  it("returns the words after the amount (a whole expense typed at once)", () => {
+    expect(parseAmountInput("25 usd almuerzo comida pm")).toEqual({
+      ok: true,
+      value: { amountCents: 2500, currency: "USD", rest: "almuerzo comida pm" },
+    });
+    expect(parseAmountInput("25 almuerzo")).toEqual({
+      ok: true,
+      value: { amountCents: 2500, currency: null, rest: "almuerzo" },
+    });
+  });
+
+  it("reports invalid amounts", () => {
+    expect(parseAmountInput("hola")).toEqual({ ok: false, error: { kind: "missing_amount" } });
+    expect(parseAmountInput("0")).toMatchObject({ ok: false, error: { kind: "amount" } });
+    expect(parseAmountInput("25 eur")).toMatchObject({ value: { currency: null, rest: "eur" } });
+    expect(parseAmountInput("25xyz")).toEqual({
+      ok: false,
+      error: { kind: "unknown_currency", input: "xyz" },
+    });
+  });
+});
+
+describe("formatAmountInput", () => {
+  it("writes cents back in a form parseExpense reads", () => {
+    expect(formatAmountInput(2500)).toBe("25.00");
+    expect(formatAmountInput(1_200_005)).toBe("12000.05");
+    expect(parseAmountInput(formatAmountInput(1_200_005))).toMatchObject({
+      value: { amountCents: 1_200_005 },
     });
   });
 });

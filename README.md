@@ -58,6 +58,9 @@ Después, cada push a `main` corre los checks, las migraciones remotas y el depl
 
 ## Uso rápido
 
+El bot muestra un menú de botones fijo (➕ Nuevo gasto, 💱 Tasas, 📊 Resumen, 🧾 Últimos, 📤 Exportar, ⚙️ Más).
+Al tocar una acción pide los datos paso a paso; los comandos siguen funcionando. `/menu` lo vuelve a mostrar.
+
 ```
 /registro                       crear cuenta (código de invitación + email/teléfono + clave)
 /login                          iniciar sesión

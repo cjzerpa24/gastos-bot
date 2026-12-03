@@ -2,6 +2,7 @@ import { login, loginLock } from "../../app/auth/login";
 import { clearFlow, deleteIncoming, setFlow, type BotContext } from "../context";
 import { msg } from "../format";
 import { removeKeyboard, sharePhoneKeyboard } from "../keyboards";
+import { mainKeyboard } from "../menu";
 import { isIdentifier, readIdentifier } from "./identifier-input";
 
 export const LOGIN_FLOW = "login";
@@ -56,6 +57,6 @@ export async function handleLoginStep(
       return;
     }
     ctx.app.session = r.value;
-    await ctx.reply(msg.loggedIn);
+    await ctx.reply(msg.loggedIn, { reply_markup: mainKeyboard() });
   }
 }

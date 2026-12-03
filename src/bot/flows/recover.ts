@@ -4,6 +4,7 @@ import { maskIdentifier, userIdentifiers } from "../../domain/credentials";
 import { clearFlow, deleteIncoming, setFlow, type BotContext } from "../context";
 import { msg, recoverStartMessage } from "../format";
 import { removeKeyboard } from "../keyboards";
+import { mainKeyboard } from "../menu";
 import { readNewPassword } from "./new-password";
 import { isPasswordHash } from "./pending-hash";
 
@@ -74,6 +75,6 @@ export async function handleRecoverStep(
       return;
     }
     ctx.app.session = r.value;
-    await ctx.reply(msg.passwordRecovered);
+    await ctx.reply(msg.passwordRecovered, { reply_markup: mainKeyboard() });
   }
 }

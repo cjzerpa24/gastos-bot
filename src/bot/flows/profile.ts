@@ -3,6 +3,7 @@ import { maskIdentifier } from "../../domain/credentials";
 import { clearFlow, setFlow, type BotContext } from "../context";
 import { msg, profileMessage } from "../format";
 import { removeKeyboard, sharePhoneKeyboard } from "../keyboards";
+import { mainKeyboard } from "../menu";
 import { readIdentifier } from "./identifier-input";
 
 export const PROFILE_FLOW = "profile";
@@ -58,5 +59,5 @@ export async function handleProfileStep(ctx: BotContext, step: string) {
     );
     return;
   }
-  await ctx.reply(msg.identifierAdded, { reply_markup: removeKeyboard });
+  await ctx.reply(msg.identifierAdded, { reply_markup: mainKeyboard() });
 }

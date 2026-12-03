@@ -17,6 +17,9 @@ import { deleteCommand, latestCommand, statusCommand } from "./commands/manage";
 import { reminderCommand } from "./commands/reminder";
 import { exportCommand } from "./commands/export";
 import { makeAppCommand } from "./commands/app";
+import { menuCommand, menuText, registerMenuCallbacks } from "./commands/menu";
+import { handleNewExpenseStep, NEW_EXPENSE_FLOW } from "./flows/new-expense";
+import { handleRateInputStep, RATE_INPUT_FLOW } from "./flows/rate-input";
 import { registerCallbacks } from "./callbacks";
 import { looksLikeExpense } from "../domain/parse-expense";
 import { categoriesCommand, methodsCommand } from "./commands/catalog";
@@ -45,6 +48,17 @@ registerFlow(DRAFT_FLOW, {
   handle: (ctx, step, data) => handleDraftStep(ctx, step, data, expenseCommand),
 });
 
+registerFlow(NEW_EXPENSE_FLOW, {
+  public: false,
+  secretSteps: [],
+  handle: (ctx, step, data) => handleNewExpenseStep(ctx, step, data, expenseCommand),
+});
+registerFlow(RATE_INPUT_FLOW, {
+  public: false,
+  secretSteps: [],
+  handle: (ctx) => handleRateInputStep(ctx),
+});
+
 export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   const bot = new Bot<BotContext>(opts.token, opts.botInfo ? { botInfo: opts.botInfo } : {});
   if (opts.transformer) bot.api.config.use(opts.transformer);
@@ -60,6 +74,8 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
 
   bot.use(loadState(opts.makeDeps));
   bot.use(requireSession);
+  // Taps on the reply-keyboard menu (they arrive as text) win over any flow in progress.
+  bot.on("message:text", menuText);
 
   bot.command("start", startCommand);
   bot.command(["ayuda", "help"], helpCommand);
@@ -82,8 +98,11 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("exportar", exportCommand);
   bot.command("categorias", categoriesCommand);
   bot.command("metodos", methodsCommand);
-  bot.command("app", makeAppCommand(opts.publicUrl ?? (() => undefined)));
+  const appCommand = makeAppCommand(opts.publicUrl ?? (() => undefined));
+  bot.command("app", appCommand);
+  bot.command("menu", menuCommand);
   registerCallbacks(bot);
+  registerMenuCallbacks(bot, appCommand);
 
   // Steps of multi-step flows.
   bot.on(["message:text", "message:contact"], async (ctx, next) => {

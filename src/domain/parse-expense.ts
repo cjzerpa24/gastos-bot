@@ -118,6 +118,64 @@ function splitAmountToken(
 }
 
 /**
+ * Reads `<monto>[moneda]` at the start of `tokens`: `25`, `25 usd`, `$25`, `25$`, `12.000bs`.
+ * `currency` is null when not written; `next` is the index of the first unread token.
+ */
+function readAmount(
+  tokens: readonly string[],
+): Result<{ amountCents: number; currency: Currency | null; next: number }, ExpenseParseError> {
+  let i = 0;
+  let first = tokens[i] ?? "";
+  let prefixDollar = false;
+  if (first === "$") {
+    prefixDollar = true;
+    i++;
+    first = tokens[i] ?? "";
+  }
+  const amountParts = splitAmountToken(first);
+  if (!amountParts) return err({ kind: "missing_amount" });
+  i++;
+  const amount = parseAmount(amountParts.number);
+  if (!amount.ok) return err({ kind: "amount", error: amount.error });
+
+  let currency: Currency | null = prefixDollar || amountParts.prefix === "$" ? "USD" : null;
+  if (amountParts.suffix) {
+    const c = currencyOf(amountParts.suffix);
+    if (!c) return err({ kind: "unknown_currency", input: amountParts.suffix });
+    if (currency && c !== currency) return err({ kind: "unknown_currency", input: first });
+    currency = c;
+  }
+  if (!currency) {
+    const next = tokens[i];
+    const c = next ? currencyOf(next) : undefined;
+    if (c) {
+      currency = c;
+      i++;
+    }
+  }
+  return ok({ amountCents: amount.value, currency, next: i });
+}
+
+/** Step-by-step entry (menu "➕ Nuevo gasto"): the amount, its currency if any, and the rest. */
+export function parseAmountInput(
+  text: string,
+): Result<{ amountCents: number; currency: Currency | null; rest: string }, ExpenseParseError> {
+  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  const r = readAmount(tokens);
+  if (!r.ok) return r;
+  return ok({
+    amountCents: r.value.amountCents,
+    currency: r.value.currency,
+    rest: tokens.slice(r.value.next).join(" "),
+  });
+}
+
+/** Cents as text that `parseExpense` reads back exactly: `2500` → `25.00`. */
+export function formatAmountInput(cents: number): string {
+  return `${String(Math.floor(cents / 100))}.${String(cents % 100).padStart(2, "0")}`;
+}
+
+/**
  * Parses the text after `/g`:
  * `<monto><moneda> [t=tasa] [d=fecha] [#categoria] [@metodo] [!estado] <descripción...> [// nota]`
  * The category and method can also be written as plain words (`42.50 usd fibex internet pm`).
@@ -137,30 +195,11 @@ export function parseExpense(
   }
 
   const tokens = text.split(/\s+/).filter(Boolean);
-  let i = 0;
-
-  // --- amount + currency
-  let first = tokens[i] ?? "";
-  let prefixDollar = false;
-  if (first === "$") {
-    prefixDollar = true;
-    i++;
-    first = tokens[i] ?? "";
-  }
-  const amountParts = splitAmountToken(first);
-  if (!amountParts) return err({ kind: "missing_amount" });
-  i++;
-  const amount = parseAmount(amountParts.number);
-  if (!amount.ok) return err({ kind: "amount", error: amount.error });
-
-  let currency: Currency | undefined =
-    prefixDollar || amountParts.prefix === "$" ? "USD" : undefined;
-  if (amountParts.suffix) {
-    const c = currencyOf(amountParts.suffix);
-    if (!c) return err({ kind: "unknown_currency", input: amountParts.suffix });
-    if (currency && c !== currency) return err({ kind: "unknown_currency", input: first });
-    currency = c;
-  }
+  const head = readAmount(tokens);
+  if (!head.ok) return head;
+  const { amountCents } = head.value;
+  let i = head.value.next;
+  let currency = head.value.currency;
   if (!currency) {
     const next = tokens[i];
     const c = next ? currencyOf(next) : undefined;
@@ -260,7 +299,7 @@ export function parseExpense(
   }
 
   return ok({
-    amountCents: amount.value,
+    amountCents,
     currency,
     rateMilli,
     spentOn: spentOn ?? today,

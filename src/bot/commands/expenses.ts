@@ -2,10 +2,11 @@ import { monthlySummary } from "../../app/expenses/monthly-summary";
 import { marketHistory, marketSnapshot } from "../../app/rates/market-rates";
 import { resolveRate } from "../../app/rates/resolve-rate";
 import { currentRate, saveRate } from "../../app/rates/set-rate";
-import { addDays, parseDate, parseMonthArg, todayCaracas } from "../../domain/dates";
+import { addDays, currentMonth, parseDate, parseMonthArg, todayCaracas } from "../../domain/dates";
 import { parseRate } from "../../domain/parse-amount";
 import { parseExpense } from "../../domain/parse-expense";
 import { userCatalog, type BotContext } from "../context";
+import { ratesKeyboard, summaryKeyboard } from "../menu";
 import { draftPrompt, finalizeDraft, saveDraft, toDraftData } from "../flows/expense-draft";
 import {
   invalidMonth,
@@ -99,12 +100,15 @@ export async function rateCommand(ctx: BotContext): Promise<void> {
       marketSnapshot(deps.marketRates, date),
     ]);
     if (snapshot.bcvUsd || snapshot.bcvEur || snapshot.usdt) {
-      await ctx.reply(rateWithMarket({ date, today, own: own?.rateMilli ?? null, snapshot }));
+      await ctx.reply(rateWithMarket({ date, today, own: own?.rateMilli ?? null, snapshot }), {
+        reply_markup: ratesKeyboard(),
+      });
       return;
     }
     const current = await currentRate(deps.rates, session.userId, date);
     await ctx.reply(
       current ? rateCurrent(current.rateDate, current.rateMilli, today) : rateMissing,
+      { reply_markup: ratesKeyboard() },
     );
     return;
   }
@@ -131,7 +135,8 @@ export async function summaryCommand(ctx: BotContext): Promise<void> {
     return;
   }
   const r = await monthlySummary(ctx.app.deps, session.userId, month.value);
-  await ctx.reply(summaryMessage(r));
+  const current = month.value === currentMonth(ctx.app.deps.now());
+  await ctx.reply(summaryMessage(r), current ? { reply_markup: summaryKeyboard() } : {});
 }
 
 /** `/mercado [días]` — daily BCV dollar, BCV euro and Binance P2P USDT rates (PLAN 6.2). */

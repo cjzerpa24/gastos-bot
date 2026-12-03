@@ -5,7 +5,8 @@
  */
 
 const COMMANDS: { command: string; description: string }[] = [
-  { command: "g", description: "Registrar un gasto: /g 25 usd almuerzo #comida @efectivo" },
+  { command: "menu", description: "Mostrar el menú de botones" },
+  { command: "g", description: "Registrar un gasto: /g 25 usd almuerzo comida efectivo" },
   { command: "tasa", description: "Ver las tasas del día o guardar la tuya" },
   { command: "mercado", description: "Tasas BCV y USDT por día" },
   { command: "resumen", description: "Resumen del mes" },
