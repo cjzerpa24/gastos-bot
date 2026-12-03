@@ -4,7 +4,7 @@ Expense tracking in USD/VES across three surfaces:
 
 - **Telegram bot:** [@gastos_usd_ves_bot](https://t.me/gastos_usd_ves_bot)
 - **Mini App:** inside Telegram, opened with `/app`
-- **Web app:** <https://gastos-bot.cjzerpa24.workers.dev>
+- **Web app:** <https://gastos.cztech.app>
 
 Commands are in Spanish because the bot is.
 
