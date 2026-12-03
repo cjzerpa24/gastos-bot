@@ -58,10 +58,18 @@ export async function webLogin(
   }
 
   await recordAttempt(deps.attempts, keys, true, now);
+  return ok(await createWebSession(deps, user.id));
+}
+
+/** New web session for an already authenticated user. */
+export async function createWebSession(
+  deps: Pick<AuthDeps, "webSessions" | "config" | "now">,
+  userId: number,
+): Promise<WebLogin> {
   const token = randomToken();
-  const expiresAt = sessionExpiry(deps, now);
-  await deps.webSessions.create({ tokenHash: await hashToken(token), userId: user.id, expiresAt });
-  return ok({ token, expiresAt, userId: user.id });
+  const expiresAt = sessionExpiry(deps, deps.now());
+  await deps.webSessions.create({ tokenHash: await hashToken(token), userId, expiresAt });
+  return { token, expiresAt, userId };
 }
 
 export async function getWebSession(

@@ -60,6 +60,7 @@ Después, cada push a `main` corre los checks, las migraciones remotas y el depl
 ```
 /registro                       crear cuenta (código de invitación + email/teléfono + clave)
 /login                          iniciar sesión
+/recuperar                      olvidé mi clave (desde el Telegram de la cuenta)
 /g 25 usd almuerzo #comida @efectivo
 /g 12.000 bs mercado #mercado @pm t=305,5 d=ayer // nota
 25 usd taxi                     sin # o @: el bot pregunta con botones
@@ -71,19 +72,26 @@ Después, cada push a `main` corre los checks, las migraciones remotas y el depl
 
 ## Web (dashboard)
 
-`https://<tu-worker>.workers.dev/web/` — entra con la misma cuenta del bot (email o teléfono + clave).
+`https://<tu-worker>.workers.dev/` (redirige a `/web/`) — entra con la misma cuenta del bot (email o
+teléfono + clave). La Mini App de Telegram vive en `/miniapp/`.
 
 - **Dashboard:** totales, gastos por categoría y por método de pago (donas) y por día o por mes (barras),
   para el mes en curso, el anterior, los últimos 30 días, el año o un rango a medida.
 - **Gastos:** formulario para registrar y lista con filtros por fechas, categoría, método, estado y
   monto en USD; paginada y exportable a CSV con los mismos filtros.
+- **Cuenta:** cambiar la clave y cerrar todas las sesiones (bot y web).
 
 La sesión web es independiente de la del bot (cookie `HttpOnly`, `Secure`, `SameSite=Strict`) y se
 cierra con "Salir" o al cambiar la clave. 5 intentos fallidos bloquean 15 minutos.
 
-## Clave olvidada (reset manual por el admin) ⚠️
+## Clave olvidada
 
-No hay recuperación por email en el MVP. El admin ejecuta:
+- **En el bot:** `/recuperar`. La cuenta está atada a tu Telegram, así que no pide la clave anterior:
+  pide la nueva dos veces, cierra todas las sesiones y te deja con la sesión iniciada.
+- **En la web:** "¿Olvidaste tu clave?" → email o teléfono → el bot te manda por Telegram un enlace
+  de un solo uso (vence en 15 minutos) para elegir la clave nueva.
+
+Si el usuario perdió el acceso a su Telegram, el admin puede resetearla a mano ⚠️:
 
 ```bash
 npx tsx scripts/reset-password.ts usuario@correo.com --remote   # o +584121234567

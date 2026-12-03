@@ -416,3 +416,38 @@ tr.voided td {
   align-items: center;
   gap: 8px;
 }
+
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  align-self: flex-start;
+  font-size: 13px;
+}
+
+.ok-text {
+  color: var(--ok);
+  margin: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stack h2 {
+  margin: 0;
+}
+
+.stack button {
+  align-self: flex-start;
+}
+
+.account {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  align-items: start;
+}

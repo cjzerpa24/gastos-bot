@@ -51,7 +51,7 @@ export function createWorker(makeBot: BotFactory, makeDeps: (env: Env) => AppDep
         }
       }
       if (url.pathname.startsWith("/api/web/")) {
-        return handleWebApi(request, makeDeps(env));
+        return handleWebApi(request, makeDeps(env), getBot(env).api);
       }
       if (url.pathname.startsWith("/api/")) {
         return handleApi(request, env.BOT_TOKEN, makeDeps(env));

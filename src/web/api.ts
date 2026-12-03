@@ -1,9 +1,15 @@
+import type { Api } from "grammy";
+import { InlineKeyboard } from "grammy";
+import { changePasswordFromWeb } from "../app/auth/change-password";
+import { completePasswordReset, requestPasswordReset } from "../app/auth/recover";
+import { logoutEverywhere } from "../app/auth/session";
 import { getWebSession, webLogin, webLogout } from "../app/auth/web-session";
 import { loadCatalog } from "../app/catalog/user-catalog";
 import type { AppDeps } from "../app/deps";
 import { dashboard, exportFilteredCsv, searchExpenses } from "../app/expenses/search-expenses";
 import { currentRate } from "../app/rates/set-rate";
-import { maskIdentifier, parseIdentifier, type Identifier } from "../domain/credentials";
+import { passwordErrorMessage } from "../bot/format";
+import { maskIdentifier, parseIdentifier, userIdentifiers } from "../domain/credentials";
 import { todayCaracas } from "../domain/dates";
 import { parseExpenseFilter, type FilterError } from "../domain/expense-filter";
 import { catalogPayload, createExpense, fail, json, MAX_BODY_BYTES } from "../http/common";
@@ -68,13 +74,96 @@ async function login(request: Request, deps: AppDeps): Promise<Response> {
   return res;
 }
 
-function identifierOf(user: { email: string | null; phone: string | null }): Identifier | null {
-  if (user.email) return { kind: "email", value: user.email };
-  if (user.phone) return { kind: "phone", value: user.phone };
-  return null;
+/** Sends Telegram messages to the account's linked chat (the bot's API). */
+export type Notifier = Pick<Api, "sendMessage">;
+
+const FORGOT_SENT =
+  "Si la cuenta existe, te enviamos un enlace por Telegram (al chat del bot). Vence en 15 minutos.";
+const PASSWORD_CHANGED_NOTICE =
+  "🔐 Tu clave se cambió desde la web. Cerré todas tus sesiones; en el bot vuelve a entrar con /login.\n" +
+  "Si no fuiste tú, usa /recuperar ahora.";
+
+async function notify(notifier: Notifier, chatId: number, text: string, url?: string) {
+  try {
+    await notifier.sendMessage(
+      chatId,
+      text,
+      url ? { reply_markup: new InlineKeyboard().url("🔑 Elegir clave nueva", url) } : {},
+    );
+  } catch (e) {
+    // e.g. the user blocked the bot. Never log the text: it may hold a reset link.
+    log.warn("web_notify_failed", { error: e });
+  }
 }
 
-export async function handleWebApi(request: Request, deps: AppDeps): Promise<Response> {
+async function forgot(request: Request, deps: AppDeps, notifier: Notifier): Promise<Response> {
+  const body = await readJson(request);
+  const id = parseIdentifier(typeof body?.identifier === "string" ? body.identifier : "");
+  if (!id.ok) return fail(400, "Escribe tu email o teléfono. Ejemplo: tu@correo.com");
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const r = await requestPasswordReset(deps, { identifier: id.value, ip });
+  if (!r.ok) return fail(429, "Demasiados intentos, espera 15 minutos.");
+  if (r.value) {
+    const link = `${new URL(request.url).origin}/web/#reset=${r.value.token}`;
+    await notify(
+      notifier,
+      r.value.telegramUserId,
+      "🔑 Pediste cambiar tu clave en la web. Toca el botón para elegir una nueva (vence en 15 minutos).\n" +
+        "Si no fuiste tú, ignora este mensaje: tu clave actual sigue funcionando.",
+      link,
+    );
+  }
+  return json({ ok: true, message: FORGOT_SENT });
+}
+
+async function reset(request: Request, deps: AppDeps, notifier: Notifier): Promise<Response> {
+  const body = await readJson(request);
+  const token = typeof body?.token === "string" ? body.token : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+  const r = await completePasswordReset(deps, { token, password });
+  if (!r.ok) {
+    return r.error.kind === "password"
+      ? fail(400, passwordErrorMessage(r.error.error))
+      : fail(400, "El enlace venció o ya se usó. Pide uno nuevo en “¿Olvidaste tu clave?”.");
+  }
+  await notify(notifier, r.value.telegramUserId, PASSWORD_CHANGED_NOTICE);
+  return json({ ok: true });
+}
+
+async function changePassword(
+  request: Request,
+  deps: AppDeps,
+  notifier: Notifier,
+  userId: number,
+): Promise<Response> {
+  const body = await readJson(request);
+  const current = typeof body?.current === "string" ? body.current : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+  const r = await changePasswordFromWeb(deps, { userId, current, password });
+  if (!r.ok) {
+    switch (r.error.kind) {
+      case "locked":
+        return fail(429, "Demasiados intentos, espera 15 minutos.");
+      case "invalid_password":
+        return fail(400, "La clave actual no es correcta.");
+      case "same_password":
+        return fail(400, "La nueva clave debe ser distinta de la actual.");
+      case "password":
+        return fail(400, passwordErrorMessage(r.error.error));
+    }
+  }
+  await notify(notifier, r.value.telegramUserId, PASSWORD_CHANGED_NOTICE);
+  const maxAge = Math.floor((r.value.expiresAt.getTime() - deps.now().getTime()) / 1000);
+  const res = json({ ok: true });
+  res.headers.set("set-cookie", sessionCookie(r.value.token, maxAge));
+  return res;
+}
+
+export async function handleWebApi(
+  request: Request,
+  deps: AppDeps,
+  notifier: Notifier,
+): Promise<Response> {
   const url = new URL(request.url);
   const route = `${request.method} ${url.pathname}`;
   try {
@@ -86,6 +175,8 @@ export async function handleWebApi(request: Request, deps: AppDeps): Promise<Res
       }
     }
     if (route === "POST /api/web/login") return await login(request, deps);
+    if (route === "POST /api/web/forgot") return await forgot(request, deps, notifier);
+    if (route === "POST /api/web/reset") return await reset(request, deps, notifier);
 
     const token = readCookie(request, SESSION_COOKIE);
     if (route === "POST /api/web/logout") {
@@ -103,8 +194,17 @@ export async function handleWebApi(request: Request, deps: AppDeps): Promise<Res
     switch (route) {
       case "GET /api/web/me": {
         const user = await deps.users.findById(userId);
-        const id = user ? identifierOf(user) : null;
+        const [id] = user ? userIdentifiers(user) : [];
         return json({ user: { identifier: id ? maskIdentifier(id) : "" } });
+      }
+      case "POST /api/web/password":
+        return await changePassword(request, deps, notifier, userId);
+      case "POST /api/web/logout-all": {
+        const user = await deps.users.findById(userId);
+        if (user) await logoutEverywhere(deps, user);
+        const res = json({ ok: true });
+        res.headers.set("set-cookie", sessionCookie("", 0));
+        return res;
       }
       case "GET /api/web/catalog": {
         const [catalog, rate, used] = await Promise.all([

@@ -272,3 +272,131 @@ describe("web data", () => {
     expect(csv.trim().split("\r\n")).toHaveLength(1);
   });
 });
+
+/** The reset link the bot sent to `tg` (inline URL button), or undefined. */
+function sentResetLink(h: Harness, tg: number): string | undefined {
+  for (const c of [...h.calls].reverse()) {
+    if (c.method !== "sendMessage" || c.payload.chat_id !== tg) continue;
+    const markup = c.payload.reply_markup as { inline_keyboard?: { url?: string }[][] } | undefined;
+    const url = markup?.inline_keyboard?.[0]?.[0]?.url;
+    if (url) return url;
+  }
+  return undefined;
+}
+
+describe("web forgot / reset password", () => {
+  it("sends a one-time link to the linked Telegram chat and resets the password", async () => {
+    const { h, tg, email } = await setup();
+    const other = client(h, "203.0.113.50");
+    expect(
+      (await other.call("/api/web/login", { body: { identifier: email, password: "Gastos2026" } }))
+        .status,
+    ).toBe(200);
+
+    const c = client(h, "203.0.113.51");
+    const forgot = await c.call("/api/web/forgot", { body: { identifier: email } });
+    expect(forgot.status).toBe(200);
+    const generic = (await forgot.json()) as { message: string };
+    expect(generic.message).toContain("Telegram");
+
+    const link = sentResetLink(h, tg);
+    expect(link).toMatch(/^https:\/\/bot\.example\.com\/web\/#reset=[A-Za-z0-9_-]{43}$/);
+    const token = (link ?? "").split("#reset=")[1] ?? "";
+
+    const weak = await c.call("/api/web/reset", { body: { token, password: "corta" } });
+    expect(weak.status).toBe(400);
+    expect(((await weak.json()) as { error: string }).error).toContain("8+ caracteres");
+
+    const done = await c.call("/api/web/reset", { body: { token, password: "Nueva2027" } });
+    expect(done.status).toBe(200);
+    // All sessions closed, the user is told on Telegram, and the link is single use.
+    expect((await other.call("/api/web/me")).status).toBe(401);
+    expect(h.calls.at(-1)?.payload.text).toContain("Tu clave se cambió desde la web");
+    expect(JSON.stringify(h.calls)).not.toContain("Nueva2027");
+    const again = await c.call("/api/web/reset", { body: { token, password: "Otra20288" } });
+    expect(again.status).toBe(400);
+    expect(((await again.json()) as { error: string }).error).toContain("venció");
+
+    const login = await c.call("/api/web/login", {
+      body: { identifier: email, password: "Nueva2027" },
+    });
+    expect(login.status).toBe(200);
+  });
+
+  it("answers the same for unknown accounts and sends nothing", async () => {
+    const { h } = await setup();
+    const before = h.calls.length;
+    const c = client(h, "203.0.113.52");
+    const r = await c.call("/api/web/forgot", { body: { identifier: "nadie@example.com" } });
+    expect(r.status).toBe(200);
+    const known = await setup();
+    const k = await client(known.h, "203.0.113.53").call("/api/web/forgot", {
+      body: { identifier: known.email },
+    });
+    expect(await r.json()).toEqual(await k.json());
+    expect(h.calls.length).toBe(before);
+  });
+
+  it("validates input, enforces same-origin JSON and rate-limits", async () => {
+    const { h, email } = await setup();
+    const c = client(h, "203.0.113.54");
+    expect((await c.call("/api/web/forgot", { body: { identifier: "x" } })).status).toBe(400);
+    expect(
+      (
+        await c.call("/api/web/forgot", {
+          body: { identifier: email },
+          origin: "https://evil.example",
+        })
+      ).status,
+    ).toBe(403);
+    for (let i = 0; i < 5; i++) await c.call("/api/web/forgot", { body: { identifier: email } });
+    expect((await c.call("/api/web/forgot", { body: { identifier: email } })).status).toBe(429);
+    expect(
+      (await c.call("/api/web/reset", { body: { token: "bad", password: "Nueva2027" } })).status,
+    ).toBe(400);
+  });
+});
+
+describe("web account", () => {
+  it("changes the password keeping this browser signed in and closing the rest", async () => {
+    const { h, tg, email, c } = await loggedIn();
+    const other = client(h, "203.0.113.60");
+    await other.call("/api/web/login", { body: { identifier: email, password: "Gastos2026" } });
+
+    const wrong = await c.call("/api/web/password", {
+      body: { current: "Nope12345", password: "Nueva2027" },
+    });
+    expect(wrong.status).toBe(400);
+    expect(((await wrong.json()) as { error: string }).error).toContain("actual");
+    const same = await c.call("/api/web/password", {
+      body: { current: "Gastos2026", password: "Gastos2026" },
+    });
+    expect(same.status).toBe(400);
+
+    const before = c.cookie();
+    const ok = await c.call("/api/web/password", {
+      body: { current: "Gastos2026", password: "Nueva2027" },
+    });
+    expect(ok.status).toBe(200);
+    expect(c.cookie()).not.toBe(before);
+    expect((await c.call("/api/web/me")).status).toBe(200);
+    expect((await other.call("/api/web/me")).status).toBe(401);
+    // The bot session is closed too, and the user is told on Telegram.
+    expect((await h.text(tg, "/perfil")).replies[0]).toContain("Inicia sesión");
+    expect(
+      h.calls.some((x) => String(x.payload.text).includes("Tu clave se cambió desde la web")),
+    ).toBe(true);
+  });
+
+  it("closes every session (bot and web)", async () => {
+    const { h, tg, email, c } = await loggedIn();
+    const other = client(h, "203.0.113.61");
+    await other.call("/api/web/login", { body: { identifier: email, password: "Gastos2026" } });
+    const r = await c.call("/api/web/logout-all", { body: {} });
+    expect(r.status).toBe(200);
+    expect(r.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect((await c.call("/api/web/me")).status).toBe(401);
+    expect((await other.call("/api/web/me")).status).toBe(401);
+    expect((await h.text(tg, "/perfil")).replies[0]).toContain("Inicia sesión");
+  });
+});

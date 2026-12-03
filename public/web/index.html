@@ -28,7 +28,48 @@
         </label>
         <p id="login-error" class="error" role="alert" hidden></p>
         <button type="submit" class="primary">Entrar</button>
+        <button type="button" class="linklike" data-show="forgot-form">¿Olvidaste tu clave?</button>
         <p class="muted small">¿Sin cuenta? Créala en el bot con /registro.</p>
+      </form>
+
+      <form id="forgot-form" class="card login-card" novalidate hidden>
+        <h1 class="brand"><img src="logo.svg" alt="" width="40" height="40" /> Recuperar clave</h1>
+        <p class="muted">
+          Escribe tu email o teléfono. Te enviaremos un enlace al chat del bot en Telegram para
+          elegir una clave nueva.
+        </p>
+        <label>
+          Email o teléfono
+          <input
+            name="identifier"
+            autocomplete="username"
+            placeholder="tu@correo.com o 04121234567"
+            required
+          />
+        </label>
+        <p class="error" role="alert" hidden></p>
+        <p class="ok-text" role="status" hidden></p>
+        <button type="submit" class="primary">Enviar enlace por Telegram</button>
+        <p class="muted small">También puedes escribir /recuperar en el bot.</p>
+        <button type="button" class="linklike" data-show="login-form">‹ Volver a entrar</button>
+      </form>
+
+      <form id="reset-form" class="card login-card" novalidate hidden>
+        <h1 class="brand"><img src="logo.svg" alt="" width="40" height="40" /> Clave nueva</h1>
+        <p class="muted small">
+          8 a 64 caracteres, solo letras y números, con al menos una letra y un número.
+        </p>
+        <label>
+          Clave nueva
+          <input name="password" type="password" autocomplete="new-password" required />
+        </label>
+        <label>
+          Repite la clave
+          <input name="confirm" type="password" autocomplete="new-password" required />
+        </label>
+        <p class="error" role="alert" hidden></p>
+        <button type="submit" class="primary">Guardar clave</button>
+        <button type="button" class="linklike" data-show="login-form">‹ Volver a entrar</button>
       </form>
     </main>
 
@@ -39,6 +80,7 @@
         <nav class="tabs" role="tablist">
           <button role="tab" data-tab="dashboard" aria-selected="true">Dashboard</button>
           <button role="tab" data-tab="expenses" aria-selected="false">Gastos</button>
+          <button role="tab" data-tab="account" aria-selected="false">Cuenta</button>
         </nav>
         <span class="spacer"></span>
         <span id="me" class="muted small"></span>
@@ -192,6 +234,48 @@
           <button id="prev" class="ghost">‹ Anterior</button>
           <span id="page-info" class="muted small"></span>
           <button id="next" class="ghost">Siguiente ›</button>
+        </div>
+      </section>
+
+      <!-- Cuenta -->
+      <section id="tab-account" class="panel" hidden>
+        <div class="account">
+          <form id="password-form" class="card stack" novalidate>
+            <h2>Cambiar clave</h2>
+            <label>
+              Clave actual
+              <input name="current" type="password" autocomplete="current-password" required />
+            </label>
+            <label>
+              Clave nueva
+              <input name="password" type="password" autocomplete="new-password" required />
+            </label>
+            <label>
+              Repite la clave nueva
+              <input name="confirm" type="password" autocomplete="new-password" required />
+            </label>
+            <p class="muted small">
+              Se cerrarán tus otras sesiones (bot y web). Esta ventana sigue abierta.
+            </p>
+            <p class="error" role="alert" hidden></p>
+            <button type="submit" class="primary">Cambiar clave</button>
+          </form>
+
+          <div class="card stack">
+            <h2>Sesiones</h2>
+            <p class="muted small">
+              Cierra la sesión en el bot de Telegram y en todos los navegadores, incluido este.
+            </p>
+            <button id="logout-all" class="secondary">Cerrar todas las sesiones</button>
+          </div>
+
+          <div class="card stack">
+            <h2>¿Olvidaste tu clave?</h2>
+            <p class="muted small">
+              Escribe /recuperar en el bot, o usa “¿Olvidaste tu clave?” al entrar: te llega un
+              enlace por Telegram.
+            </p>
+          </div>
         </div>
       </section>
     </div>

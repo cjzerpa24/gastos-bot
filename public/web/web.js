@@ -149,14 +149,31 @@
   const charts = {};
 
   // ---------- views
-  function showLogin(message) {
+  const AUTH_FORMS = ["login-form", "forgot-form", "reset-form"];
+
+  function formMessage(form, selector, text) {
+    const node = $(selector, form);
+    node.textContent = text || "";
+    node.hidden = !text;
+  }
+
+  function showAuthForm(id) {
     $("#app-view").hidden = true;
     $("#login-view").hidden = false;
+    AUTH_FORMS.forEach((f) => ($("#" + f).hidden = f !== id));
+    const form = $("#" + id);
+    $$(".error, .ok-text", form).forEach((n) => (n.hidden = true));
+    $$("input[type=password]", form).forEach((i) => (i.value = ""));
+    const first = $("input", form);
+    if (first) first.focus();
+  }
+
+  function showLogin(message) {
+    showAuthForm("login-form");
     const err = $("#login-error");
+    err.className = "error";
     err.textContent = message || "";
     err.hidden = !message;
-    $("#login-form").password.value = "";
-    $("#login-form").identifier.focus();
   }
 
   async function showApp() {
@@ -199,6 +216,98 @@
     showLogin();
   });
 
+  // ---------- forgot / reset password
+  $$("[data-show]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.show;
+      if (id === "login-form") showLogin();
+      else showAuthForm(id);
+    }),
+  );
+
+  $("#forgot-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const form = ev.currentTarget;
+    const btn = $("button[type=submit]", form);
+    btn.disabled = true;
+    formMessage(form, ".error", "");
+    formMessage(form, ".ok-text", "");
+    try {
+      const r = await api("/api/web/forgot", {
+        body: { identifier: form.identifier.value.trim() },
+      });
+      formMessage(form, ".ok-text", "✅ " + r.message);
+    } catch (e) {
+      formMessage(form, ".error", e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  let resetToken = "";
+  $("#reset-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const form = ev.currentTarget;
+    formMessage(form, ".error", "");
+    if (form.password.value !== form.confirm.value) {
+      formMessage(form, ".error", "Las claves no coinciden.");
+      return;
+    }
+    const btn = $("button[type=submit]", form);
+    btn.disabled = true;
+    try {
+      await api("/api/web/reset", { body: { token: resetToken, password: form.password.value } });
+      resetToken = "";
+      showLogin();
+      const info = $("#login-error");
+      info.textContent = "✅ Clave cambiada. Entra con tu clave nueva.";
+      info.className = "ok-text";
+      info.hidden = false;
+    } catch (e) {
+      formMessage(form, ".error", e.message);
+    } finally {
+      form.password.value = "";
+      form.confirm.value = "";
+      btn.disabled = false;
+    }
+  });
+
+  // ---------- account
+  $("#password-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const form = ev.currentTarget;
+    formMessage(form, ".error", "");
+    if (form.password.value !== form.confirm.value) {
+      formMessage(form, ".error", "Las claves nuevas no coinciden.");
+      return;
+    }
+    const btn = $("button[type=submit]", form);
+    btn.disabled = true;
+    try {
+      await api("/api/web/password", {
+        body: { current: form.current.value, password: form.password.value },
+      });
+      showBanner("✅ Clave cambiada. Cerré tus otras sesiones (bot y web).", "ok");
+    } catch (e) {
+      if (e instanceof AuthError) return handleError(e);
+      formMessage(form, ".error", e.message);
+    } finally {
+      $$("input", form).forEach((i) => (i.value = ""));
+      btn.disabled = false;
+    }
+  });
+
+  $("#logout-all").addEventListener("click", async () => {
+    if (!confirm("¿Cerrar la sesión en el bot y en todos los navegadores?")) return;
+    try {
+      await api("/api/web/logout-all", { body: {} });
+    } catch (e) {
+      if (!(e instanceof AuthError)) return handleError(e);
+    }
+    Object.values(charts).forEach((c) => c.destroy());
+    showLogin("Cerraste todas tus sesiones.");
+  });
+
   // ---------- tabs
   $$(".tabs button").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -206,7 +315,7 @@
       $$(".panel").forEach((p) => (p.hidden = p.id !== `tab-${btn.dataset.tab}`));
       showBanner("");
       if (btn.dataset.tab === "dashboard") loadDashboard().catch(handleError);
-      else loadList(1).catch(handleError);
+      else if (btn.dataset.tab === "expenses") loadList(1).catch(handleError);
     });
   });
 
@@ -508,7 +617,22 @@
   }
 
   // ---------- start
-  api("/api/web/me")
-    .then(() => showApp())
-    .catch((e) => (e instanceof AuthError ? showLogin() : handleError(e)));
+  // A reset link from Telegram: /web/#reset=<token>. Drop it from the address bar right away.
+  // Also handled on hashchange: the link may open in a tab that already shows the page.
+  function openResetLink() {
+    const match = /^#reset=([A-Za-z0-9_-]{43})$/.exec(location.hash);
+    if (!match) return false;
+    resetToken = match[1];
+    history.replaceState(null, "", location.pathname);
+    Object.values(charts).forEach((c) => c.destroy());
+    showAuthForm("reset-form");
+    return true;
+  }
+  window.addEventListener("hashchange", openResetLink);
+
+  if (!openResetLink()) {
+    api("/api/web/me")
+      .then(() => showApp())
+      .catch((e) => (e instanceof AuthError ? showLogin() : handleError(e)));
+  }
 })();

@@ -1,8 +1,10 @@
+import { userIdentifiers, validatePasswordFor, type PasswordError } from "../../domain/credentials";
 import { err, ok, type Result } from "../../domain/result";
 import type { PasswordHash } from "../../infra/crypto/password";
 import type { AuthDeps } from "./deps";
 import { checkLock, recordAttempt, tgKey } from "./rate-limit";
 import { setNewPassword } from "./recover";
+import { createWebSession, type WebLogin } from "./web-session";
 
 export type VerifyCurrentError = { kind: "locked"; until: Date } | { kind: "invalid_password" };
 
@@ -46,4 +48,31 @@ export function matchesPending(
   pending: PasswordHash,
 ): Promise<boolean> {
   return deps.hasher.verify(password, pending);
+}
+
+export type WebChangeError =
+  VerifyCurrentError | { kind: "password"; error: PasswordError } | { kind: "same_password" };
+
+/**
+ * Web "Cuenta": change the password with the current one. Closes every bot and web session and
+ * returns a fresh web session so this browser stays signed in.
+ */
+export async function changePasswordFromWeb(
+  deps: AuthDeps,
+  input: { userId: number; current: string; password: string },
+): Promise<Result<WebLogin & { telegramUserId: number }, WebChangeError>> {
+  const user = await deps.users.findById(input.userId);
+  if (!user) return err({ kind: "invalid_password" });
+  const valid = validatePasswordFor(input.password, userIdentifiers(user));
+  if (!valid.ok) return err({ kind: "password", error: valid.error });
+  const current = await verifyCurrentPassword(deps, {
+    userId: user.id,
+    telegramUserId: user.telegramUserId,
+    password: input.current,
+  });
+  if (!current.ok) return current;
+  if (input.current === input.password) return err({ kind: "same_password" });
+  await setNewPassword(deps, user, await hashNewPassword(deps, input.password));
+  const session = await createWebSession(deps, user.id);
+  return ok({ ...session, telegramUserId: user.telegramUserId });
 }

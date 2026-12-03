@@ -98,7 +98,7 @@ no de D1 directamente. `bot` solo traduce Telegram <-> casos de uso.
 1. **Webhook:** `secretToken` de grammY. Si el header `X-Telegram-Bot-Api-Secret-Token` no coincide,
    devuelve 401 y no procesa nada.
 2. **Sesión obligatoria:** el middleware `require-session` deja pasar sin sesión solo
-   `/start`, `/ayuda`, `/registro`, `/login`, `/cancelar` y los pasos de esos flujos.
+   `/start`, `/ayuda`, `/registro`, `/login`, `/recuperar`, `/cancelar` y los pasos de esos flujos.
    Cualquier otro update de un usuario sin sesión activa → "Inicia sesión con /login".
 3. **Claves:**
    - PBKDF2-HMAC-SHA256 vía `crypto.subtle`, salt aleatorio de 16 bytes, hash de 32 bytes.
