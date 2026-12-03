@@ -7,7 +7,7 @@ import { getWebSession, webLogin, webLogout } from "../app/auth/web-session";
 import { loadCatalog } from "../app/catalog/user-catalog";
 import type { AppDeps } from "../app/deps";
 import { dashboard, exportFilteredCsv, searchExpenses } from "../app/expenses/search-expenses";
-import { currentRate } from "../app/rates/set-rate";
+import { suggestedRate } from "../app/rates/set-rate";
 import { passwordErrorMessage } from "../bot/format";
 import { maskIdentifier, parseIdentifier, userIdentifiers } from "../domain/credentials";
 import { todayCaracas } from "../domain/dates";
@@ -209,14 +209,14 @@ export async function handleWebApi(
       case "GET /api/web/catalog": {
         const [catalog, rate, used] = await Promise.all([
           loadCatalog(deps.catalog, userId),
-          currentRate(deps.rates, userId, today),
+          suggestedRate(deps, userId, today),
           deps.expenses.usedNames(userId),
         ]);
         return json({
           ...catalogPayload(catalog),
           used,
           today,
-          rate: rate ? { rateMilli: rate.rateMilli, rateDate: rate.rateDate } : null,
+          rate,
         });
       }
       case "POST /api/web/expenses":

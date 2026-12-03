@@ -1,18 +1,25 @@
 import { monthlySummary } from "../../app/expenses/monthly-summary";
+import { marketHistory, marketSnapshot } from "../../app/rates/market-rates";
 import { resolveRate } from "../../app/rates/resolve-rate";
 import { currentRate, saveRate } from "../../app/rates/set-rate";
-import { parseDate, parseMonthArg, todayCaracas } from "../../domain/dates";
+import { addDays, parseDate, parseMonthArg, todayCaracas } from "../../domain/dates";
 import { parseRate } from "../../domain/parse-amount";
 import { parseExpense } from "../../domain/parse-expense";
 import { userCatalog, type BotContext } from "../context";
 import { draftPrompt, finalizeDraft, saveDraft, toDraftData } from "../flows/expense-draft";
 import {
   invalidMonth,
+  MARKET_DAYS_DEFAULT,
+  MARKET_DAYS_MAX,
+  marketEmpty,
+  marketHistoryMessage,
+  marketUsage,
   noRateMessage,
   parseErrorMessage,
   rateCurrent,
   rateErrorMessage,
   rateMissing,
+  rateWithMarket,
   rateSaved,
   summaryMessage,
 } from "../format-expenses";
@@ -39,7 +46,13 @@ export async function expenseCommand(ctx: BotContext, text = commandArgs(ctx)): 
   const p = parsed.value;
   // Fail fast on a missing VES rate instead of after the user picks from the keyboards.
   if (p.currency === "VES" && p.rateMilli === null) {
-    const rate = await resolveRate(ctx.app.deps.rates, session.userId, p.spentOn, null);
+    const rate = await resolveRate(
+      ctx.app.deps.rates,
+      session.userId,
+      p.spentOn,
+      null,
+      ctx.app.deps.marketRates,
+    );
     if (!rate) {
       await ctx.reply(noRateMessage(p.spentOn));
       return;
@@ -80,7 +93,16 @@ export async function rateCommand(ctx: BotContext): Promise<void> {
   }
 
   if (values.length === 0) {
-    const current = await currentRate(ctx.app.deps.rates, session.userId, date);
+    const { deps } = ctx.app;
+    const [own, snapshot] = await Promise.all([
+      deps.rates.get(session.userId, date),
+      marketSnapshot(deps.marketRates, date),
+    ]);
+    if (snapshot.bcvUsd || snapshot.bcvEur || snapshot.usdt) {
+      await ctx.reply(rateWithMarket({ date, today, own: own?.rateMilli ?? null, snapshot }));
+      return;
+    }
+    const current = await currentRate(deps.rates, session.userId, date);
     await ctx.reply(
       current ? rateCurrent(current.rateDate, current.rateMilli, today) : rateMissing,
     );
@@ -110,4 +132,23 @@ export async function summaryCommand(ctx: BotContext): Promise<void> {
   }
   const r = await monthlySummary(ctx.app.deps, session.userId, month.value);
   await ctx.reply(summaryMessage(r));
+}
+
+/** `/mercado [días]` — daily BCV dollar, BCV euro and Binance P2P USDT rates (PLAN 6.2). */
+export async function marketCommand(ctx: BotContext): Promise<void> {
+  if (!ctx.app.session) return;
+  const arg = commandArgs(ctx);
+  const days = arg ? Number(arg) : MARKET_DAYS_DEFAULT;
+  if (!Number.isInteger(days) || days < 1 || days > MARKET_DAYS_MAX) {
+    await ctx.reply(marketUsage);
+    return;
+  }
+  const today = todayCaracas(ctx.app.deps.now());
+  // The BCV publishes the next business day's rate in the afternoon: include tomorrow.
+  const rows = await marketHistory(
+    ctx.app.deps.marketRates,
+    addDays(today, -(days - 1)),
+    addDays(today, 1),
+  );
+  await ctx.reply(rows.length ? marketHistoryMessage(rows) : marketEmpty);
 }

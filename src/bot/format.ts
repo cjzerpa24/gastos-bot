@@ -28,7 +28,8 @@ export const msg = {
     `• /g <monto> <moneda> <descripción> <categoría> <método> — ej.: ${EXAMPLE_EXPENSE}\n` +
     "   La categoría y el método se reconocen por su nombre (comida, pm, zelle…); si falta alguno te pregunto con botones.\n" +
     "   Opcional: t=305,5 (tasa) · d=ayer (fecha) · !pendiente · // nota\n" +
-    "• /tasa [valor] — ver o guardar la tasa del día\n" +
+    "• /tasa [valor] — ver las tasas del día (BCV, euro, USDT) o guardar la tuya\n" +
+    "• /mercado [días] — tasas BCV y USDT por día\n" +
     "• /resumen [AAAA-MM | MM | anterior] — resumen del mes\n" +
     "• /ultimos [n] — últimos gastos\n" +
     "• /borrar <id> · /estado <id> <estado>\n" +

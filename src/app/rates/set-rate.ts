@@ -1,5 +1,6 @@
 import { computeAmounts } from "../expenses/register-expense";
-import type { ExpensesRepo, RateRecord, RatesRepo } from "../ports";
+import type { ExpensesRepo, MarketRatesRepo, RateRecord, RatesRepo } from "../ports";
+import { resolveRate } from "./resolve-rate";
 
 export async function setRate(
   rates: RatesRepo,
@@ -42,4 +43,24 @@ export async function saveRate(
 /** The rate in force on `date`: that day's or the latest earlier one. */
 export function currentRate(rates: RatesRepo, userId: number, date: string) {
   return rates.latestOnOrBefore(userId, date);
+}
+
+/**
+ * Rate to pre-fill in the Mini App and web forms: the one a new expense of `date` would use
+ * (own rate of the day, BCV, own recent), else the user's latest own rate.
+ */
+export async function suggestedRate(
+  deps: { rates: RatesRepo; marketRates: MarketRatesRepo },
+  userId: number,
+  date: string,
+): Promise<{ rateMilli: number; rateDate: string; source: "bcv" | "own" } | null> {
+  const r = await resolveRate(deps.rates, userId, date, null, deps.marketRates);
+  if (r)
+    return {
+      rateMilli: r.rateMilli,
+      rateDate: r.rateDate,
+      source: r.source === "bcv" ? "bcv" : "own",
+    };
+  const own = await currentRate(deps.rates, userId, date);
+  return own ? { rateMilli: own.rateMilli, rateDate: own.rateDate, source: "own" } : null;
 }

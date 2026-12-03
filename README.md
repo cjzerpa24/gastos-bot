@@ -40,6 +40,7 @@ y nunca llaman a la API de Telegram (las llamadas se interceptan con un transfor
    npx wrangler secret put BOT_TOKEN
    npx wrangler secret put WEBHOOK_SECRET      # openssl rand -hex 32
    npx wrangler secret put REGISTRATION_CODE   # código de invitación
+   npx wrangler secret put MONTOSVE_API_KEY    # opcional: tasas BCV/USDT automáticas
    ```
 3. Migra y despliega:
    ```bash
@@ -102,9 +103,22 @@ El script pide la clave nueva sin mostrarla, la valida con las mismas reglas del
 hash PBKDF2, revoca las sesiones del usuario y no imprime la clave. Usa `--local` para probarlo
 contra la base local.
 
+## Tasas automáticas (BCV y USDT)
+
+Con el secreto `MONTOSVE_API_KEY` ([MontosVE](https://montosve.com), plan gratis: 500 consultas al
+mes; el bot usa unas 60), el bot guarda cada día la tasa BCV del dólar y del euro y el precio del
+USDT en Binance P2P (compra).
+
+- Si no cargaste `/tasa` para ese día, tus gastos usan la tasa BCV. Tu `/tasa` siempre gana, y
+  `t=` gana sobre ambas.
+- `/tasa` muestra las tasas del día (incluye cuántos dólares vale 1 euro); `/mercado [días]`, el
+  historial.
+- Si MontosVE falla, nada se rompe: se usa tu tasa como antes y el recordatorio vuelve a salir.
+
 ## Cron (UTC)
 
-| Expresión    | Hora Caracas | Tarea                                                     |
-| ------------ | ------------ | --------------------------------------------------------- |
-| `0 12 1 * *` | 08:00 día 1  | Resumen del mes anterior a usuarios con sesión            |
-| `0 13 * * *` | 09:00        | Limpieza + recordatorio "¿Tasa de hoy?" (`/recordatorio`) |
+| Expresión     | Hora Caracas | Tarea                                                       |
+| ------------- | ------------ | ----------------------------------------------------------- |
+| `0 12 1 * *`  | 08:00 día 1  | Resumen del mes anterior a usuarios con sesión              |
+| `0 13 * * *`  | 09:00        | Tasas del mercado + limpieza + recordatorio "¿Tasa de hoy?" |
+| `30 21 * * *` | 17:30        | Tasas del mercado (después de que publica el BCV)           |

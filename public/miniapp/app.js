@@ -146,7 +146,10 @@
     $("#list-month").value = catalog.month;
     if (catalog.rate) {
       form.rate.value = fmtRate(catalog.rate.rateMilli);
-      $("#rate-hint").textContent = `Tasa sugerida del ${fmtDate(catalog.rate.rateDate)}`;
+      $("#rate-hint").textContent =
+        catalog.rate.source === "bcv"
+          ? `Tasa BCV del ${fmtDate(catalog.rate.rateDate)}`
+          : `Tu tasa del ${fmtDate(catalog.rate.rateDate)}`;
     } else {
       $("#rate-hint").textContent = "Sin tasa cargada. Para gastos en Bs. es obligatoria.";
     }

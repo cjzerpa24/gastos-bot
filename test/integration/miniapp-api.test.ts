@@ -64,7 +64,7 @@ describe("Mini App API endpoints", () => {
     await h.text(tg, "/tasa 305,5");
     const data = (await (await call("/api/catalog")).json()) as Record<string, unknown>;
     expect(data.today).toBe("2026-12-02");
-    expect(data.rate).toEqual({ rateMilli: 305_500, rateDate: "2026-12-02" });
+    expect(data.rate).toEqual({ rateMilli: 305_500, rateDate: "2026-12-02", source: "own" });
     expect((data.categories as unknown[]).length).toBe(14);
     expect((data.methods as unknown[]).length).toBe(10);
   });

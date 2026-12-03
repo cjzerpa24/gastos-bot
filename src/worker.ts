@@ -1,7 +1,9 @@
 import { webhookCallback, type Bot } from "grammy";
 import type { AppDeps } from "./app/deps";
+import type { MarketRateSource } from "./app/rates/market-rates";
 import type { BotContext } from "./bot/context";
 import type { Env } from "./env";
+import { marketSourceFromEnv } from "./infra/montosve";
 import { log } from "./log";
 import { handleApi } from "./miniapp/api";
 import { runScheduled } from "./scheduled";
@@ -12,7 +14,11 @@ export type BotFactory = (env: Env, publicUrl: () => string | undefined) => Bot<
 type Handler = (request: Request) => Promise<Response>;
 
 /** Builds the Worker handlers. The bot and its webhook handler are cached per isolate. */
-export function createWorker(makeBot: BotFactory, makeDeps: (env: Env) => AppDeps) {
+export function createWorker(
+  makeBot: BotFactory,
+  makeDeps: (env: Env) => AppDeps,
+  makeMarketSource: (env: Env) => MarketRateSource | null = marketSourceFromEnv,
+) {
   let bot: Bot<BotContext> | undefined;
   let webhook: Handler | undefined;
   let origin: string | undefined;
@@ -61,7 +67,7 @@ export function createWorker(makeBot: BotFactory, makeDeps: (env: Env) => AppDep
     },
 
     async scheduled(controller: { cron: string }, env: Env): Promise<void> {
-      await runScheduled(controller.cron, makeDeps(env), getBot(env).api);
+      await runScheduled(controller.cron, makeDeps(env), getBot(env).api, makeMarketSource(env));
     },
   };
 }

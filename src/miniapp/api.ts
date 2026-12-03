@@ -1,7 +1,7 @@
 import { getActiveSession, type ActiveSession } from "../app/auth/session";
 import type { AppDeps } from "../app/deps";
 import { monthlySummary } from "../app/expenses/monthly-summary";
-import { currentRate } from "../app/rates/set-rate";
+import { suggestedRate } from "../app/rates/set-rate";
 import { loadCatalog } from "../app/catalog/user-catalog";
 import { currentMonth, monthLabel, monthRange, parseMonthArg, todayCaracas } from "../domain/dates";
 import { catalogPayload, createExpense, fail, json } from "../http/common";
@@ -41,14 +41,14 @@ export async function handleApi(
       case "GET /api/catalog": {
         const today = todayCaracas(now);
         const [rate, catalog] = await Promise.all([
-          currentRate(deps.rates, session.userId, today),
+          suggestedRate(deps, session.userId, today),
           loadCatalog(deps.catalog, session.userId),
         ]);
         return json({
           ...catalogPayload(catalog),
           today,
           month: currentMonth(now),
-          rate: rate ? { rateMilli: rate.rateMilli, rateDate: rate.rateDate } : null,
+          rate,
         });
       }
       case "GET /api/summary":

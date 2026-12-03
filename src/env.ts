@@ -6,6 +6,8 @@ export interface Env {
   BOT_TOKEN: string;
   WEBHOOK_SECRET: string;
   REGISTRATION_CODE?: string;
+  /** MontosVE API key for the daily market rates (PLAN 6.2). Optional: without it, no fetch. */
+  MONTOSVE_API_KEY?: string;
   // vars
   REGISTRATION_MODE: string;
   PBKDF2_ITERATIONS: string;

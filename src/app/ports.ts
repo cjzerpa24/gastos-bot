@@ -1,3 +1,4 @@
+import type { Market, MarketPair, MarketQuote } from "../domain/market-rates";
 import type { CatalogKind, CustomItem } from "../domain/catalog";
 import type { ExpenseFilter } from "../domain/expense-filter";
 import type { PasswordHash } from "../infra/crypto/password";
@@ -176,6 +177,20 @@ export interface RatesRepo {
   latestBetween(userId: number, from: string, to: string): Promise<RateRecord | null>;
   /** Most recent rate on or before `date`. */
   latestOnOrBefore(userId: number, date: string): Promise<RateRecord | null>;
+}
+
+export interface MarketRatesRepo {
+  /** Inserts or, when the sample is not older than the stored one, replaces the day's rate. */
+  upsert(q: MarketQuote): Promise<void>;
+  /** Most recent rate of a market/pair with `from <= rate_date <= to`. */
+  latestBetween(
+    market: Market,
+    pair: MarketPair,
+    from: string,
+    to: string,
+  ): Promise<MarketQuote | null>;
+  /** Every stored rate with `from <= rate_date <= to`. */
+  listBetween(from: string, to: string): Promise<MarketQuote[]>;
 }
 
 export interface CatalogRepo {

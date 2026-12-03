@@ -39,6 +39,7 @@
 - 2026-12-03 — Recuperar la clave por Telegram (pedido del humano). Cambia la regla 2 de seguridad de CLAUDE.md: `/recuperar` se suma a los comandos que funcionan sin sesión. Como cada cuenta está atada al Telegram que la registró, tener ese Telegram es la prueba de identidad: `/recuperar` pide la clave nueva dos veces (borra los mensajes y guarda solo el hash pendiente, igual que `/clave`), no pide la anterior, levanta los bloqueos por intentos fallidos, cierra todas las sesiones (bot y web) y deja la sesión iniciada en el bot. Consecuencia aceptada: quien tenga el Telegram desbloqueado del dueño puede cambiar la clave (ya podía usar su sesión del bot).
 - 2026-12-03 — "¿Olvidaste tu clave?" en la web: `POST /api/web/forgot` responde siempre lo mismo (exista o no la cuenta) y el bot manda al chat de Telegram vinculado un botón con un enlace de un solo uso (`/web/#reset=<token>`, 32 bytes aleatorios, en la base solo su SHA-256, vence en 15 min, migración `0006`). El token va en el `#` para que no quede en logs ni en `Referer`, y la página lo borra de la barra de direcciones. Límite: 5 pedidos cada 15 min por IP y por identificador (claves `reset:*` en `auth_attempts`). Pedir un enlace nuevo, o cambiar la clave por cualquier vía, anula los anteriores. Aviso por Telegram cuando la clave cambia desde la web. Nota: el registro del bot ya revela si un email existe ("ya está registrado"), así que la respuesta uniforme es defensa en profundidad, no una garantía.
 - 2026-12-03 — Categoría y método sin `#`/`@` (pedido del humano; eligió "detectar palabras" frente a etiquetas `cat=`/`met=` o solo botones): ver §5. `#` y `@` siguen funcionando. Riesgo aceptado: una palabra de la descripción que sea alias (p. ej. "trabajo", "casa", "personal") se toma como categoría; la confirmación la muestra y se puede deshacer. Ayuda, ejemplos y `/categorias`/`/metodos` ya no muestran `#`/`@`.
+- 2026-12-03 — Fase 6.2 adelantada (pedido del humano): tasas automáticas desde MontosVE (`GET https://api.montosve.com/v1/fx/rates?trade_type=buy`, header `X-API-Key`, secreto `MONTOSVE_API_KEY`). Se guarda por día la tasa BCV USD/VES y EUR/VES (con su fecha valor: lo que el BCV publica a las 17:00 vale para el día hábil siguiente) y el USDT/VES de Binance P2P, lado compra (precio promedio de MontosVE; día de Caracas de la muestra; gana la muestra más nueva). Tabla `market_rates` (migración `0007`) **sin `user_id`**: son datos públicos de referencia, compartidos; contradice "toda consulta filtra por `user_id`" de CLAUDE.md solo para esta tabla, que no tiene datos de usuarios. EUR→USD se calcula (tasa euro ÷ tasa dólar), no se guarda. Plan gratis de MontosVE: 500 consultas/mes y solo 3 días de historial, por eso el bot guarda su propio historial; 2 consultas/día (09:00 y 17:30 Caracas) ≈ 62/mes. Precedencia de la tasa de un gasto: `t=` > tasa propia del día > BCV vigente (hasta 4 días atrás, por fines de semana y feriados) > tasa propia de los 3 días anteriores. El recordatorio "¿Tasa de hoy?" no se manda si hay BCV vigente. Si MontosVE falla o no hay clave, el job lo registra y sigue (respaldo manual). Bybit P2P y el lado venta no se guardan (se pueden agregar).
 - 2026-12-03 — Pestaña "Cuenta" en la web: cambiar la clave (pide la actual; cierra las demás sesiones del bot y la web, y renueva la cookie de este navegador) y "Cerrar todas las sesiones" (bot y web, incluida esta).
 
 ---
@@ -345,10 +346,12 @@ Por método
 | `SESSION_TTL_DAYS` | var | `wrangler.jsonc` | `30` |
 | `TZ_NAME` | var | `wrangler.jsonc` | `America/Caracas` |
 | `PUBLIC_URL` | `.dev.vars` (solo para el script) | | `https://gastos-bot.<sub>.workers.dev` |
+| `MONTOSVE_API_KEY` | secret (opcional) | `wrangler secret` / `.dev.vars` | API key de montosve.com (6.2) |
 
 Cron en `wrangler.jsonc`:
 - `"0 12 1 * *"`: resumen del mes anterior (08:00 en Caracas) a usuarios con sesión activa.
-- `"0 13 * * *"`: limpieza diaria y recordatorio "¿Tasa de hoy?" si el usuario no la cargó (desactivable con `/recordatorio off`, Fase 4).
+- `"0 13 * * *"`: tasas del mercado (6.2), limpieza diaria y recordatorio "¿Tasa de hoy?" si el usuario no la cargó y no hay tasa BCV vigente (desactivable con `/recordatorio off`, Fase 4).
+- `"30 21 * * *"`: tasas del mercado (17:30 en Caracas, después de que el BCV publica la del día hábil siguiente).
 
 ---
 
@@ -429,7 +432,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 ### Fase 6 — Opcional
 
 - [ ] 6.1 Verificar el email con un código de 6 dígitos (proveedor de email con plan gratis) y recuperar la clave por email.
-- [ ] 6.2 Tasa BCV automática con proveedor configurable, campo `source`, y respaldo manual si falla.
+- [x] 6.2 Tasa BCV automática con proveedor configurable, campo `source`, y respaldo manual si falla. (MontosVE: BCV dólar y euro + USDT Binance P2P; ver Decisiones 2026-12-03.)
 - [ ] 6.3 Presupuestos por categoría con alertas al 80 % y al 100 %.
 
 ### Fase 7 — Web (login + dashboard)

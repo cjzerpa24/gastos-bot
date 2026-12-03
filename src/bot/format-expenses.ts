@@ -1,9 +1,11 @@
 import type { MonthlySummaryResult } from "../app/expenses/monthly-summary";
 import type { ExpenseRecord } from "../app/ports";
+import type { MarketDay, MarketSnapshot } from "../app/rates/market-rates";
 import type { ResolvedRate } from "../app/rates/resolve-rate";
 import { BASE_CATALOG, type Catalog, type LookupError } from "../domain/catalog";
 import { formatDate, formatDayMonth, monthLabel, monthName } from "../domain/dates";
 import { formatMoney, formatRate, formatUsd, formatVes } from "../domain/money";
+import { formatEurUsd } from "../domain/market-rates";
 import type { AmountError } from "../domain/parse-amount";
 import type { ExpenseParseError } from "../domain/parse-expense";
 import { EXAMPLE_EXPENSE } from "./format";
@@ -94,7 +96,8 @@ export function expenseConfirmation(e: ExpenseRecord, rate: ResolvedRate | null)
   } else {
     const other =
       e.currency === "USD" ? formatVes(e.amountVesCents ?? 0) : formatUsd(e.amountUsdCents ?? 0);
-    lines.push(`💸 ${paid} → ${other} (tasa ${formatRate(e.rateMilli)})`);
+    const label = rate?.source === "bcv" ? "tasa BCV" : "tasa";
+    lines.push(`💸 ${paid} → ${other} (${label} ${formatRate(e.rateMilli)})`);
   }
   lines.push(`📝 ${e.description}`);
   if (e.note) lines.push(`🗒 ${e.note}`);
@@ -122,6 +125,54 @@ export function rateSaved(date: string, rateMilli: number, filled = 0): string {
 export function rateCurrent(date: string, rateMilli: number, today: string): string {
   const when = date === today ? "de hoy" : `del ${formatDate(date)}`;
   return `💱 Tasa vigente (${when}): ${formatRate(rateMilli)} Bs/USD\nPara cambiarla: /tasa 305,50`;
+}
+
+/** `/tasa` without a value when market rates are available. */
+export function rateWithMarket(input: {
+  date: string;
+  today: string;
+  own: number | null;
+  snapshot: MarketSnapshot;
+}): string {
+  const { date, today, own, snapshot } = input;
+  const when = date === today ? "de hoy" : `del ${formatDate(date)}`;
+  const lines = [
+    own !== null
+      ? `💱 Tu tasa ${when}: ${formatRate(own)} Bs/USD (la uso en tus gastos)`
+      : snapshot.bcvUsd
+        ? `💱 No cargaste tasa ${when}: tus gastos usan la BCV.`
+        : `💱 No cargaste tasa ${when}.`,
+    "",
+    `📊 Tasas del ${formatDate(date)}`,
+  ];
+  const { bcvUsd, bcvEur, usdt } = snapshot;
+  if (bcvUsd) lines.push(`• BCV dólar: ${formatRate(bcvUsd.rateMilli)} Bs`);
+  if (bcvEur) {
+    const eurUsd = bcvUsd ? ` (1 € = ${formatEurUsd(bcvEur.rateMilli, bcvUsd.rateMilli)} $)` : "";
+    lines.push(`• BCV euro: ${formatRate(bcvEur.rateMilli)} Bs${eurUsd}`);
+  }
+  if (usdt) lines.push(`• USDT Binance P2P: ${formatRate(usdt.rateMilli)} Bs`);
+  lines.push("", "Tu propia tasa: /tasa 305,50 · Historial: /mercado");
+  return lines.join("\n");
+}
+
+export const MARKET_DAYS_DEFAULT = 7;
+export const MARKET_DAYS_MAX = 31;
+
+export const marketEmpty =
+  "📊 Aún no tengo tasas del mercado. Se actualizan solas a las 9:00 y a las 17:30.";
+export const marketUsage = `Muestra las tasas de los últimos días (máximo ${String(MARKET_DAYS_MAX)}). Ejemplo: /mercado 15`;
+
+export function marketHistoryMessage(days: readonly MarketDay[]): string {
+  const cell = (v: number | null) => (v === null ? "—" : formatRate(v));
+  return [
+    "📊 Tasas por día (Bs.)",
+    "fecha · BCV dólar · BCV euro · USDT Binance P2P",
+    ...days.map(
+      (d) =>
+        `${formatDayMonth(d.date)} · $ ${cell(d.bcvUsd)} · € ${cell(d.bcvEur)} · USDT ${cell(d.usdt)}`,
+    ),
+  ].join("\n");
 }
 
 export const rateMissing = "💱 Aún no cargaste ninguna tasa. Envíala así: /tasa 305,50";

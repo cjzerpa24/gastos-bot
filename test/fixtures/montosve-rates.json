@@ -1,0 +1,49 @@
+{
+  "data": [
+    {
+      "market": "bcv",
+      "type": "reference",
+      "currency_pair": "USD\/VES",
+      "rate": 934.2954,
+      "previous_rate": 932.0864,
+      "previous_date": "2026-12-02",
+      "change_percentage": 0.24,
+      "date": "2026-12-03",
+      "updated_at": "2026-12-02T17:00:09-04:00",
+      "stale": false
+    },
+    {
+      "market": "bcv",
+      "type": "reference",
+      "currency_pair": "EUR\/VES",
+      "rate": 1014.6635,
+      "previous_rate": 1012.2924,
+      "previous_date": "2026-12-02",
+      "change_percentage": 0.23,
+      "date": "2026-12-03",
+      "updated_at": "2026-12-02T17:00:09-04:00",
+      "stale": false
+    },
+    {
+      "market": "binance_p2p",
+      "type": "p2p",
+      "currency_pair": "USDT\/VES",
+      "trade_type": "buy",
+      "rate": 1079.8033,
+      "best_rate": 1075.54,
+      "updated_at": "2026-12-02T21:50:04-04:00",
+      "stale": false
+    },
+    {
+      "market": "bybit_p2p",
+      "type": "p2p",
+      "currency_pair": "USDT\/VES",
+      "trade_type": "buy",
+      "rate": 1087.6572,
+      "best_rate": 1079.9,
+      "updated_at": "2026-12-02T21:50:12-04:00",
+      "stale": false
+    }
+  ],
+  "meta": { "timestamp": "2026-12-02T21:51:11-04:00", "sources_count": 4 }
+}

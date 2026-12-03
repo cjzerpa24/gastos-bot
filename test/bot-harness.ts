@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { BotConfig, Transformer } from "grammy";
+import type { MarketRateSource } from "../src/app/rates/market-rates";
 import { createBot } from "../src/bot/bot";
 import type { BotContext } from "../src/bot/context";
 import { buildDeps } from "../src/infra/d1/deps";
@@ -26,7 +27,7 @@ let updateId = 1;
 let messageId = 5000;
 
 /** A worker wired to a bot whose Bot API calls are intercepted (never hits Telegram). */
-export function makeHarness(opts: { now?: () => Date } = {}) {
+export function makeHarness(opts: { now?: () => Date; market?: MarketRateSource } = {}) {
   const calls: ApiCall[] = [];
   const transformer: Transformer = (_prev, method, payload) => {
     const p = payload as unknown as Record<string, unknown>;
@@ -52,6 +53,7 @@ export function makeHarness(opts: { now?: () => Date } = {}) {
         makeDeps: () => buildDeps(e, opts.now),
       }),
     (e) => buildDeps(e, opts.now),
+    () => opts.market ?? null,
   );
 
   async function post(update: unknown, secret: string | null = env.WEBHOOK_SECRET) {

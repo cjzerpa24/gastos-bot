@@ -22,8 +22,9 @@
   },
   "triggers": {
     // UTC. "0 12 1 * *" = 08:00 Caracas on day 1 (monthly summary).
-    // "0 13 * * *" = 09:00 Caracas daily (cleanup + rate reminder).
-    "crons": ["0 12 1 * *", "0 13 * * *"],
+    // "0 13 * * *" = 09:00 Caracas daily (market rates + cleanup + rate reminder).
+    // "30 21 * * *" = 17:30 Caracas daily (market rates, after the BCV publishes).
+    "crons": ["0 12 1 * *", "0 13 * * *", "30 21 * * *"],
   },
   "assets": {
     "directory": "./public",

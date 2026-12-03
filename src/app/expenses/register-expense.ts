@@ -2,7 +2,7 @@ import type { CatalogEntry, Status } from "../../domain/catalog";
 import type { Currency } from "../../domain/money";
 import { usdFromVes, vesFromUsd } from "../../domain/money";
 import { err, ok, type Result } from "../../domain/result";
-import type { ExpenseRecord, ExpensesRepo, RatesRepo } from "../ports";
+import type { ExpenseRecord, ExpensesRepo, MarketRatesRepo, RatesRepo } from "../ports";
 import { resolveRate, type ResolvedRate } from "../rates/resolve-rate";
 
 export interface ExpenseInput {
@@ -32,11 +32,22 @@ export function computeAmounts(
 }
 
 export async function registerExpense(
-  deps: { expenses: ExpensesRepo; rates: RatesRepo; now?: () => Date },
+  deps: {
+    expenses: ExpensesRepo;
+    rates: RatesRepo;
+    marketRates?: MarketRatesRepo;
+    now?: () => Date;
+  },
   userId: number,
   input: ExpenseInput,
 ): Promise<Result<{ expense: ExpenseRecord; rate: ResolvedRate | null }, RegisterExpenseError>> {
-  const rate = await resolveRate(deps.rates, userId, input.spentOn, input.rateMilli);
+  const rate = await resolveRate(
+    deps.rates,
+    userId,
+    input.spentOn,
+    input.rateMilli,
+    deps.marketRates,
+  );
   if (!rate && input.currency === "VES") return err({ kind: "no_rate", date: input.spentOn });
   const { usd, ves } = computeAmounts(input.currency, input.amountCents, rate?.rateMilli ?? null);
   const expense = await deps.expenses.create({

@@ -1,3 +1,4 @@
+import { marketSnapshot } from "../rates/market-rates";
 import { addMonths, currentMonth, todayCaracas } from "../../domain/dates";
 import type { AppDeps } from "../deps";
 import { monthlySummary, type MonthlySummaryResult } from "../expenses/monthly-summary";
@@ -40,10 +41,13 @@ export async function cleanup(
 
 /** Telegram ids of active users with the reminder on and no rate for today (Caracas). */
 export async function rateReminderTargets(
-  deps: Pick<AppDeps, "sessions" | "users" | "rates" | "now">,
+  deps: Pick<AppDeps, "sessions" | "users" | "rates" | "now"> &
+    Partial<Pick<AppDeps, "marketRates">>,
 ): Promise<number[]> {
   const now = deps.now();
   const today = todayCaracas(now);
+  // With the BCV rate in force today, expenses already get a rate: no need to ask for one.
+  if (deps.marketRates && (await marketSnapshot(deps.marketRates, today)).bcvUsd) return [];
   const targets: number[] = [];
   for (const a of await deps.sessions.listActive(now)) {
     const user = await deps.users.findById(a.userId);

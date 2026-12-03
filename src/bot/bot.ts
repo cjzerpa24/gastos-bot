@@ -12,7 +12,7 @@ import {
   registerCommand,
   startCommand,
 } from "./commands/account";
-import { expenseCommand, rateCommand, summaryCommand } from "./commands/expenses";
+import { expenseCommand, marketCommand, rateCommand, summaryCommand } from "./commands/expenses";
 import { deleteCommand, latestCommand, statusCommand } from "./commands/manage";
 import { reminderCommand } from "./commands/reminder";
 import { exportCommand } from "./commands/export";
@@ -73,6 +73,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
 
   bot.command("g", (ctx) => expenseCommand(ctx));
   bot.command("tasa", rateCommand);
+  bot.command("mercado", marketCommand);
   bot.command("resumen", summaryCommand);
   bot.command("ultimos", latestCommand);
   bot.command("borrar", deleteCommand);
