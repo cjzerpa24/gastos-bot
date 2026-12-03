@@ -4,7 +4,7 @@
 
 - Fase actual: **cerradas 0–5 y 7**; Fase 6: 6.2–6.4 hechas, 6.1 pendiente (opcional).
 - Última actualización: 2026-12-03
-- Resumen: todo el código está hecho, probado (470 tests) y desplegado en
+- Resumen: todo el código está hecho, probado (477 tests) y desplegado en
   https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). Pruebas manuales 2.12 (bot,
   incluida otra cuenta de Telegram) y 7.5 (web y recuperación de clave) aprobadas por el humano el
   2026-12-03. Después del MVP se agregaron: menú de botones, tasas automáticas BCV/USDT (MontosVE),
@@ -49,6 +49,7 @@
 - 2026-12-03 — Tema e idioma en la web (pedido del humano): botón 🌙/☀️ (por defecto sigue el tema del sistema; al tocarlo se fija claro u oscuro) y selector ES/EN en el login y en la barra superior. Se guardan en `localStorage` de cada navegador (no en la cuenta) y los aplica `public/web/i18n.js`, cargado en `<head>` para que no parpadee (la CSP no permite scripts inline). **Solo la web**: el bot y la Mini App siguen en español, como pide CLAUDE.md ("Mensajes al usuario: español"); esto lo contradice solo para la web y solo si el usuario elige inglés. En inglés: fechas mm/dd/aaaa, `Bs. 1,234.56`, meses y estados (Pagado → Paid…) traducidos; los nombres de categorías y métodos son datos del usuario y no se traducen. Los errores de la API siguen en español y la página traduce los conocidos (los desconocidos se muestran tal cual); el aviso de presupuesto llega además estructurado (`budgetAlertInfo`) para armarlo en el idioma elegido.
 - 2026-12-03 — Nombre completo en la cuenta (pedido del humano): columna opcional `users.full_name` (migración `0009`, `NULL` = sin nombre). Se pide al registrarse, después del email/teléfono (opcional, «⏭ Omitir»; agregado después a pedido del humano, ver §2.5), y se cambia con `/nombre` (o `/nombre María Pérez`; «borrar» lo quita) o en la web (Cuenta → Tu nombre; vacío lo quita). Reglas (`src/domain/full-name.ts`): se normaliza (NFC, espacios colapsados), 2–60 caracteres, solo letras de cualquier alfabeto con acentos, espacio, apóstrofo, guion y punto; sin números, símbolos ni emojis. Se usa en el saludo de `/login`, en `/perfil` y en la barra superior de la web (en lugar del email enmascarado). No sirve para iniciar sesión ni es único.
 - 2026-12-03 — Dominio propio `gastos.cztech.app` (pedido del humano; compró `cztech.app` en Cloudflare). Se agrega como Custom Domain del Worker en `wrangler.jsonc` (`routes` con `custom_domain: true`): Cloudflare crea el DNS y el certificado al desplegar. `workers.dev` sigue activo para no cortar nada durante el cambio. El código no cambia: el botón de `/app`, los enlaces de recuperar clave y el chequeo CSRF de la web toman el dominio del request. Telegram usa `PUBLIC_URL` (en `.dev.vars`) al correr `webhook:set`, que hay que volver a correr con el dominio nuevo. La cookie de la web es por dominio: en el dominio nuevo hay que volver a entrar una vez.
+- 2026-12-03 — Abrir el dashboard desde el bot sin escribir la clave (pedido del humano). El bot (`/web`, ⚙️ Más → 🖥 Abrir el dashboard, y 🖥 Ver en el dashboard bajo 📊 Resumen) manda un botón con `/web/#login=<token>`: 32 bytes aleatorios, en la base solo su SHA-256 (tabla `web_login_links`, migración `0010`, misma forma que `password_resets`), **un solo uso, 5 minutos**, y solo si el dueño sigue con sesión activa en el bot. El token va en el `#` (no llega a logs ni a `Referer`) y la página lo borra de la barra apenas lo lee; luego `POST /api/web/link-login` lo canjea por una sesión web normal (cookie `__Host-`), y si el navegador tenía otra sesión, la revoca. Un enlace nuevo anula los anteriores; cambiar la clave y "Cerrar todas las sesiones" también. 5 canjes fallidos por IP bloquean 15 min (clave `link:ip:*`, separada del login). Riesgo aceptado: quien vea el chat de Telegram desbloqueado en esos 5 minutos podría usar el enlace (ya podía usar la sesión del bot); el mensaje pide no reenviarlo.
 
 ---
 
@@ -481,6 +482,7 @@ Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estátic
 - [x] 7.10 Dashboard web: tarjeta de presupuestos del mes de la fecha "Hasta" (barras, definir, cambiar, quitar), con tests de API y aislamiento.
 - [x] 7.11 Login web: botón "📝 Crear cuenta en Telegram" con enlace profundo `t.me/<bot>?start=registro` (el bot inicia `/registro`); el @usuario sale de `GET /api/web/bot` (público, desde `getMe`, sin variable nueva).
 - [x] 7.12 Web: botón de modo claro/oscuro y selector de idioma ES (Venezuela) / EN (Estados Unidos), guardados en el navegador; ver Decisiones 2026-12-03.
+- [x] 7.13 "🖥 Abrir el dashboard" en el bot (`/web`, ⚙️ Más y 📊 Resumen): enlace de un solo uso que abre la web con la sesión iniciada (migración `0010`); ver Decisiones 2026-12-03.
 - [x] 7.5 👤 Prueba manual en el navegador (incluye recuperar la clave desde la web y `/recuperar`).
 
 ---

@@ -40,6 +40,7 @@ export async function setNewPassword(
   await deps.sessions.revokeAll(user.telegramUserId, now, keepSessionId);
   await deps.webSessions.revokeAllForUser(user.id, now);
   await deps.passwordResets.revokeAllForUser(user.id, now);
+  await deps.webLoginLinks.revokeAllForUser(user.id, now);
   const keys = [tgKey(user.telegramUserId), ...userIdentifiers(user).map(idKey)];
   await recordAttempt(deps.attempts, keys, true, now);
 }

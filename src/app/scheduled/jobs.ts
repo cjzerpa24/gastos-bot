@@ -26,7 +26,13 @@ export async function monthlyReports(
 export async function cleanup(
   deps: Pick<
     AppDeps,
-    "sessions" | "webSessions" | "passwordResets" | "attempts" | "conversations" | "now"
+    | "sessions"
+    | "webSessions"
+    | "passwordResets"
+    | "webLoginLinks"
+    | "attempts"
+    | "conversations"
+    | "now"
   >,
 ) {
   const now = deps.now();
@@ -34,6 +40,7 @@ export async function cleanup(
     sessions: await deps.sessions.deleteExpired(now),
     webSessions: await deps.webSessions.deleteExpired(now),
     passwordResets: await deps.passwordResets.deleteExpired(now),
+    webLoginLinks: await deps.webLoginLinks.deleteExpired(now),
     attempts: await deps.attempts.deleteOlderThan(new Date(now.getTime() - ATTEMPTS_RETENTION_MS)),
     conversations: await deps.conversations.deleteExpired(now),
   };

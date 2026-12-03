@@ -56,10 +56,11 @@ export async function logout(
 
 /** Closes every bot and web session of the account ("cerrar todas las sesiones"). */
 export async function logoutEverywhere(
-  deps: Pick<AuthDeps, "sessions" | "webSessions" | "now">,
+  deps: Pick<AuthDeps, "sessions" | "webSessions" | "webLoginLinks" | "now">,
   user: Pick<UserRecord, "id" | "telegramUserId">,
 ): Promise<void> {
   const now = deps.now();
   await deps.sessions.revokeAll(user.telegramUserId, now);
   await deps.webSessions.revokeAllForUser(user.id, now);
+  await deps.webLoginLinks.revokeAllForUser(user.id, now);
 }

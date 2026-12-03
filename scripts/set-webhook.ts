@@ -19,6 +19,7 @@ const COMMANDS: { command: string; description: string }[] = [
   { command: "metodos", description: "Ver, agregar u ocultar métodos de pago" },
   { command: "recordatorio", description: "Activar/desactivar el recordatorio de tasa" },
   { command: "app", description: "Abrir la Mini App" },
+  { command: "web", description: "Abrir el dashboard web (sin clave)" },
   { command: "perfil", description: "Ver tu perfil" },
   { command: "nombre", description: "Poner o cambiar tu nombre" },
   { command: "clave", description: "Cambiar tu clave" },

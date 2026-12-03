@@ -379,6 +379,8 @@
     "❌ La clave no puede contener tu email ni tu teléfono. Elige otra.":
       "❌ The password can't contain your email or phone. Choose another one.",
     "Error inesperado.": "Unexpected error.",
+    "El enlace venció o ya se usó. Pide uno nuevo en el bot (⚙️ Más → 🖥 Abrir el dashboard) o entra con tu clave.":
+      "The link expired or was already used. Ask the bot for a new one (⚙️ Más → 🖥 Abrir el dashboard) or sign in with your password.",
     "El nombre debe tener entre 2 y 60 caracteres.": "The name must be 2 to 60 characters long.",
     "Usa solo letras y espacios (también acentos, ñ, apóstrofo, guion y punto).":
       "Use only letters and spaces (accents, ñ, apostrophes, hyphens and dots are fine too).",

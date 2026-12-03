@@ -80,7 +80,8 @@ export interface WebSessionsRepo {
   deleteExpired(now: Date): Promise<number>;
 }
 
-export interface PasswordResetsRepo {
+/** Single-use, short-lived tokens stored as SHA-256 (password resets, dashboard links). */
+export interface OneTimeTokensRepo {
   create(r: { tokenHash: string; userId: number; expiresAt: Date }): Promise<void>;
   findActive(tokenHash: string, now: Date): Promise<{ userId: number } | null>;
   /** Marks the token used; false when it was already used or expired (single use). */
@@ -88,6 +89,8 @@ export interface PasswordResetsRepo {
   revokeAllForUser(userId: number, now: Date): Promise<void>;
   deleteExpired(now: Date): Promise<number>;
 }
+
+export type PasswordResetsRepo = OneTimeTokensRepo;
 
 export interface AuthAttemptsRepo {
   record(key: string, success: boolean, now: Date): Promise<void>;

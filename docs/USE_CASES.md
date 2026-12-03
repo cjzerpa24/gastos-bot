@@ -16,6 +16,7 @@ Commands are in Spanish because the bot is.
 |---|---|---|
 | **Create an account:** invitation code, then email or phone (or share your phone with a button), optional full name, then password twice | `/registro` or 📝 Crear cuenta | "📝 Crear cuenta en Telegram" link opens the bot |
 | **Sign in** | `/login` or 🔑 Iniciar sesión | Login form |
+| **Open the web dashboard without the password** (one-time link, valid 5 minutes) | `/web`, ⚙️ Más → 🖥 Abrir el dashboard, or 🖥 Ver en el dashboard under 📊 Resumen | Opens signed in |
 | **Sign out** | `/logout` | Salir |
 | **Sign out of the bot and every browser** | — | Cuenta → Cerrar todas las sesiones |
 | **Change password** (closes your other sessions) | `/clave` | Cuenta → Cambiar clave |
