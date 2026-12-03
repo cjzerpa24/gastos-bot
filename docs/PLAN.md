@@ -419,6 +419,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [x] 3.6 `/categorias` y `/metodos`: ver la lista con alias; agregar ítems propios, ocultar/mostrar los base, borrar los propios. Se usan en `/g`, botones y Mini App (migración `0003`).
 - [x] 3.7 Números de gasto por usuario (`#1`, `#2`… para cada uno) en respuestas, `/ultimos`, `/borrar`, `/estado`, botones y Mini App (migración `0004`).
 - [x] 3.8 Menú de botones (teclado fijo + ⚙️ Más) y alta de gasto y tasa paso a paso al tocar la acción; ver Decisiones 2026-12-03.
+- [x] 3.9 "✏️ Cargar una tasa" pide primero el día (botones Hoy / Ayer / 📅 Otra fecha escrita; no acepta fechas futuras) y luego el valor.
 
 ### Fase 4 — Automatización
 

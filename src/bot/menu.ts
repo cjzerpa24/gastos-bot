@@ -76,6 +76,9 @@ export const MN = {
   help: "mn:help",
   logout: "mn:out",
   setRate: "mn:setrate",
+  rateToday: "mn:rd:0",
+  rateYesterday: "mn:rd:1",
+  rateOther: "mn:rd:x",
   previousSummary: "mn:sumprev",
   budgets: "mn:bud",
   budgetAdd: "mn:budadd",
@@ -102,7 +105,7 @@ export const moreKeyboard = () =>
     .text("🚪 Cerrar sesión", MN.logout);
 
 export const ratesKeyboard = () =>
-  new InlineKeyboard().text("✏️ Cargar mi tasa de hoy", MN.setRate).text("📈 Por día", MN.market);
+  new InlineKeyboard().text("✏️ Cargar una tasa", MN.setRate).text("📈 Por día", MN.market);
 
 export const summaryKeyboard = () =>
   new InlineKeyboard().text("◀️ Mes anterior", MN.previousSummary);

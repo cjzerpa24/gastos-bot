@@ -4,7 +4,7 @@ import { setRateReminder } from "../../app/scheduled/jobs";
 import { addMonths, currentMonth } from "../../domain/dates";
 import { clearFlow, type BotContext } from "../context";
 import { pickCurrency, startNewExpense } from "../flows/new-expense";
-import { startRateInput } from "../flows/rate-input";
+import { pickRateDate, startRateInput } from "../flows/rate-input";
 import { summaryMessage } from "../format-expenses";
 import { msg } from "../format";
 import {
@@ -134,6 +134,9 @@ export function registerMenuCallbacks(bot: Bot<BotContext>, appCommand: Handler)
     [MN.help]: answered(helpCommand),
     [MN.logout]: answered(logoutCommand),
     [MN.setRate]: answered(startRateInput),
+    [MN.rateToday]: (ctx) => pickRateDate(ctx, 0),
+    [MN.rateYesterday]: (ctx) => pickRateDate(ctx, 1),
+    [MN.rateOther]: (ctx) => pickRateDate(ctx, null),
     [MN.budgets]: answered(budgetCommand),
     [MN.budgetAdd]: answered(startBudgetInput),
     [MN.previousSummary]: answered((ctx) => showSummary(ctx, 1)),
@@ -142,7 +145,7 @@ export function registerMenuCallbacks(bot: Bot<BotContext>, appCommand: Handler)
   };
   bot.callbackQuery(/^bg:(u?c\d+)$/, (ctx) => pickBudgetCategory(ctx, ctx.match[1] ?? ""));
   // A regex trigger (not a string) keeps `ctx.match` from looking like command arguments.
-  bot.callbackQuery(/^mn:[a-z]+(?::[A-Z]{3})?$/, async (ctx) => {
+  bot.callbackQuery(/^mn:[a-z]+(?::[A-Za-z0-9]{1,3})?$/, async (ctx) => {
     const h = actions[ctx.callbackQuery.data];
     if (h) await h(ctx);
     else await ctx.answerCallbackQuery();

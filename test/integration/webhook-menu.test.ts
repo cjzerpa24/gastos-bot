@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { msgRateInput } from "../../src/bot/flows/rate-input";
 import { ANON_MENU, MENU, MN } from "../../src/bot/menu";
 import { makeHarness, registerViaBot, type ApiCall } from "../bot-harness";
 import { nextTgId } from "../helpers";
@@ -13,6 +14,10 @@ const markupOf = (calls: ApiCall[]): Markup | undefined =>
   calls.filter((c) => c.method === "sendMessage").at(-1)?.payload.reply_markup as
     Markup | undefined;
 const labels = (m: Markup | undefined) => m?.keyboard?.flat().map((b) => b.text) ?? [];
+const buttons = (m: Markup | undefined) =>
+  m?.inline_keyboard?.flat().map((b) => [b.text, b.callback_data]) ?? [];
+const edited = (calls: ApiCall[]) =>
+  calls.find((c) => c.method === "editMessageText")?.payload.text;
 const callbacks = (m: Markup | undefined) =>
   m?.inline_keyboard?.flat().map((b) => b.callback_data) ?? [];
 
@@ -106,17 +111,55 @@ describe("button menu", () => {
     expect((await h.callback(tg, MN.currencyUsd)).replies).toEqual([]);
   });
 
-  it("💱 Tasas → ✏️ Cargar mi tasa de hoy asks the value and saves it", async () => {
+  it("💱 Tasas → ✏️ Cargar una tasa → Hoy asks the value and saves it", async () => {
     const now = new Date("2045-04-10T15:00:00Z");
     const h = makeHarness({ now: () => now });
     const tg = await registerViaBot(h, nextTgId());
     const rates = await h.text(tg, MENU.rates);
     expect(callbacks(markupOf(rates.calls))).toEqual([MN.setRate, MN.market]);
 
-    expect((await h.callback(tg, MN.setRate)).replies[0]).toContain("Escribe tu tasa de hoy");
+    const ask = await h.callback(tg, MN.setRate);
+    expect(ask.replies[0]).toBe(msgRateInput.askDate);
+    expect(buttons(markupOf(ask.calls))).toEqual([
+      ["Hoy · 10/04", MN.rateToday],
+      ["Ayer · 09/04", MN.rateYesterday],
+      ["📅 Otra fecha", MN.rateOther],
+    ]);
+    const today = await h.callback(tg, MN.rateToday);
+    expect(edited(today.calls)).toBe(msgRateInput.askValue("2045-04-10"));
     expect((await h.text(tg, "abc")).replies[0]).toContain("305,50");
     expect((await h.text(tg, "305,50")).replies[0]).toBe("✅ Tasa del 10/04/2045: 305,50 Bs/USD");
     expect((await h.text(tg, "/tasa")).replies[0]).toContain("305,50");
+  });
+
+  it("✏️ Cargar una tasa: ayer, a typed date, and the errors", async () => {
+    const now = new Date("2045-04-10T15:00:00Z");
+    const h = makeHarness({ now: () => now });
+    const tg = await registerViaBot(h, nextTgId());
+
+    await h.callback(tg, MN.setRate);
+    expect(edited((await h.callback(tg, MN.rateYesterday)).calls)).toBe(
+      msgRateInput.askValue("2045-04-09"),
+    );
+    expect((await h.text(tg, "300")).replies[0]).toBe("✅ Tasa del 09/04/2045: 300,00 Bs/USD");
+
+    // An expense of 02/04 saved without a rate will get it.
+    await h.text(tg, "/g 10 usd pan comida efectivo d=2045-04-02");
+    await h.callback(tg, MN.setRate);
+    expect(edited((await h.callback(tg, MN.rateOther)).calls)).toBe(msgRateInput.askTypedDate);
+    expect((await h.text(tg, "mañana")).replies[0]).toBe(msgRateInput.invalidDate);
+    expect((await h.text(tg, "20/04/2045")).replies[0]).toBe(msgRateInput.futureDate);
+    expect((await h.text(tg, "02/04")).replies[0]).toBe(msgRateInput.askValue("2045-04-02"));
+    expect((await h.text(tg, "250")).replies[0]).toBe(
+      "✅ Tasa del 02/04/2045: 250,00 Bs/USD\n🔄 Completé 1 gasto de ese día que no tenía tasa.",
+    );
+    expect((await h.text(tg, "/tasa d=02/04")).replies[0]).toContain("250,00");
+
+    // Date buttons outside the flow are stale.
+    const stale = await h.callback(tg, MN.rateToday);
+    expect(stale.calls.find((c) => c.method === "answerCallbackQuery")?.payload.text).toBe(
+      msgRateInput.expired,
+    );
   });
 
   it("📊 Resumen offers the previous month; ⚙️ Más lists the other actions", async () => {

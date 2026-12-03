@@ -66,7 +66,7 @@ registerFlow(NEW_EXPENSE_FLOW, {
 registerFlow(RATE_INPUT_FLOW, {
   public: false,
   secretSteps: [],
-  handle: (ctx) => handleRateInputStep(ctx),
+  handle: handleRateInputStep,
 });
 
 registerFlow(BUDGET_FLOW, { public: false, secretSteps: [], handle: handleBudgetStep });
