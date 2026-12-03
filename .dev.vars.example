@@ -5,4 +5,4 @@ REGISTRATION_CODE=replace-with-invite-code
 # Optional: MontosVE API key (https://montosve.com) for the daily BCV/USDT rates.
 MONTOSVE_API_KEY=replace-with-montosve-key
 # Only used by scripts/set-webhook.ts
-PUBLIC_URL=https://gastos-bot.your-subdomain.workers.dev
+PUBLIC_URL=https://gastos.cztech.app

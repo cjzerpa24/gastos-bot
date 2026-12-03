@@ -3,6 +3,9 @@
   "name": "gastos-bot",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-02",
+  // Custom domain (Cloudflare creates the DNS record and the certificate on deploy).
+  // workers.dev stays on so the old address keeps working; Telegram uses PUBLIC_URL.
+  "routes": [{ "pattern": "gastos.cztech.app", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": true },

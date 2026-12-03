@@ -81,7 +81,7 @@ Al tocar una acción pide los datos paso a paso; los comandos siguen funcionando
 
 ## Web (dashboard)
 
-`https://<tu-worker>.workers.dev/` (redirige a `/web/`) — entra con la misma cuenta del bot (email o
+<https://gastos.cztech.app/> (también `https://<tu-worker>.workers.dev/`; redirige a `/web/`) — entra con la misma cuenta del bot (email o
 teléfono + clave). La Mini App de Telegram vive en `/miniapp/`.
 
 - **Dashboard:** totales, gastos por categoría y por método de pago (donas) y por día o por mes (barras),
