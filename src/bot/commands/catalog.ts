@@ -25,7 +25,6 @@ import { commandArgs } from "./expenses";
 interface Words {
   title: string;
   cmd: string;
-  prefix: "#" | "@";
   /** "la categoría" / "el método" */
   the: string;
   plural: string;
@@ -43,7 +42,6 @@ const WORDS: Record<CatalogKind, Words> = {
   category: {
     title: "🗂 Tus categorías",
     cmd: "/categorias",
-    prefix: "#",
     the: "la categoría",
     plural: "categorías",
     it: "la",
@@ -57,7 +55,6 @@ const WORDS: Record<CatalogKind, Words> = {
   method: {
     title: "💳 Tus métodos de pago",
     cmd: "/metodos",
-    prefix: "@",
     the: "el método",
     plural: "métodos",
     it: "lo",
@@ -86,7 +83,9 @@ const ACTIONS: Record<string, "add" | "hide" | "show" | "remove"> = {
   delete: "remove",
 };
 
-const use = (w: Words) => `Úsa${w.it} así`;
+/** `/g` example that uses this category or method word. */
+const exampleWith = (kind: CatalogKind, word: string) =>
+  kind === "category" ? `/g 10 usd compra ${word} pm` : `/g 10 usd compra comida ${word}`;
 
 function usage(w: Words): string {
   return [
@@ -101,11 +100,11 @@ function listMessage(kind: CatalogKind, visible: readonly CatalogEntry[]): strin
   const w = WORDS[kind];
   const lines = [w.title];
   if (kind === "method" && visible.some((m) => m.code === "m1" || m.code === "m2")) {
-    lines.push("• @efectivo (USD o Bs. según la moneda)");
+    lines.push("• efectivo (USD o Bs. según la moneda)");
   }
   for (const e of visible) {
     const star = isCustomCode(e.code) ? " ⭐" : "";
-    lines.push(`• ${e.name}: ${e.aliases.map((a) => `${w.prefix}${a}`).join(" ")}${star}`);
+    lines.push(`• ${e.name}: ${e.aliases.join(", ")}${star}`);
   }
   const hidden = baseEntries(kind).filter((b) => !visible.some((v) => v.code === b.code));
   if (hidden.length) {
@@ -116,7 +115,8 @@ function listMessage(kind: CatalogKind, visible: readonly CatalogEntry[]): strin
   return `${lines.join("\n")}\n\n${usage(w)}`;
 }
 
-function addError(w: Words, e: AddItemError, all: readonly CatalogEntry[]): string {
+function addError(kind: CatalogKind, e: AddItemError, all: readonly CatalogEntry[]): string {
+  const w = WORDS[kind];
   const example = `Ejemplo: ${w.cmd} agregar ${w.example}`;
   switch (e.kind) {
     case "length":
@@ -130,7 +130,7 @@ function addError(w: Words, e: AddItemError, all: readonly CatalogEntry[]): stri
         return `❌ “${e.existing}” está ${w.hidden}. Vuelve a mostrar${w.it} con ${w.cmd} mostrar ${e.existing}`;
       }
       const alias = all.find((x) => x.name === e.existing)?.aliases[0];
-      return `❌ Ya existe ${w.the} “${e.existing}”.${alias ? ` ${use(w)}: ${w.prefix}${alias}` : ""}`;
+      return `❌ Ya existe ${w.the} “${e.existing}”.${alias ? ` Ejemplo: ${exampleWith(kind, alias)}` : ""}`;
     }
   }
 }
@@ -184,11 +184,11 @@ async function catalogCommand(ctx: BotContext, kind: CatalogKind): Promise<void>
     const r = await addCatalogItem(repo, userId, kind, name);
     if (!r.ok) {
       const all = [...baseEntries(kind), ...entriesOf(await userCatalog(ctx), kind)];
-      await ctx.reply(addError(w, r.error, all));
+      await ctx.reply(addError(kind, r.error, all));
       return;
     }
     await ctx.reply(
-      `✅ Agregué ${w.the} “${r.value.name}”. ${use(w)}: ${w.prefix}${r.value.aliases[0] ?? ""}`,
+      `✅ Agregué ${w.the} “${r.value.name}”. Ejemplo: ${exampleWith(kind, r.value.aliases[0] ?? "")}`,
     );
     return;
   }

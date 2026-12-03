@@ -34,16 +34,14 @@ function lookupErrorText(what: "categoría" | "método de pago" | "estado", e: L
 }
 
 export function categoriesHelp(catalog: Catalog = BASE_CATALOG): string {
-  return catalog.categories
-    .map((c) => `• ${c.name}: ${c.aliases.map((a) => `#${a}`).join(" ")}`)
-    .join("\n");
+  return catalog.categories.map((c) => `• ${c.name}: ${c.aliases.join(", ")}`).join("\n");
 }
 
 export function methodsHelp(catalog: Catalog = BASE_CATALOG): string {
   const cash = catalog.methods.some((m) => m.code === "m1" || m.code === "m2");
   return [
-    ...(cash ? ["• @efectivo (USD o Bs. según la moneda)"] : []),
-    ...catalog.methods.map((m) => `• ${m.name}: ${m.aliases.map((a) => `@${a}`).join(" ")}`),
+    ...(cash ? ["• efectivo (USD o Bs. según la moneda)"] : []),
+    ...catalog.methods.map((m) => `• ${m.name}: ${m.aliases.join(", ")}`),
   ].join("\n");
 }
 
@@ -77,9 +75,9 @@ export function parseErrorMessage(e: ExpenseParseError, catalog: Catalog = BASE_
     case "rate":
       return `${lead}Tasa inválida: ${amountErrorText(e.error).replace("El monto", "La tasa")} Ejemplo: t=305,50`;
     case "missing_category":
-      return `${lead}Falta la categoría (#). ${EX}\n\nCategorías:\n${categoriesHelp(catalog)}`;
+      return `${lead}Falta la categoría: escribe una de estas palabras. ${EX}\n\nCategorías:\n${categoriesHelp(catalog)}`;
     case "missing_method":
-      return `${lead}Falta el método de pago (@). ${EX}\n\nMétodos:\n${methodsHelp(catalog)}`;
+      return `${lead}Falta el método de pago: escribe una de estas palabras. ${EX}\n\nMétodos:\n${methodsHelp(catalog)}`;
   }
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildCatalog } from "../../src/domain/catalog";
 import { looksLikeExpense, parseExpense, type ParsedExpense } from "../../src/domain/parse-expense";
 
 const now = new Date("2026-12-02T15:00:00Z");
@@ -166,5 +167,106 @@ describe("looksLikeExpense", () => {
     ["/g 25", false],
   ])("%s → %s", (text, expected) => {
     expect(looksLikeExpense(text)).toBe(expected);
+  });
+});
+
+describe("parseExpense — words without # and @", () => {
+  const summary = (text: string, require = true) => {
+    const v = okValue(text, require);
+    return { category: v.category?.name ?? null, method: v.method?.name ?? null, d: v.description };
+  };
+
+  it("detects category and method words anywhere and keeps the rest as description", () => {
+    expect(summary("42.50 usd fibex internet pm")).toEqual({
+      category: "Servicios (luz, agua, internet)",
+      method: "Pago Móvil",
+      d: "fibex",
+    });
+    expect(summary("25 usd comida efectivo almuerzo")).toEqual({
+      category: "Alimentación",
+      method: "Efectivo USD",
+      d: "almuerzo",
+    });
+    expect(summary("12.000 bs zelle mercado del mes")).toMatchObject({
+      category: "Alimentación",
+      method: "Zelle",
+      d: "del mes",
+    });
+  });
+
+  it("ignores case, accents and trailing punctuation", () => {
+    expect(summary("10 usd Farmacia, Débito ibuprofeno")).toEqual({
+      category: "Salud",
+      method: "Tarjeta de débito",
+      d: "ibuprofeno",
+    });
+  });
+
+  it("matches multi-word names (pago movil, efectivo bs, full names)", () => {
+    expect(summary("5 usd taxi pago movil carrera")).toMatchObject({
+      method: "Pago Móvil",
+      category: "Transporte / Vehículo",
+      d: "carrera",
+    });
+    expect(summary("300 bs pan efectivo bs comida")).toMatchObject({ method: "Efectivo VES" });
+    expect(summary("20 usd regalo tarjeta de credito ropa")).toMatchObject({
+      method: "Tarjeta de crédito",
+      category: "Ropa y cuidado personal",
+      d: "regalo",
+    });
+  });
+
+  it("efectivo follows the currency", () => {
+    expect(summary("300 bs pan comida efectivo").method).toBe("Efectivo VES");
+    expect(summary("3 usd pan comida efectivo").method).toBe("Efectivo USD");
+  });
+
+  it("the last matching word wins; earlier ones stay in the description", () => {
+    expect(summary("30 usd comida para el viaje mercado pm")).toEqual({
+      category: "Alimentación",
+      method: "Pago Móvil",
+      d: "comida para el viaje",
+    });
+  });
+
+  it("does not use prefixes: only whole words", () => {
+    expect(summary("10 usd lucecitas pm", false)).toMatchObject({ category: null, d: "lucecitas" });
+  });
+
+  it("keeps the word as description when it is the only word", () => {
+    expect(summary("50 usd mercado pm")).toEqual({
+      category: "Alimentación",
+      method: "Pago Móvil",
+      d: "mercado",
+    });
+  });
+
+  it("explicit # and @ still work and win over detection", () => {
+    expect(summary("25 usd almuerzo comida #salud @zelle")).toEqual({
+      category: "Salud",
+      method: "Zelle",
+      d: "almuerzo comida",
+    });
+  });
+
+  it("missing pieces are left for the buttons (lenient) or reported (strict)", () => {
+    expect(summary("25 usd almuerzo comida", false)).toEqual({
+      category: "Alimentación",
+      method: null,
+      d: "almuerzo",
+    });
+    expect(errKind("25 usd almuerzo comida")).toBe("missing_method");
+  });
+
+  it("uses the user's catalog: custom items are detected, hidden ones are not", () => {
+    const catalog = buildCatalog([{ id: 1, kind: "method", name: "Zelle Personal" }], ["c10"]);
+    const r = parseExpense("80 usd hotel viajes zelle personal", now, today, {
+      requireCategoryAndMethod: false,
+      catalog,
+    });
+    expect(r).toMatchObject({
+      ok: true,
+      value: { method: { name: "Zelle Personal" }, category: null, description: "hotel viajes" },
+    });
   });
 });

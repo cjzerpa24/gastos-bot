@@ -1,4 +1,6 @@
 import {
+  BASE_CATALOG,
+  compactName,
   findCategory,
   findPaymentMethod,
   findStatus,
@@ -75,6 +77,37 @@ function currencyOf(word: string): Currency | undefined {
   return CURRENCY_WORDS[normalize(word)];
 }
 
+/** Longest run of words that can name a category or method ("tarjeta de crédito"). */
+const MAX_PHRASE_WORDS = 3;
+
+interface Detected {
+  entry: CatalogEntry;
+  words: string[];
+}
+
+/**
+ * Finds the LAST run of 1–3 whole words that names an entry (exact alias or full name, ignoring
+ * case, accents and punctuation; no prefixes) and removes it from `words`.
+ */
+function detect(
+  words: string[],
+  match: (key: string) => CatalogEntry | undefined,
+): Detected | null {
+  for (let end = words.length; end > 0; end--) {
+    for (let len = Math.min(MAX_PHRASE_WORDS, end); len >= 1; len--) {
+      const start = end - len;
+      const key = compactName(words.slice(start, end).join(" "));
+      const entry = key ? match(key) : undefined;
+      if (entry) return { entry, words: words.splice(start, len) };
+    }
+  }
+  return null;
+}
+
+function exactEntry(entries: readonly CatalogEntry[], key: string): CatalogEntry | undefined {
+  return entries.find((e) => e.aliases.includes(key) || compactName(e.name) === key);
+}
+
 /** Splits `25usd`, `$25`, `25$`, `12.000bs` into amount and currency parts. */
 function splitAmountToken(
   token: string,
@@ -87,6 +120,7 @@ function splitAmountToken(
 /**
  * Parses the text after `/g`:
  * `<monto><moneda> [t=tasa] [d=fecha] [#categoria] [@metodo] [!estado] <descripción...> [// nota]`
+ * The category and method can also be written as plain words (`42.50 usd fibex internet pm`).
  */
 export function parseExpense(
   input: string,
@@ -177,12 +211,27 @@ export function parseExpense(
     }
   }
 
+  // Category and method may also be plain words (no # or @): detect them when not explicit.
+  // Methods first, so "zelle personal" is not split into a method and a category.
+  const catalog = opts.catalog ?? BASE_CATALOG;
+  const cur = currency;
+  const methodByWord = (key: string): CatalogEntry | undefined => {
+    if (key !== "efectivo") return exactEntry(catalog.methods, key);
+    const r = findPaymentMethod(key, cur, catalog); // Efectivo USD or VES by currency
+    return r.ok ? r.value : undefined;
+  };
+  const detectedMethod = methodRaw === null ? detect(words, methodByWord) : null;
+  const detectedCategory =
+    categoryRaw === null ? detect(words, (key) => exactEntry(catalog.categories, key)) : null;
+  // "/g 50 usd mercado pm": the category word is also the description.
+  if (!words.length) words.push(...(detectedCategory?.words ?? detectedMethod?.words ?? []));
+
   const description = words.join(" ");
   if (!description) return err({ kind: "missing_description" });
   if (description.length > MAX_DESCRIPTION) return err({ kind: "description_too_long" });
 
   const strict = opts.requireCategoryAndMethod;
-  let category: CatalogEntry | null = null;
+  let category: CatalogEntry | null = detectedCategory?.entry ?? null;
   let categoryIssue: LookupError | null = null;
   if (categoryRaw !== null) {
     const c = findCategory(categoryRaw, opts.catalog);
@@ -190,7 +239,7 @@ export function parseExpense(
     else if (strict) return err({ kind: "category", error: c.error });
     else categoryIssue = c.error;
   }
-  let method: CatalogEntry | null = null;
+  let method: CatalogEntry | null = detectedMethod?.entry ?? null;
   let methodIssue: LookupError | null = null;
   if (methodRaw !== null) {
     const m = findPaymentMethod(methodRaw, currency, opts.catalog);

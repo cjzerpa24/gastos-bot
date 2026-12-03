@@ -61,9 +61,10 @@ Después, cada push a `main` corre los checks, las migraciones remotas y el depl
 /registro                       crear cuenta (código de invitación + email/teléfono + clave)
 /login                          iniciar sesión
 /recuperar                      olvidé mi clave (desde el Telegram de la cuenta)
-/g 25 usd almuerzo #comida @efectivo
-/g 12.000 bs mercado #mercado @pm t=305,5 d=ayer // nota
-25 usd taxi                     sin # o @: el bot pregunta con botones
+/g 25 usd almuerzo comida efectivo
+/g 12.000 bs mercado pm t=305,5 d=ayer // nota
+42.50 usd fibex internet pm     sin /g; categoría y método por su nombre (#/@ opcionales)
+25 usd taxi                     lo que falte, el bot lo pregunta con botones
 /tasa 305,50                    guardar la tasa de hoy
 /resumen [AAAA-MM | MM | anterior]
 /ultimos · /borrar 42 · /estado 42 pendiente · /exportar · /recordatorio off · /app

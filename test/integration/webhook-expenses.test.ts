@@ -91,6 +91,23 @@ describe("per-user expense numbers", () => {
   });
 });
 
+describe("category and method as plain words", () => {
+  it("registers a free-text expense without # or @", async () => {
+    const { h, tg } = await loggedIn();
+    const r = await h.text(tg, "42.50 usd fibex internet pm");
+    expect(r.replies[0]).toContain("✅ Gasto #1 registrado");
+    expect(r.replies[0]).toContain("Servicios (luz, agua, internet) · Pago Móvil · Pagado");
+    expect(r.replies[0]).toContain("📝 fibex");
+  });
+
+  it("asks only for what it could not recognize", async () => {
+    const { h, tg } = await loggedIn();
+    const r = await h.text(tg, "/g 15 usd almuerzo zelle");
+    expect(r.replies[0]).toContain("¿Qué categoría?");
+    expect(r.replies.join("\n")).not.toContain("¿Con qué pagaste?");
+  });
+});
+
 describe("/tasa backfill", () => {
   it("fills earlier rate-less expenses of that date and says how many", async () => {
     const { h, tg } = await loggedIn();

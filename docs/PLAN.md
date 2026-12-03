@@ -38,6 +38,7 @@
 - 2026-12-03 — La raíz `/` redirige a `/web/` (`public/_redirects`) y la Mini App pasa a `/miniapp/` (botón de `/app` y botón de menú actualizados; hay que volver a correr `webhook:set`). Logo del bot como `logo.svg` (favicon y cabecera de la web).
 - 2026-12-03 — Recuperar la clave por Telegram (pedido del humano). Cambia la regla 2 de seguridad de CLAUDE.md: `/recuperar` se suma a los comandos que funcionan sin sesión. Como cada cuenta está atada al Telegram que la registró, tener ese Telegram es la prueba de identidad: `/recuperar` pide la clave nueva dos veces (borra los mensajes y guarda solo el hash pendiente, igual que `/clave`), no pide la anterior, levanta los bloqueos por intentos fallidos, cierra todas las sesiones (bot y web) y deja la sesión iniciada en el bot. Consecuencia aceptada: quien tenga el Telegram desbloqueado del dueño puede cambiar la clave (ya podía usar su sesión del bot).
 - 2026-12-03 — "¿Olvidaste tu clave?" en la web: `POST /api/web/forgot` responde siempre lo mismo (exista o no la cuenta) y el bot manda al chat de Telegram vinculado un botón con un enlace de un solo uso (`/web/#reset=<token>`, 32 bytes aleatorios, en la base solo su SHA-256, vence en 15 min, migración `0006`). El token va en el `#` para que no quede en logs ni en `Referer`, y la página lo borra de la barra de direcciones. Límite: 5 pedidos cada 15 min por IP y por identificador (claves `reset:*` en `auth_attempts`). Pedir un enlace nuevo, o cambiar la clave por cualquier vía, anula los anteriores. Aviso por Telegram cuando la clave cambia desde la web. Nota: el registro del bot ya revela si un email existe ("ya está registrado"), así que la respuesta uniforme es defensa en profundidad, no una garantía.
+- 2026-12-03 — Categoría y método sin `#`/`@` (pedido del humano; eligió "detectar palabras" frente a etiquetas `cat=`/`met=` o solo botones): ver §5. `#` y `@` siguen funcionando. Riesgo aceptado: una palabra de la descripción que sea alias (p. ej. "trabajo", "casa", "personal") se toma como categoría; la confirmación la muestra y se puede deshacer. Ayuda, ejemplos y `/categorias`/`/metodos` ya no muestran `#`/`@`.
 - 2026-12-03 — Pestaña "Cuenta" en la web: cambiar la clave (pide la actual; cierra las demás sesiones del bot y la web, y renueva la cookie de este navegador) y "Cerrar todas las sesiones" (bot y web, incluida esta).
 
 ---
@@ -252,6 +253,12 @@ Siempre queda al menos un ítem visible por tipo. Tablas: `custom_catalog_items`
   - `t=<tasa>` tasa explícita
   - `d=<fecha>`: `YYYY-MM-DD`, `dd/mm`, `dd/mm/aaaa`, `hoy`, `ayer`
   - `#categoria`, `@metodo`, `!estado`
+  - Desde 2026-12-03 la categoría y el método también se reconocen sin `#`/`@`: la última secuencia
+    de 1 a 3 palabras completas que coincide exactamente con un alias o nombre (sin acentos,
+    mayúsculas ni puntuación; sin prefijos) de la lista del usuario. Primero el método, después la
+    categoría; `efectivo` sigue la moneda. Las palabras reconocidas salen de la descripción, salvo
+    que sean la única palabra (`/g 50 usd mercado pm` → descripción "mercado"). `#`/`@` explícitos
+    ganan. Lo que no se reconozca se pregunta con botones.
   - `// texto`: todo lo que viene después es la observación
 - Las palabras restantes forman la **descripción** (obligatoria).
 - Desde la Fase 3: un mensaje sin comando que empiece con un número se trata como `/g`.
@@ -450,6 +457,7 @@ Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estátic
 - [x] 7.6 Raíz `/` → `/web/`, Mini App en `/miniapp/` y logo.
 - [x] 7.7 `/recuperar` en el bot (sin sesión, cuenta atada al Telegram) con tests.
 - [x] 7.8 Web: "¿Olvidaste tu clave?" con enlace de un solo uso por Telegram (migración `0006`), pestaña "Cuenta" (cambiar clave, cerrar todas las sesiones) y tests.
+- [x] 7.9 `/g` y texto libre reconocen la categoría y el método sin `#`/`@` (§5), con tests.
 - [ ] 7.5 👤 Prueba manual en el navegador (incluye recuperar la clave desde la web y `/recuperar`).
 
 ---

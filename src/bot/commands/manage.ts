@@ -28,7 +28,7 @@ export async function latestCommand(ctx: BotContext): Promise<void> {
   }
   const rows = await latestExpenses(ctx.app.deps, session.userId, n);
   if (rows.length === 0) {
-    await ctx.reply("Aún no tienes gastos. Prueba: /g 25 usd almuerzo #comida @efectivo");
+    await ctx.reply("Aún no tienes gastos. Prueba: /g 25 usd almuerzo comida efectivo");
     return;
   }
   await ctx.reply([`🧾 Últimos ${rows.length} gastos`, ...rows.map(expenseLine)].join("\n"));

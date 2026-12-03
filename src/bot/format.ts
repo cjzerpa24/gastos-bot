@@ -2,7 +2,7 @@ import type { PasswordError } from "../domain/credentials";
 
 /** User-facing messages (Spanish). */
 
-export const EXAMPLE_EXPENSE = "/g 25 usd almuerzo #comida @efectivo";
+export const EXAMPLE_EXPENSE = "/g 25 usd almuerzo comida efectivo";
 
 export const msg = {
   welcomeAnon:
@@ -25,7 +25,8 @@ export const msg = {
   helpUser:
     "ℹ️ Ayuda\n\n" +
     "Gastos\n" +
-    `• /g <monto> <moneda> <descripción> #categoria @metodo — ej.: ${EXAMPLE_EXPENSE}\n` +
+    `• /g <monto> <moneda> <descripción> <categoría> <método> — ej.: ${EXAMPLE_EXPENSE}\n` +
+    "   La categoría y el método se reconocen por su nombre (comida, pm, zelle…); si falta alguno te pregunto con botones.\n" +
     "   Opcional: t=305,5 (tasa) · d=ayer (fecha) · !pendiente · // nota\n" +
     "• /tasa [valor] — ver o guardar la tasa del día\n" +
     "• /resumen [AAAA-MM | MM | anterior] — resumen del mes\n" +

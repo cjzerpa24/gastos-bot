@@ -26,26 +26,29 @@ describe("/categorias and /metodos", () => {
     const { h, tg } = await loggedIn();
     const c = (await h.text(tg, "/categorias")).replies[0] ?? "";
     expect(c).toContain("🗂 Tus categorías");
-    expect(c).toContain("• Alimentación: #alimentacion #comida #mercado #super");
+    expect(c).toContain("• Alimentación: alimentacion, comida, mercado, super");
     expect(c).toContain("/categorias agregar Mascotas");
     const m = (await h.text(tg, "/metodos")).replies[0] ?? "";
     expect(m).toContain("💳 Tus métodos de pago");
-    expect(m).toContain("• Pago Móvil: @pm @pagomovil");
-    expect(m).toContain("@efectivo");
+    expect(m).toContain("• Pago Móvil: pm, pagomovil");
+    expect(m).toContain("• efectivo (USD o Bs. según la moneda)");
     expect(m).toContain("/metodos agregar Zelle Personal");
   });
 
   it("adds own items that work in /g, per user", async () => {
     const { h, tg } = await loggedIn();
     expect((await h.text(tg, "/categorias agregar Mascotas")).replies[0]).toBe(
-      "✅ Agregué la categoría “Mascotas”. Úsala así: #mascotas",
+      "✅ Agregué la categoría “Mascotas”. Ejemplo: /g 10 usd compra mascotas pm",
     );
     expect((await h.text(tg, "/metodos add Kontigo")).replies[0]).toBe(
-      "✅ Agregué el método “Kontigo”. Úsalo así: @kontigo",
+      "✅ Agregué el método “Kontigo”. Ejemplo: /g 10 usd compra comida kontigo",
     );
-    expect((await h.text(tg, "/categorias")).replies[0]).toContain("• Mascotas: #mascotas ⭐");
+    expect((await h.text(tg, "/categorias")).replies[0]).toContain("• Mascotas: mascotas ⭐");
     const g = await h.text(tg, "/g 10 usd croquetas #mascotas @kontigo");
     expect(g.replies[0]).toContain("Mascotas · Kontigo · Pagado");
+    const plain = await h.text(tg, "/g 12 usd arena mascotas kontigo");
+    expect(plain.replies[0]).toContain("Mascotas · Kontigo · Pagado");
+    expect(plain.replies[0]).toContain("📝 arena");
 
     const other = nextTgId();
     await registerViaBot(h, other);
@@ -67,7 +70,7 @@ describe("/categorias and /metodos", () => {
       "Usa solo letras",
     );
     expect((await h.text(tg, "/categorias agregar comida")).replies[0]).toBe(
-      "❌ Ya existe la categoría “Alimentación”. Úsala así: #alimentacion",
+      "❌ Ya existe la categoría “Alimentación”. Ejemplo: /g 10 usd compra alimentacion pm",
     );
     await h.text(tg, "/categorias ocultar viajes");
     expect((await h.text(tg, "/categorias agregar Viajes")).replies[0]).toBe(
