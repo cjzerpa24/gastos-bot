@@ -66,6 +66,7 @@ Al tocar una acción pide los datos paso a paso; los comandos siguen funcionando
 /login                          iniciar sesión
 /recuperar                      olvidé mi clave (desde el Telegram de la cuenta)
 /nombre María Pérez             tu nombre (saludo, /perfil y la web); «/nombre borrar» lo quita
+/web                            abrir el dashboard web sin clave (enlace de un solo uso, 5 min)
 /g 25 usd almuerzo comida efectivo
 /g 12.000 bs mercado pm t=305,5 d=ayer // nota
 42.50 usd fibex internet pm     sin /g; categoría y método por su nombre (#/@ opcionales)

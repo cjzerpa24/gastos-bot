@@ -84,6 +84,7 @@ export const MN = {
   budgetAdd: "mn:budadd",
   currencyUsd: "mn:cur:USD",
   currencyVes: "mn:cur:VES",
+  web: "mn:web",
 } as const;
 
 export const moreKeyboard = () =>
@@ -100,6 +101,8 @@ export const moreKeyboard = () =>
     .text("🔐 Cambiar clave", MN.password)
     .row()
     .text("📱 Abrir la app", MN.app)
+    .text("🖥 Abrir el dashboard", MN.web)
+    .row()
     .text("❓ Ayuda", MN.help)
     .row()
     .text("🚪 Cerrar sesión", MN.logout);
@@ -108,7 +111,9 @@ export const ratesKeyboard = () =>
   new InlineKeyboard().text("✏️ Cargar una tasa", MN.setRate).text("📈 Por día", MN.market);
 
 export const summaryKeyboard = () =>
-  new InlineKeyboard().text("◀️ Mes anterior", MN.previousSummary);
+  new InlineKeyboard()
+    .text("◀️ Mes anterior", MN.previousSummary)
+    .text("🖥 Ver en el dashboard", MN.web);
 
 export const reminderKeyboard = (enabled: boolean) =>
   new InlineKeyboard().text(

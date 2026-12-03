@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { makeHarness, registerViaBot, type Harness } from "../bot-harness";
+import { msgWebLink } from "../../src/bot/commands/app";
+import { MN } from "../../src/bot/menu";
+import { makeHarness, registerViaBot, type ApiCall, type Harness } from "../bot-harness";
 import { nextTgId } from "../helpers";
 
 const now = new Date("2026-12-15T15:00:00Z");
@@ -532,5 +534,68 @@ describe("web profile (full name)", () => {
       user: { fullName: string | null };
     };
     expect(bMe.user.fullName).toBeNull();
+  });
+});
+
+/** The URL of the "🖥 Abrir el dashboard" button in the bot's last reply. */
+function dashboardUrl(calls: ApiCall[]): string {
+  const markup = calls.filter((c) => c.method === "sendMessage").at(-1)?.payload.reply_markup as
+    { inline_keyboard?: { text: string; url?: string }[][] } | undefined;
+  const button = markup?.inline_keyboard?.flat().find((b) => b.text === msgWebLink.button);
+  return button?.url ?? "";
+}
+
+describe("dashboard link from the bot (/web)", () => {
+  it("opens a web session without the password, once; the token rides in the # fragment", async () => {
+    const { h, tg } = await setup();
+    const sent = await h.text(tg, "/web");
+    expect(sent.replies[0]).toBe(msgWebLink.ready);
+    const url = new URL(dashboardUrl(sent.calls));
+    expect(`${url.origin}${url.pathname}`).toBe(`${ORIGIN}/web/`);
+    expect(url.search).toBe("");
+    const token = /^#login=([A-Za-z0-9_-]{43})$/.exec(url.hash)?.[1] ?? "";
+    expect(token).not.toBe("");
+
+    // A browser that was signed in to another account: that session is replaced and revoked.
+    const other = await loggedIn();
+    const c = client(h);
+    c.setCookie(other.c.cookie());
+    const oldCookie = c.cookie();
+    const r = await c.call("/api/web/link-login", { body: { token } });
+    expect(r.status).toBe(200);
+    expect(r.headers.get("set-cookie")).toContain("HttpOnly");
+    expect(c.cookie()).not.toBe(oldCookie);
+    const me = (await (await c.call("/api/web/me")).json()) as { user: { identifier: string } };
+    expect(me.user.identifier).toBe("u***@example.com");
+    const stale = client(h);
+    stale.setCookie(oldCookie);
+    expect((await stale.call("/api/web/me")).status).toBe(401);
+
+    // Single use.
+    const again = await client(h).call("/api/web/link-login", { body: { token } });
+    expect(again.status).toBe(401);
+    expect(((await again.json()) as { error: string }).error).toContain("El enlace venció");
+  });
+
+  it("is offered from ⚙️ Más and from the summary, and needs a session", async () => {
+    const { h, tg } = await setup();
+    const fromMenu = await h.callback(tg, MN.web);
+    expect(dashboardUrl(fromMenu.calls)).toContain("/web/#login=");
+    const summary = await h.text(tg, "/resumen");
+    const markup = summary.calls.filter((c) => c.method === "sendMessage").at(-1)?.payload
+      .reply_markup as { inline_keyboard: { callback_data?: string }[][] };
+    expect(markup.inline_keyboard.flat().map((b) => b.callback_data)).toContain(MN.web);
+
+    expect((await h.text(nextTgId(), "/web")).replies[0]).toContain("Inicia sesión");
+  });
+
+  it("rejects bad tokens and requires same-origin JSON", async () => {
+    const { h } = await setup();
+    const c = client(h, "192.0.2.55");
+    expect((await c.call("/api/web/link-login", { body: { token: "x" } })).status).toBe(401);
+    expect(
+      (await c.call("/api/web/link-login", { body: { token: "A".repeat(43) }, origin: null }))
+        .status,
+    ).toBe(403);
   });
 });

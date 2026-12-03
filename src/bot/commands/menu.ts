@@ -114,7 +114,11 @@ export async function menuText(ctx: BotContext, next: NextFunction): Promise<voi
 }
 
 /** Inline buttons `mn:*` (⚙️ Más and the follow-up buttons of the menu answers). */
-export function registerMenuCallbacks(bot: Bot<BotContext>, appCommand: Handler): void {
+export function registerMenuCallbacks(
+  bot: Bot<BotContext>,
+  appCommand: Handler,
+  webCommand: Handler,
+): void {
   const answered =
     (h: Handler): Handler =>
     async (ctx) => {
@@ -131,6 +135,7 @@ export function registerMenuCallbacks(bot: Bot<BotContext>, appCommand: Handler)
     [MN.profile]: answered(profileCommand),
     [MN.password]: answered(changePasswordCommand),
     [MN.app]: answered(appCommand),
+    [MN.web]: answered(webCommand),
     [MN.help]: answered(helpCommand),
     [MN.logout]: answered(logoutCommand),
     [MN.setRate]: answered(startRateInput),

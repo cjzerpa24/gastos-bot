@@ -4,6 +4,7 @@ import { changePasswordFromWeb } from "../app/auth/change-password";
 import { setFullName } from "../app/auth/profile";
 import { completePasswordReset, requestPasswordReset } from "../app/auth/recover";
 import { logoutEverywhere } from "../app/auth/session";
+import { redeemWebLoginLink } from "../app/auth/web-link";
 import { getWebSession, webLogin, webLogout } from "../app/auth/web-session";
 import { budgetStatus, removeBudget, setBudget } from "../app/budgets/budgets";
 import { loadCatalog } from "../app/catalog/user-catalog";
@@ -131,6 +132,30 @@ async function login(request: Request, deps: AppDeps): Promise<Response> {
   return res;
 }
 
+/**
+ * `POST /api/web/link-login` `{ token }`: the one-time dashboard link from the bot.
+ * Replaces (and revokes) any session this browser already had.
+ */
+async function linkLogin(request: Request, deps: AppDeps): Promise<Response> {
+  const body = await readJson(request);
+  const token = typeof body?.token === "string" ? body.token : "";
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const r = await redeemWebLoginLink(deps, { token, ip });
+  if (!r.ok) {
+    return r.error.kind === "locked"
+      ? fail(429, "Demasiados intentos, espera 15 minutos.")
+      : fail(401, LINK_EXPIRED);
+  }
+  await webLogout(deps, readCookie(request, SESSION_COOKIE));
+  const maxAge = Math.floor((r.value.expiresAt.getTime() - deps.now().getTime()) / 1000);
+  const res = json({ ok: true });
+  res.headers.set("set-cookie", sessionCookie(r.value.token, maxAge));
+  return res;
+}
+
+const LINK_EXPIRED =
+  "El enlace venció o ya se usó. Pide uno nuevo en el bot (⚙️ Más → 🖥 Abrir el dashboard) o entra con tu clave.";
+
 /** Sends Telegram messages to the account's linked chat (the bot's API). */
 export type Notifier = Pick<Api, "sendMessage">;
 
@@ -252,6 +277,7 @@ export async function handleWebApi(
     if (route === "POST /api/web/login") return await login(request, deps);
     if (route === "POST /api/web/forgot") return await forgot(request, deps, notifier);
     if (route === "POST /api/web/reset") return await reset(request, deps, notifier);
+    if (route === "POST /api/web/link-login") return await linkLogin(request, deps);
 
     const token = readCookie(request, SESSION_COOKIE);
     if (route === "POST /api/web/logout") {

@@ -842,6 +842,19 @@
   }
   window.addEventListener("hashchange", openResetLink);
 
+  // "🖥 Abrir el dashboard" in the bot: /web/#login=<token>, single use, 5 minutes.
+  function openLoginLink() {
+    const match = /^#login=([A-Za-z0-9_-]{43})$/.exec(location.hash);
+    if (!match) return false;
+    history.replaceState(null, "", location.pathname);
+    Object.values(charts).forEach((c) => c.destroy());
+    api("/api/web/link-login", { body: { token: match[1] } })
+      .then(() => showApp())
+      .catch((e) => showLogin(e.message));
+    return true;
+  }
+  window.addEventListener("hashchange", openLoginLink);
+
   // "Crear cuenta": deep link to the bot, which starts /registro on START.
   api("/api/web/bot")
     .then((b) => {
@@ -898,7 +911,7 @@
   prefs.apply();
   syncPrefControls();
 
-  if (!openResetLink()) {
+  if (!openResetLink() && !openLoginLink()) {
     api("/api/web/me")
       .then(() => showApp())
       .catch((e) => (e instanceof AuthError ? showLogin() : handleError(e)));

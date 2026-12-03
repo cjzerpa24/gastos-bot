@@ -19,7 +19,7 @@ import { expenseCommand, marketCommand, rateCommand, summaryCommand } from "./co
 import { deleteCommand, latestCommand, statusCommand } from "./commands/manage";
 import { reminderCommand } from "./commands/reminder";
 import { exportCommand } from "./commands/export";
-import { makeAppCommand } from "./commands/app";
+import { makeAppCommand, makeWebCommand } from "./commands/app";
 import { BUDGET_FLOW, budgetCommand, handleBudgetStep } from "./commands/budget";
 import { menuCommand, menuText, registerMenuCallbacks } from "./commands/menu";
 import { handleNewExpenseStep, NEW_EXPENSE_FLOW } from "./flows/new-expense";
@@ -125,9 +125,11 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("metodos", methodsCommand);
   const appCommand = makeAppCommand(opts.publicUrl ?? (() => undefined));
   bot.command("app", appCommand);
+  const webCommand = makeWebCommand(opts.publicUrl ?? (() => undefined));
+  bot.command("web", webCommand);
   bot.command("menu", menuCommand);
   registerCallbacks(bot);
-  registerMenuCallbacks(bot, appCommand);
+  registerMenuCallbacks(bot, appCommand, webCommand);
 
   // Steps of multi-step flows.
   bot.on(["message:text", "message:contact"], async (ctx, next) => {

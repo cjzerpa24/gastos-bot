@@ -2,6 +2,7 @@ import type { Config } from "../../env";
 import type { PasswordHash } from "../../infra/crypto/password";
 import type {
   AuthAttemptsRepo,
+  OneTimeTokensRepo,
   PasswordResetsRepo,
   SessionsRepo,
   UsersRepo,
@@ -18,6 +19,8 @@ export interface AuthDeps {
   sessions: SessionsRepo;
   webSessions: WebSessionsRepo;
   passwordResets: PasswordResetsRepo;
+  /** One-time links from the bot to the web dashboard. */
+  webLoginLinks: OneTimeTokensRepo;
   attempts: AuthAttemptsRepo;
   hasher: PasswordHasher;
   config: Pick<

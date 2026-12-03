@@ -169,7 +169,7 @@ describe("button menu", () => {
     const tg = await registerViaBot(h, nextTgId());
     const sum = await h.text(tg, MENU.summary);
     expect(sum.replies[0]).toContain("📊 Resumen de");
-    expect(callbacks(markupOf(sum.calls))).toEqual([MN.previousSummary]);
+    expect(callbacks(markupOf(sum.calls))).toEqual([MN.previousSummary, MN.web]);
     const prev = await h.callback(tg, MN.previousSummary);
     expect(prev.replies[0]).toContain("📊 Resumen de");
     expect(prev.replies[0]).not.toBe(sum.replies[0]);
@@ -184,6 +184,7 @@ describe("button menu", () => {
       MN.profile,
       MN.password,
       MN.app,
+      MN.web,
       MN.help,
       MN.logout,
     ]);

@@ -40,7 +40,8 @@ export const msg = {
     "• /presupuesto [categoría monto] — presupuestos mensuales en $ con avisos al 80 % y al 100 %\n" +
     "• /categorias · /metodos — ver, agregar u ocultar categorías y métodos de pago\n" +
     "• /recordatorio on|off — recordatorio diario de la tasa\n" +
-    "• /app — abrir la Mini App\n\n" +
+    "• /app — abrir la Mini App\n" +
+    "• /web — abrir el dashboard web sin escribir tu clave (enlace de un solo uso)\n\n" +
     "Cuenta\n" +
     "• /perfil · /nombre · /clave · /recuperar · /logout · /cancelar",
   loginRequired: "🔒 Inicia sesión con /login (o crea tu cuenta con /registro).",
