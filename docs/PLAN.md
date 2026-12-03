@@ -39,3 +39,429 @@
 - 2026-12-03 — Recuperar la clave por Telegram (pedido del humano). Cambia la regla 2 de seguridad de CLAUDE.md: `/recuperar` se suma a los comandos que funcionan sin sesión. Como cada cuenta está atada al Telegram que la registró, tener ese Telegram es la prueba de identidad: `/recuperar` pide la clave nueva dos veces (borra los mensajes y guarda solo el hash pendiente, igual que `/clave`), no pide la anterior, levanta los bloqueos por intentos fallidos, cierra todas las sesiones (bot y web) y deja la sesión iniciada en el bot. Consecuencia aceptada: quien tenga el Telegram desbloqueado del dueño puede cambiar la clave (ya podía usar su sesión del bot).
 - 2026-12-03 — "¿Olvidaste tu clave?" en la web: `POST /api/web/forgot` responde siempre lo mismo (exista o no la cuenta) y el bot manda al chat de Telegram vinculado un botón con un enlace de un solo uso (`/web/#reset=<token>`, 32 bytes aleatorios, en la base solo su SHA-256, vence en 15 min, migración `0006`). El token va en el `#` para que no quede en logs ni en `Referer`, y la página lo borra de la barra de direcciones. Límite: 5 pedidos cada 15 min por IP y por identificador (claves `reset:*` en `auth_attempts`). Pedir un enlace nuevo, o cambiar la clave por cualquier vía, anula los anteriores. Aviso por Telegram cuando la clave cambia desde la web. Nota: el registro del bot ya revela si un email existe ("ya está registrado"), así que la respuesta uniforme es defensa en profundidad, no una garantía.
 - 2026-12-03 — Pestaña "Cuenta" en la web: cambiar la clave (pide la actual; cierra las demás sesiones del bot y la web, y renueva la cookie de este navegador) y "Cerrar todas las sesiones" (bot y web, incluida esta).
+
+---
+
+## 1. Objetivo y alcance
+
+- Registrar egresos por mensaje de Telegram, con conversión USD↔VES según la tasa.
+- Pedir el resumen de un mes y recibirlo automáticamente el día 1.
+- Cada usuario ve solo sus datos.
+
+**Fuera de alcance:** ingresos, fotos de facturas, recuperar la clave por email (Fase 6 opcional), varias monedas además de USD/VES.
+
+## 2. Autenticación
+
+### 2.1 Conceptos
+
+| Capa | Qué protege | Cómo |
+|---|---|---|
+| Webhook | Que solo Telegram llame al endpoint | `secret_token` en `setWebhook` + verificación del header |
+| Usuario | Que solo el dueño de la cuenta use sus datos | Registro + login + sesión ligada al `telegram_user_id` |
+
+### 2.2 Identificador
+
+Al registrarse, el usuario elige **uno** (puede agregar el otro después con `/perfil`):
+
+- **Teléfono:** botón "📱 Compartir mi teléfono" (`request_contact`). Solo se acepta si
+  `contact.user_id === from.id`, y entonces se marca `phone_verified = 1`. Si lo escribe a mano,
+  se acepta en formato E.164 (`+584121234567`; aceptar también `04121234567` y normalizar a +58) con `phone_verified = 0`.
+- **Email:** validación de formato, se guarda en minúsculas y sin espacios. No se verifica en el MVP.
+
+Ambos son únicos en la tabla `users`.
+
+### 2.3 Reglas de clave
+
+- Solo caracteres alfanuméricos `[A-Za-z0-9]`, entre 8 y 64.
+- Al menos una letra y al menos un dígito.
+- No puede ser igual al identificador ni contenerlo.
+- Mensajes de error claros, por ejemplo: "La clave debe tener 8+ caracteres, letras y números, sin símbolos".
+
+### 2.4 Hash
+
+- PBKDF2-HMAC-SHA256 (`crypto.subtle.deriveBits`), salt de 16 bytes, salida de 32 bytes, en base64.
+- Iteraciones en `PBKDF2_ITERATIONS` (por defecto `100000`, que es el máximo que acepta Workers).
+- **Medir el CPU:** en el plan gratis el límite es 10 ms por request. Medir el login con `wrangler dev`
+  y `wrangler tail` después del deploy. Si excede el límite, **detenerse y proponer opciones**
+  (bajar iteraciones con el riesgo documentado, o pasar a Workers Paid). No decidirlo en silencio.
+- Comparación en tiempo constante.
+
+### 2.5 Flujos (paso a paso, estado en la tabla `conversations`)
+
+**`/registro`**
+1. Si `REGISTRATION_MODE=invite`, pide el código de invitación. Si no coincide, cuenta como intento fallido.
+2. Si el `telegram_user_id` ya tiene cuenta → "Ya tienes cuenta, usa /login".
+3. Pide el identificador: botón "📱 Compartir teléfono" o escribir el email o teléfono.
+4. Pide la clave. **Borra el mensaje** y valida las reglas.
+5. Pide repetir la clave. **Borra el mensaje** y compara (en memoria, contra el hash recién calculado; nunca guardar la clave en `conversations`).
+6. Crea el usuario y una sesión, y responde "✅ Cuenta creada. Ya puedes registrar gastos. Prueba: /g 25 usd almuerzo #comida @efectivo".
+
+**`/login`**
+1. Pide el email o teléfono (o el botón para compartir teléfono).
+2. Pide la clave. **Borra el mensaje.**
+3. Para iniciar sesión, la cuenta debe pertenecer a ese `telegram_user_id`. Una cuenta queda ligada a la cuenta de Telegram con la que se registró.
+4. Si todo está bien, crea la sesión. Si no, responde con un mensaje genérico ("Credenciales inválidas"), sin revelar si el identificador existe.
+
+**`/logout`** revoca la sesión activa.
+**`/clave`** cambia la clave: pide la actual, luego la nueva y su confirmación, borra los tres mensajes y revoca las otras sesiones.
+**`/perfil`** muestra el identificador enmascarado (`c***@gmail.com`, `+58412***4567`) y permite agregar el que falte.
+**`/cancelar`** aborta cualquier flujo en curso.
+
+- Un flujo vence a los 10 minutos sin respuesta (`conversations.expires_at`).
+- **Sesión:** dura `SESSION_TTL_DAYS` (por defecto 30) y se renueva sola con el uso (sliding expiration).
+- **Bloqueo:** 5 intentos fallidos en 15 min (por `telegram_user_id` y por identificador) → bloqueo de 15 min con el mensaje "Demasiados intentos, espera 15 minutos".
+- **Clave olvidada (MVP):** el admin la resetea con un script documentado en el README (`scripts/reset-password.ts`, ejecución manual ⚠️).
+
+## 3. Modelo de datos
+
+`migrations/0001_init.sql`
+
+```sql
+CREATE TABLE users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  telegram_user_id INTEGER NOT NULL UNIQUE,
+  email TEXT UNIQUE,
+  phone TEXT UNIQUE,                 -- E.164
+  phone_verified INTEGER NOT NULL DEFAULT 0,
+  password_hash TEXT NOT NULL,       -- base64
+  password_salt TEXT NOT NULL,       -- base64
+  password_iterations INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (email IS NOT NULL OR phone IS NOT NULL)
+);
+
+CREATE TABLE sessions (
+  id TEXT PRIMARY KEY,               -- crypto.randomUUID()
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  telegram_user_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL,
+  revoked_at TEXT
+);
+CREATE INDEX idx_sessions_tg ON sessions(telegram_user_id, expires_at);
+
+CREATE TABLE auth_attempts (
+  key TEXT NOT NULL,                 -- 'tg:<id>' o 'id:<email|phone>'
+  attempted_at TEXT NOT NULL DEFAULT (datetime('now')),
+  success INTEGER NOT NULL
+);
+CREATE INDEX idx_attempts_key ON auth_attempts(key, attempted_at);
+
+CREATE TABLE conversations (         -- estado de flujos de varios pasos (nunca claves en texto plano)
+  telegram_user_id INTEGER PRIMARY KEY,
+  flow TEXT NOT NULL,                -- 'register' | 'login' | 'change_password' | 'expense_draft' | ...
+  step TEXT NOT NULL,
+  data TEXT NOT NULL DEFAULT '{}',   -- JSON
+  expires_at TEXT NOT NULL
+);
+
+CREATE TABLE expenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  spent_on TEXT NOT NULL,            -- YYYY-MM-DD (America/Caracas)
+  description TEXT NOT NULL,
+  category TEXT NOT NULL,
+  currency TEXT NOT NULL CHECK (currency IN ('USD','VES')),
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  rate_milli INTEGER,                -- VES por USD × 1000
+  amount_usd_cents INTEGER,
+  amount_ves_cents INTEGER,
+  payment_method TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'Pagado' CHECK (status IN ('Pagado','Pendiente','Parcial','Anulado')),
+  note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_expenses_user_month ON expenses(user_id, spent_on);
+
+CREATE TABLE rates (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  rate_date TEXT NOT NULL,           -- YYYY-MM-DD
+  rate_milli INTEGER NOT NULL CHECK (rate_milli > 0),
+  source TEXT NOT NULL DEFAULT 'manual',
+  PRIMARY KEY (user_id, rate_date)
+);
+```
+
+Las tareas de limpieza (sesiones vencidas, `auth_attempts` de más de 7 días, `conversations` vencidas) corren en el cron diario.
+
+## 4. Catálogos (idénticos a la plantilla Excel)
+
+Coincidencia: minúsculas, sin acentos; se acepta el alias exacto o un prefijo único.
+
+**Categorías** (`#alias`)
+
+| Canónico | Alias |
+|---|---|
+| Vivienda | vivienda, casa, alquiler, condominio |
+| Servicios (luz, agua, internet) | servicios, luz, agua, internet, gas, telefono |
+| Alimentación | alimentacion, comida, mercado, super |
+| Transporte / Vehículo | transporte, carro, gasolina, taxi, vehiculo |
+| Salud | salud, farmacia, medico |
+| Educación | educacion, cursos, libros |
+| Ropa y cuidado personal | ropa, personal |
+| Tecnología / Trabajo | tecnologia, trabajo, tech |
+| Entretenimiento | entretenimiento, ocio, salidas |
+| Viajes | viajes, viaje |
+| Deudas / Préstamos | deudas, prestamo |
+| Comisiones bancarias | comisiones, banco |
+| Regalos / Donaciones | regalos, donacion |
+| Otros | otros |
+
+**Métodos de pago** (`@alias`)
+
+| Canónico | Alias |
+|---|---|
+| Efectivo USD | efectivousd, cash |
+| Efectivo VES | efectivobs, efectivoves |
+| Pago Móvil | pm, pagomovil |
+| Transferencia VES | transf, transferencia |
+| Tarjeta de débito | debito, td |
+| Tarjeta de crédito | credito, tdc |
+| Zelle | zelle |
+| Binance / USDT | binance, usdt |
+| Transferencia internacional | wire, intl |
+| Otro | otro |
+
+`@efectivo` se resuelve como Efectivo USD si la moneda es USD, y como Efectivo VES si es VES.
+
+**Estados** (`!alias`): `!pagado` (por defecto), `!pendiente`, `!parcial`, `!anulado`.
+
+**Listas propias por usuario** (migración `0003`, ver Decisiones): la lista base de arriba es igual
+para todos y no se renombra. Cada usuario puede:
+
+- agregar sus categorías y métodos (`/categorias agregar Mascotas`, `/metodos agregar Kontigo`):
+  nombre de 2 a 40 caracteres (letras, números, espacios y `. , / ( ) & + ' -`), alias = nombre
+  compacto sin acentos ni espacios, máximo 30 por tipo, sin chocar con un nombre o alias existente;
+  códigos `uc<id>` / `um<id>` para `callback_data`;
+- ocultar ítems base que no usa (`ocultar` / `mostrar`): no salen en botones, Mini App ni `/g`;
+- borrar sus ítems propios (`borrar`). Los gastos guardan el nombre, así que conservan el texto.
+
+Siempre queda al menos un ítem visible por tipo. Tablas: `custom_catalog_items`
+(`user_id, kind, name, name_key`, único por `user_id, kind, name_key`) y `hidden_catalog_items`
+(`user_id, code`).
+
+## 5. Gramática de `/g`
+
+```
+/g <monto><moneda> [tokens...] <descripción...>
+```
+
+- **Moneda** (separada o pegada al monto): `usd`, `$`, `dolares` → USD; `ves`, `bs`, `bss`, `bolivares` → VES.
+  Se aceptan `25$`, `$25`, `25usd`, `12000bs`, `12000 bs`.
+- **Tokens** (en cualquier orden después del monto):
+  - `t=<tasa>` tasa explícita
+  - `d=<fecha>`: `YYYY-MM-DD`, `dd/mm`, `dd/mm/aaaa`, `hoy`, `ayer`
+  - `#categoria`, `@metodo`, `!estado`
+  - `// texto`: todo lo que viene después es la observación
+- Las palabras restantes forman la **descripción** (obligatoria).
+- Desde la Fase 3: un mensaje sin comando que empiece con un número se trata como `/g`.
+
+**Parseo del monto**
+
+- Si tiene `.` y `,` a la vez: el último separador es el decimal y el otro es de miles (`1.234,56` → 1234.56; `1,234.56` → 1234.56).
+- Si solo tiene `,`: es decimal (`25,5` → 25.50).
+- Si solo tiene `.`: si todos los grupos después del primero tienen exactamente 3 dígitos, son miles (`12.000` → 12000; `1.234.567`); si no, es decimal (`25.50`).
+- Máximo 2 decimales y debe ser mayor que 0.
+- El bot **siempre repite el monto que interpretó**, para que el usuario pueda deshacerlo.
+
+**Resolución de la tasa** (función pura + repositorio)
+
+1. `t=` explícito.
+2. `rates[user, spent_on]`.
+3. La tasa más reciente de los 3 días anteriores, avisando "Usé la tasa del dd/mm".
+4. Si no hay ninguna: con VES, error "No tengo tasa para dd/mm. Envía /tasa 305,50 o agrega t=…"; con USD se guarda sin tasa (`amount_ves_cents = NULL`). Si después se carga la tasa de ese día con `/tasa`, el gasto se completa (ver 2.8b).
+
+**Confirmación**
+
+```
+✅ Gasto #42 registrado
+📅 02/12/2026 · Alimentación · Pago Móvil · Pagado
+💸 Bs. 12.000,00 → $39.34 (tasa 305,00)
+📝 mercado
+[↩️ Deshacer] [⏳ Pendiente]      ← Fase 3
+```
+
+**Casos de prueba mínimos** (≥ 25 en `parse-expense.test.ts`):
+`/g 25 usd almuerzo #comida @cash`, `/g 12.000 bs mercado #mercado @pm`,
+`/g 1.234,56 ves t=305,5 luz #luz @transf d=ayer // factura nov`, `/g $25 uber #taxi @zelle !pendiente`,
+errores: sin monto, monto 0, monto negativo, 3 decimales, moneda desconocida, sin descripción,
+categoría desconocida, dos `#`, fecha inválida, `t=0`.
+
+## 6. Comandos
+
+| Comando | Requiere sesión | Descripción |
+|---|---|---|
+| `/start`, `/ayuda` | No | Bienvenida y ayuda según el estado (con o sin sesión) |
+| `/registro`, `/login`, `/recuperar`, `/cancelar` | No | Ver §2.5 (`/recuperar`: ver Decisiones 2026-12-03) |
+| `/logout`, `/clave`, `/perfil` | Sí | Ver §2.5 |
+| `/g` | Sí | Registrar un gasto |
+| `/tasa [valor] [d=fecha]` | Sí | Sin valor: muestra la tasa vigente. Con valor: la guarda (upsert) y completa los gastos de esa fecha que quedaron sin tasa |
+| `/resumen [YYYY-MM \| MM \| anterior]` | Sí | Resumen del mes (por defecto, el mes en curso) |
+| `/ultimos [n≤20]` | Sí | Últimos gastos con su ID |
+| `/borrar <id>` | Sí | Pide confirmación con botón y luego borra |
+| `/estado <id> <estado>` | Sí | Cambia el estado |
+| `/exportar [YYYY-MM]` | Sí | CSV (Fase 4) |
+| `/categorias [agregar\|ocultar\|mostrar\|borrar <nombre>]` | Sí | Lista las categorías con sus `#alias`; cambia la lista propia (§4) |
+| `/metodos [agregar\|ocultar\|mostrar\|borrar <nombre>]` | Sí | Igual, para métodos de pago (`@alias`) |
+| `/app` | Sí | Abre la Mini App (Fase 5) |
+
+**Formato de `/resumen`**
+
+```
+📊 Resumen de noviembre 2026
+Total: $1,234.56 · Bs. 376.540,00 (38 gastos)
+vs. octubre: +12 %
+
+Por categoría
+• Alimentación   $420.00  34 %
+• Transporte     $210.00  17 %
+…
+Por método
+• Pago Móvil     $500.00
+…
+⏳ Pendientes/parciales: 3 · $85.00
+(Anulados excluidos. 2 gastos en USD sin tasa no suman al total en Bs.)
+```
+
+**CSV de `/exportar`:** UTF-8 con BOM, separador `,`, fechas ISO, decimales con punto. Columnas
+(como el Excel): `Fecha,Descripción,Categoría,Moneda de pago,Monto pagado,Tasa (VES por USD),Monto USD,Monto VES,Método de pago,Estado,Observación`.
+
+## 7. Variables y secretos
+
+| Nombre | Tipo | Dónde | Ejemplo |
+|---|---|---|---|
+| `BOT_TOKEN` | secret | `wrangler secret` / `.dev.vars` | de BotFather |
+| `WEBHOOK_SECRET` | secret | ídem | `openssl rand -hex 32` |
+| `REGISTRATION_CODE` | secret | ídem | código de invitación |
+| `REGISTRATION_MODE` | var | `wrangler.jsonc` | `invite` |
+| `PBKDF2_ITERATIONS` | var | `wrangler.jsonc` | `100000` |
+| `SESSION_TTL_DAYS` | var | `wrangler.jsonc` | `30` |
+| `TZ_NAME` | var | `wrangler.jsonc` | `America/Caracas` |
+| `PUBLIC_URL` | `.dev.vars` (solo para el script) | | `https://gastos-bot.<sub>.workers.dev` |
+
+Cron en `wrangler.jsonc`:
+- `"0 12 1 * *"`: resumen del mes anterior (08:00 en Caracas) a usuarios con sesión activa.
+- `"0 13 * * *"`: limpieza diaria y recordatorio "¿Tasa de hoy?" si el usuario no la cargó (desactivable con `/recordatorio off`, Fase 4).
+
+---
+
+## 8. Fases y tareas
+
+Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Claude la ejecuta solo con confirmación.
+
+### Fase 0 — Preparación
+
+- [ ] 👤 H1 Crear el bot con @BotFather y guardar `BOT_TOKEN`.
+- [ ] 👤 H2 Crear cuenta en Cloudflare y ejecutar `npx wrangler login` (o exportar `CLOUDFLARE_API_TOKEN`).
+- [ ] 👤 H3 Generar `WEBHOOK_SECRET` y `REGISTRATION_CODE`, y crear `.dev.vars` a partir de `.dev.vars.example`.
+- [x] 0.1 Scaffold: `package.json` con los scripts de CLAUDE.md, `tsconfig` strict, ESLint, Prettier, Vitest con pool de Workers, `.gitignore` (`.dev.vars`, `.wrangler/`, `node_modules/`), `.dev.vars.example`.
+- [x] 0.2 `wrangler.jsonc`: `name: gastos-bot`, `main: src/index.ts`, `compatibility_date` = la fecha de hoy, binding D1 `DB`, vars, crons, `assets.directory: ./public`.
+- [x] 0.3 `npx wrangler d1 create gastos` y pegar el `database_id` (requiere H2).
+- [x] 0.4 `migrations/0001_init.sql` (§3) y `npm run db:migrate:local`.
+- [x] 0.5 `src/index.ts` con `GET /health` → 200 `ok`, más su test. `src/log.ts` con un logger que redacta secretos.
+
+**Aceptación:** `npm test` en verde; `npm run dev` responde `/health`.
+
+### Fase 1 — Autenticación
+
+- [x] 1.1 `domain/credentials.ts`: validar email, normalizar teléfono a E.164 (+58), reglas de clave, enmascarar identificador. Con tests.
+- [x] 1.2 `infra/crypto/password.ts`: `hashPassword`, `verifyPassword` (PBKDF2, tiempo constante). Tests: el mismo input con salts distintos da hashes distintos; verify ok/fail; respeta las iteraciones guardadas.
+- [x] 1.3 Repos D1: users, sessions, auth_attempts, conversations. Tests de integración.
+- [x] 1.4 Casos de uso `app/auth/*`: register, login, logout, changePassword, getActiveSession (sliding), rate limiting. Con tests (incluye bloqueo tras 5 fallos y la cuenta ligada a otro `telegram_user_id`).
+- [x] 1.5 `bot/bot.ts`: grammY, `secretToken`, error handler y middleware `require-session` con la lista blanca de §6.
+- [x] 1.6 Flujos `/registro`, `/login`, `/logout`, `/clave`, `/perfil`, `/cancelar`, `/start`, `/ayuda`, con `deleteMessage` en cada mensaje que trae clave y vencimiento a los 10 min.
+- [x] 1.7 Tests de integración del webhook con updates simulados (interceptar la API de Telegram con un transformer de grammY; nunca llamar la API real en tests): sin secret → 401; sin sesión → mensaje de login; registro completo; login con clave mala; el mensaje con la clave se borra.
+- [x] 1.8 `scripts/set-webhook.ts`: `setWebhook` (url `${PUBLIC_URL}/webhook`, `secret_token`, `allowed_updates: ["message","callback_query"]`, `drop_pending_updates: true`) y `setMyCommands` con descripciones en español.
+- [x] 1.9 ⚠️ Medir el CPU de login y registro con `wrangler dev`. Si se acerca a 10 ms, detenerse y reportar (§2.4).
+
+**Aceptación:** un usuario sin sesión no puede usar nada fuera de la lista blanca; registro, login, logout y cambio de clave funcionan en los tests de integración; ningún log contiene claves.
+
+### Fase 2 — Gastos (MVP)
+
+- [x] 2.1 `domain/money.ts`: conversiones y formato USD/VES. Con tests.
+- [x] 2.2 `domain/parse-amount.ts`: tabla de casos de §5. Con tests.
+- [x] 2.3 `domain/catalog.ts`: alias, acentos, prefijos únicos, `@efectivo` según moneda. Con tests.
+- [x] 2.4 `domain/dates.ts`: hoy y ayer en Caracas, rango de un mes, parseo de `d=`. Con tests (incluye las 23:30 de Caracas, que ya son el día siguiente en UTC).
+- [x] 2.5 `domain/parse-expense.ts`: ≥ 25 casos. En esta fase `#` y `@` son obligatorios; si faltan, error con un ejemplo.
+- [x] 2.6 Repos D1 de expenses y rates, más `app/rates/resolve-rate.ts`. Con tests.
+- [x] 2.7 `app/expenses/register-expense.ts` y el comando `/g` con la confirmación de §5.
+- [x] 2.8 Comando `/tasa`.
+- [x] 2.8b `/tasa` completa los gastos de esa fecha guardados sin tasa (solo `rate_milli IS NULL`; nunca reescribe uno con tasa) e informa cuántos.
+- [x] 2.9 `domain/summary.ts`, `app/expenses/monthly-summary.ts` y `/resumen` con el formato de §6.
+- [x] 2.10 Test de aislamiento: el usuario A no ve ni modifica gastos ni tasas del usuario B.
+- [x] 2.11 ⚠️ Deploy: 👤 el humano ejecuta `wrangler secret put` para cada secreto; Claude corre `db:migrate:remote`, `deploy` y `webhook:set` tras su confirmación.
+- [ ] 2.12 👤 Prueba manual en Telegram: registro, login, `/g`, `/resumen`; otra cuenta de Telegram no puede usar los datos.
+
+**Aceptación:** flujo completo en producción. `wrangler tail` sin errores durante la prueba.
+
+### Fase 3 — Comodidad
+
+- [x] 3.1 Si faltan `#` o `@`: borrador en `conversations` (flow `expense_draft`) y teclado inline para elegirlos. `callback_data` con códigos cortos (menos de 64 bytes).
+- [x] 3.2 Botones en la confirmación: ↩️ Deshacer (válido 10 min) y ⏳ Pendiente.
+- [x] 3.3 `/ultimos`, `/borrar` (con confirmación), `/estado`.
+- [x] 3.4 Mensaje sin comando que empieza con un número → `/g`.
+- [x] 3.5 Categoría o método desconocido → "¿Quisiste decir…?" con botones (distancia de Levenshtein ≤ 2).
+- [x] 3.6 `/categorias` y `/metodos`: ver la lista con alias; agregar ítems propios, ocultar/mostrar los base, borrar los propios. Se usan en `/g`, botones y Mini App (migración `0003`).
+- [x] 3.7 Números de gasto por usuario (`#1`, `#2`… para cada uno) en respuestas, `/ultimos`, `/borrar`, `/estado`, botones y Mini App (migración `0004`).
+
+### Fase 4 — Automatización
+
+- [x] 4.1 Handler `scheduled`: según la expresión cron, ejecutar el resumen mensual o la limpieza más el recordatorio de tasa.
+- [x] 4.2 `/recordatorio on|off` (columna nueva en una migración `0002`).
+- [x] 4.3 `/exportar` en CSV con `sendDocument` (`InputFile` desde `Uint8Array`).
+- [x] 4.4 GitHub Actions: en cada PR → typecheck, lint, test; en push a `main` → `db:migrate:remote` y `deploy`.
+- [ ] 4.5 👤 Configurar los secretos de GitHub `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`.
+
+### Fase 5 — Mini App
+
+- [x] 5.1 `miniapp/init-data.ts`: validación HMAC (`secret = HMAC_SHA256(key="WebAppData", msg=BOT_TOKEN)`), `auth_date` < 24 h. Tests con vectores generados en el propio test.
+- [x] 5.2 API: `GET /api/catalog`, `GET /api/summary?month=`, `GET /api/expenses?month=`, `POST /api/expenses` (reutiliza `register-expense`). Cada endpoint exige initData válido y sesión activa.
+- [x] 5.3 `public/`: formulario (monto, moneda, tasa sugerida, descripción, categoría, método, estado, fecha, nota), pestaña de resumen con barras por categoría (SVG propio, sin librerías) y lista de gastos recientes. Usar las variables de tema de Telegram.
+- [x] 5.4 Comando `/app` y `setChatMenuButton` con `web_app`.
+
+### Fase 6 — Opcional
+
+- [ ] 6.1 Verificar el email con un código de 6 dígitos (proveedor de email con plan gratis) y recuperar la clave por email.
+- [ ] 6.2 Tasa BCV automática con proveedor configurable, campo `source`, y respaldo manual si falla.
+- [ ] 6.3 Presupuestos por categoría con alertas al 80 % y al 100 %.
+
+### Fase 7 — Web (login + dashboard)
+
+Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estáticas en `public/web/`
+(HTML/CSS/JS vanilla + Chart.js 4.4.1 servido desde el propio Worker en `public/web/vendor/`) y API JSON en `/api/web/*`.
+
+- Login con la misma cuenta (email o teléfono + clave). Sesión web propia en `web_sessions`
+  (token aleatorio de 32 bytes en la cookie `__Host-gb_session`, `Secure; HttpOnly; SameSite=Strict`;
+  en la base solo el SHA-256). Dura `SESSION_TTL_DAYS`. Las sesiones web y las del bot son
+  independientes: una no habilita la otra.
+- Fuerza bruta: mismo bloqueo (5 fallos → 15 min) por identificador (`id:`) y por IP (`ip:`).
+- Todo POST exige `content-type: application/json` y `Origin` igual al del Worker (CSRF).
+- `/clave` y `scripts/reset-password.ts` revocan también las sesiones web. El cron diario borra las vencidas.
+- Dashboard por rango de fechas (por defecto el mes en curso): totales, dona por categoría, dona por
+  método y barras por día (por mes si el rango supera 62 días). `Anulado` no suma.
+- Gastos: formulario de alta (igual a la Mini App) y lista con filtros: rango de fechas, categoría,
+  método, estado y monto en USD (mín./máx.); paginada (50 por página) y exportable a CSV con los
+  mismos filtros. Rango máximo: 366 días.
+
+- [x] 7.1 Dominio: filtros (`expense-filter.ts`) y serie por día/mes (`summary.ts`).
+- [x] 7.2 Sesiones web: migración `0005`, repo, login/logout/sesión, revocación al cambiar la clave y limpieza.
+- [x] 7.3 API `/api/web/*` (login, logout, me, catalog, dashboard, expenses GET/POST, export.csv) con tests de aislamiento.
+- [x] 7.4 Frontend `public/web/` (login, dashboard con gráficos, gastos con filtros) y cabeceras de seguridad.
+- [x] 7.6 Raíz `/` → `/web/`, Mini App en `/miniapp/` y logo.
+- [x] 7.7 `/recuperar` en el bot (sin sesión, cuenta atada al Telegram) con tests.
+- [x] 7.8 Web: "¿Olvidaste tu clave?" con enlace de un solo uso por Telegram (migración `0006`), pestaña "Cuenta" (cambiar clave, cerrar todas las sesiones) y tests.
+- [ ] 7.5 👤 Prueba manual en el navegador (incluye recuperar la clave desde la web y `/recuperar`).
+
+---
+
+## 9. Riesgos conocidos
+
+- **CPU de 10 ms (plan gratis):** PBKDF2 es lo más caro. Medir en 1.9. Lo demás es liviano.
+  Prueba previa (Node 22, sin Workers): 100000 iteraciones ≈ 17 ms, 50000 ≈ 8 ms, 20000 ≈ 3 ms.
+  Medido en producción (2026-12-02, `wrangler tail`): paso de clave del login = 37 ms de CPU
+  (outcome ok); el resto de requests 4–6 ms. Se mantiene 100000 y se vigila (ver Decisiones).
+  Es muy probable que login, registro y `/clave` superen el límite con 100000. Pendiente de decisión
+  (ver 1.9).
+- **Cron en UTC:** documentado en §7.
+- **Workers no acepta PBKDF2 con más de 100000 iteraciones**, y no hay bcrypt ni argon2 nativos.
+- **Telegram reintenta el webhook si no recibe 200:** responder rápido y que los handlers sean idempotentes cuando aplique (deduplicar por `update_id` si hace falta).
