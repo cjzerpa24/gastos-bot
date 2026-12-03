@@ -7,6 +7,8 @@ export default defineConfig(async (): Promise<ViteUserConfig> => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
+        // Tests never call Workers AI (the OCR is faked); no Cloudflare login needed.
+        remoteBindings: false,
         miniflare: {
           bindings: {
             TEST_MIGRATIONS: migrations,

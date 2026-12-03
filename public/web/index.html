@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gastos</title>
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="web.css" />
+    <script src="i18n.js"></script>
+  </head>
+  <body>
+    <!-- Login -->
+    <main id="login-view" class="login" hidden>
+      <div class="prefs">
+        <div class="lang-switch" role="group" data-i18n-aria-label="pref.language">
+          <button type="button" data-lang="es" lang="es-VE" title="Español (Venezuela)">ES</button>
+          <button type="button" data-lang="en" lang="en-US" title="English (US)">EN</button>
+        </div>
+        <button type="button" class="icon-button" data-theme-toggle></button>
+      </div>
+      <form id="login-form" class="card login-card" novalidate>
+        <h1 class="brand"><img src="logo.svg" alt="" width="40" height="40" /> Gastos</h1>
+        <p class="muted" data-i18n="login.tagline">
+          Entra con la misma cuenta del bot de Telegram.
+        </p>
+        <label>
+          <span data-i18n="login.identifier">Email o teléfono</span>
+          <input
+            name="identifier"
+            autocomplete="username"
+            placeholder="tu@correo.com o 04121234567"
+            data-i18n-placeholder="login.identifierPh"
+            required
+          />
+        </label>
+        <label>
+          <span data-i18n="login.password">Clave</span>
+          <input name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button type="submit" class="primary" data-i18n="login.submit">Entrar</button>
+        <button type="button" class="linklike" data-show="forgot-form" data-i18n="login.forgot">
+          ¿Olvidaste tu clave?
+        </button>
+        <div class="signup">
+          <p class="muted small" data-i18n="login.noAccount">¿No tienes cuenta?</p>
+          <a
+            id="signup-link"
+            class="button secondary"
+            href="#"
+            target="_blank"
+            rel="noopener"
+            hidden
+            data-i18n="login.signup"
+            >📝 Crear cuenta en Telegram</a
+          >
+          <p id="signup-fallback" class="muted small" data-i18n="login.signupFallback">
+            Créala en el bot de Telegram con /registro.
+          </p>
+        </div>
+      </form>
+
+      <form id="forgot-form" class="card login-card" novalidate hidden>
+        <h1 class="brand">
+          <img src="logo.svg" alt="" width="40" height="40" />
+          <span data-i18n="forgot.title">Recuperar clave</span>
+        </h1>
+        <p class="muted" data-i18n="forgot.text">
+          Escribe tu email o teléfono. Te enviaremos un enlace al chat del bot en Telegram para
+          elegir una clave nueva.
+        </p>
+        <label>
+          <span data-i18n="login.identifier">Email o teléfono</span>
+          <input
+            name="identifier"
+            autocomplete="username"
+            placeholder="tu@correo.com o 04121234567"
+            data-i18n-placeholder="login.identifierPh"
+            required
+          />
+        </label>
+        <p class="error" role="alert" hidden></p>
+        <p class="ok-text" role="status" hidden></p>
+        <button type="submit" class="primary" data-i18n="forgot.submit">
+          Enviar enlace por Telegram
+        </button>
+        <p class="muted small" data-i18n="forgot.botHint">
+          También puedes escribir /recuperar en el bot.
+        </p>
+        <button type="button" class="linklike" data-show="login-form" data-i18n="forgot.back">
+          ‹ Volver a entrar
+        </button>
+      </form>
+
+      <form id="reset-form" class="card login-card" novalidate hidden>
+        <h1 class="brand">
+          <img src="logo.svg" alt="" width="40" height="40" />
+          <span data-i18n="reset.title">Clave nueva</span>
+        </h1>
+        <p class="muted small" data-i18n="reset.rules">
+          8 a 64 caracteres, solo letras y números, con al menos una letra y un número.
+        </p>
+        <label>
+          <span data-i18n="reset.password">Clave nueva</span>
+          <input name="password" type="password" autocomplete="new-password" required />
+        </label>
+        <label>
+          <span data-i18n="reset.confirm">Repite la clave</span>
+          <input name="confirm" type="password" autocomplete="new-password" required />
+        </label>
+        <p class="error" role="alert" hidden></p>
+        <button type="submit" class="primary" data-i18n="reset.submit">Guardar clave</button>
+        <button type="button" class="linklike" data-show="login-form" data-i18n="forgot.back">
+          ‹ Volver a entrar
+        </button>
+      </form>
+    </main>
+
+    <!-- App -->
+    <div id="app-view" hidden>
+      <header class="topbar">
+        <strong class="brand"><img src="logo.svg" alt="" width="28" height="28" /> Gastos</strong>
+        <nav class="tabs" role="tablist">
+          <button role="tab" data-tab="dashboard" aria-selected="true" data-i18n="nav.dashboard">
+            Dashboard
+          </button>
+          <button role="tab" data-tab="expenses" aria-selected="false" data-i18n="nav.expenses">
+            Gastos
+          </button>
+          <button role="tab" data-tab="account" aria-selected="false" data-i18n="nav.account">
+            Cuenta
+          </button>
+        </nav>
+        <span class="spacer"></span>
+        <span id="me" class="muted small"></span>
+        <div class="prefs">
+          <div class="lang-switch" role="group" data-i18n-aria-label="pref.language">
+            <button type="button" data-lang="es" lang="es-VE" title="Español (Venezuela)">
+              ES
+            </button>
+            <button type="button" data-lang="en" lang="en-US" title="English (US)">EN</button>
+          </div>
+          <button type="button" class="icon-button" data-theme-toggle></button>
+        </div>
+        <button id="logout" class="ghost" data-i18n="nav.logout">Salir</button>
+      </header>
+
+      <p id="banner" class="banner" role="status" hidden></p>
+
+      <!-- Dashboard -->
+      <section id="tab-dashboard" class="panel">
+        <form id="range-form" class="toolbar">
+          <div class="presets" role="group" aria-label="Rango" data-i18n-aria-label="dash.range">
+            <button type="button" data-preset="month" class="chip" data-i18n="dash.month">
+              Este mes
+            </button>
+            <button type="button" data-preset="prev" class="chip" data-i18n="dash.prev">
+              Mes anterior
+            </button>
+            <button type="button" data-preset="30" class="chip" data-i18n="dash.last30">
+              Últimos 30 días
+            </button>
+            <button type="button" data-preset="year" class="chip" data-i18n="dash.year">
+              Este año
+            </button>
+          </div>
+          <label class="inline"
+            ><span data-i18n="dash.from">Desde</span> <input type="date" name="from" required
+          /></label>
+          <label class="inline"
+            ><span data-i18n="dash.to">Hasta</span> <input type="date" name="to" required
+          /></label>
+          <button type="submit" class="secondary" data-i18n="dash.view">Ver</button>
+        </form>
+
+        <div class="kpis">
+          <div class="card kpi">
+            <span class="muted small" data-i18n="dash.totalUsd">Total USD</span
+            ><strong id="kpi-usd">—</strong>
+          </div>
+          <div class="card kpi">
+            <span class="muted small" data-i18n="dash.totalVes">Total Bs.</span
+            ><strong id="kpi-ves">—</strong>
+          </div>
+          <div class="card kpi">
+            <span class="muted small" data-i18n="dash.count">Gastos</span
+            ><strong id="kpi-count">—</strong>
+          </div>
+          <div class="card kpi">
+            <span class="muted small" data-i18n="dash.pending">Pendientes / parciales</span
+            ><strong id="kpi-pending">—</strong>
+          </div>
+        </div>
+
+        <div class="card budgets-card">
+          <h2 id="budgets-title" data-i18n="budget.title">Presupuestos</h2>
+          <ul id="budget-list" class="budget-list"></ul>
+          <p id="budgets-empty" class="muted" hidden data-i18n="budget.empty">
+            Aún no tienes presupuestos. Define cuánto quieres gastar al mes por categoría (en
+            dólares) y el bot te avisa al llegar al 80 % y al 100 %.
+          </p>
+          <form id="budget-form" class="toolbar budget-form" novalidate>
+            <label class="inline"
+              ><span data-i18n="budget.category">Categoría</span>
+              <select name="category" required></select
+            ></label>
+            <label class="inline"
+              ><span data-i18n="budget.amount">Máximo al mes (USD)</span>
+              <input
+                name="amount"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="300"
+                required
+            /></label>
+            <button type="submit" class="secondary" data-i18n="budget.save">Guardar</button>
+          </form>
+          <p class="muted small" data-i18n="budget.hint">
+            Toca un presupuesto para cambiarlo; 0 lo quita. Se muestra el mes de la fecha "Hasta".
+          </p>
+        </div>
+
+        <div class="charts">
+          <div class="card chart-card">
+            <h2 data-i18n="dash.byCategory">Por categoría</h2>
+            <div class="chart-box"><canvas id="chart-category"></canvas></div>
+            <p class="empty muted" hidden data-i18n="dash.empty">Sin gastos en este rango.</p>
+          </div>
+          <div class="card chart-card">
+            <h2 data-i18n="dash.byMethod">Por método de pago</h2>
+            <div class="chart-box"><canvas id="chart-method"></canvas></div>
+            <p class="empty muted" hidden data-i18n="dash.empty">Sin gastos en este rango.</p>
+          </div>
+          <div class="card chart-card wide">
+            <h2 id="series-title" data-i18n="dash.byDay">Por día</h2>
+            <div class="chart-box tall"><canvas id="chart-series"></canvas></div>
+          </div>
+        </div>
+        <p class="muted small" data-i18n="dash.footnote">
+          Montos en USD. Los gastos anulados no suman.
+        </p>
+      </section>
+
+      <!-- Expenses -->
+      <section id="tab-expenses" class="panel" hidden>
+        <details class="card" id="new-expense">
+          <summary><strong data-i18n="exp.new">➕ Nuevo gasto</strong></summary>
+          <form id="expense-form" class="grid-form" novalidate>
+            <label>
+              <span data-i18n="exp.amount">Monto</span>
+              <input
+                name="amount"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="25,50"
+                data-num-placeholder="25.50"
+                required
+              />
+            </label>
+            <label>
+              <span data-i18n="exp.currency">Moneda</span>
+              <select name="currency">
+                <option value="USD">USD</option>
+                <option value="VES">Bs.</option>
+              </select>
+            </label>
+            <label>
+              <span data-i18n="exp.rate">Tasa (Bs por USD)</span>
+              <input
+                name="rate"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="305,50"
+                data-num-placeholder="305.50"
+              />
+              <small id="rate-hint" class="muted small"></small>
+            </label>
+            <label class="span2">
+              <span data-i18n="exp.description">Descripción</span>
+              <input
+                name="description"
+                maxlength="200"
+                placeholder="almuerzo"
+                data-i18n-placeholder="exp.descriptionPh"
+                required
+              />
+            </label>
+            <label
+              ><span data-i18n="exp.category">Categoría</span>
+              <select name="category" required></select
+            ></label>
+            <label
+              ><span data-i18n="exp.method">Método</span>
+              <select name="method" required></select
+            ></label>
+            <label
+              ><span data-i18n="exp.status">Estado</span>
+              <select name="status"></select
+            ></label>
+            <label><span data-i18n="exp.date">Fecha</span> <input type="date" name="date" /></label>
+            <label class="span2"
+              ><span data-i18n="exp.note">Nota (opcional)</span> <input name="note" maxlength="500"
+            /></label>
+            <p id="preview" class="muted small span2" aria-live="polite"></p>
+            <button type="submit" class="primary" data-i18n="exp.submit">Registrar gasto</button>
+          </form>
+        </details>
+
+        <form id="filter-form" class="card filters">
+          <label
+            ><span data-i18n="filter.from">Desde</span> <input type="date" name="from"
+          /></label>
+          <label><span data-i18n="filter.to">Hasta</span> <input type="date" name="to" /></label>
+          <label
+            ><span data-i18n="filter.category">Categoría</span>
+            <select name="category"></select
+          ></label>
+          <label
+            ><span data-i18n="filter.method">Método</span>
+            <select name="method"></select
+          ></label>
+          <label
+            ><span data-i18n="filter.status">Estado</span>
+            <select name="status"></select
+          ></label>
+          <label
+            ><span data-i18n="filter.min">Mín. USD</span>
+            <input name="min" inputmode="decimal" placeholder="0"
+          /></label>
+          <label
+            ><span data-i18n="filter.max">Máx. USD</span>
+            <input name="max" inputmode="decimal" placeholder="∞"
+          /></label>
+          <div class="filter-actions">
+            <button type="submit" class="secondary" data-i18n="filter.apply">Filtrar</button>
+            <button type="reset" class="ghost" data-i18n="filter.clear">Limpiar</button>
+            <a id="export" class="ghost button" href="#">⬇ CSV</a>
+          </div>
+        </form>
+
+        <p id="list-summary" class="muted"></p>
+        <div class="table-wrap card">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th data-i18n="list.date">Fecha</th>
+                <th data-i18n="list.description">Descripción</th>
+                <th data-i18n="list.category">Categoría</th>
+                <th data-i18n="list.method">Método</th>
+                <th data-i18n="list.status">Estado</th>
+                <th class="num" data-i18n="list.amount">Monto</th>
+                <th class="num">USD</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button id="prev" class="ghost" data-i18n="list.prev">‹ Anterior</button>
+          <span id="page-info" class="muted small"></span>
+          <button id="next" class="ghost" data-i18n="list.next">Siguiente ›</button>
+        </div>
+      </section>
+
+      <!-- Cuenta -->
+      <section id="tab-account" class="panel" hidden>
+        <div class="account">
+          <form id="name-form" class="card stack" novalidate>
+            <h2 data-i18n="acct.nameTitle">Tu nombre</h2>
+            <label>
+              <span data-i18n="acct.nameLabel">Nombre completo</span>
+              <input name="fullName" autocomplete="name" maxlength="60" placeholder="María Pérez" />
+            </label>
+            <p class="muted small" data-i18n="acct.nameHint">
+              Se muestra aquí y en el saludo del bot. Déjalo vacío para quitarlo.
+            </p>
+            <p class="error" role="alert" hidden></p>
+            <button type="submit" class="primary" data-i18n="acct.nameSave">Guardar nombre</button>
+          </form>
+
+          <form id="password-form" class="card stack" novalidate>
+            <h2 data-i18n="acct.changePassword">Cambiar clave</h2>
+            <label>
+              <span data-i18n="acct.current">Clave actual</span>
+              <input name="current" type="password" autocomplete="current-password" required />
+            </label>
+            <label>
+              <span data-i18n="acct.new">Clave nueva</span>
+              <input name="password" type="password" autocomplete="new-password" required />
+            </label>
+            <label>
+              <span data-i18n="acct.confirm">Repite la clave nueva</span>
+              <input name="confirm" type="password" autocomplete="new-password" required />
+            </label>
+            <p class="muted small" data-i18n="acct.closesOthers">
+              Se cerrarán tus otras sesiones (bot y web). Esta ventana sigue abierta.
+            </p>
+            <p class="error" role="alert" hidden></p>
+            <button type="submit" class="primary" data-i18n="acct.changePassword">
+              Cambiar clave
+            </button>
+          </form>
+
+          <div class="card stack">
+            <h2 data-i18n="acct.sessions">Sesiones</h2>
+            <p class="muted small" data-i18n="acct.sessionsText">
+              Cierra la sesión en el bot de Telegram y en todos los navegadores, incluido este.
+            </p>
+            <button id="logout-all" class="secondary" data-i18n="acct.logoutAll">
+              Cerrar todas las sesiones
+            </button>
+          </div>
+
+          <div class="card stack">
+            <h2 data-i18n="acct.forgotTitle">¿Olvidaste tu clave?</h2>
+            <p class="muted small" data-i18n="acct.forgotText">
+              Escribe /recuperar en el bot, o usa “¿Olvidaste tu clave?” al entrar: te llega un
+              enlace por Telegram.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script src="vendor/chart-4.4.1.umd.js"></script>
+    <script src="web.js"></script>
+  </body>
+</html>

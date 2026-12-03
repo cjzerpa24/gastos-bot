@@ -2,9 +2,15 @@
 
 ## Estado
 
-- Fase actual: **0**
-- Última actualización: 2026-12-02
-- Resumen de la última fase cerrada: —
+- Fase actual: **cerradas 0–5 y 7**; Fase 6: 6.2–6.4 hechas, 6.1 pendiente (opcional).
+- Última actualización: 2026-12-03
+- Resumen: todo el código está hecho, probado (470 tests) y desplegado en
+  https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). Pruebas manuales 2.12 (bot,
+  incluida otra cuenta de Telegram) y 7.5 (web y recuperación de clave) aprobadas por el humano el
+  2026-12-03. Después del MVP se agregaron: menú de botones, tasas automáticas BCV/USDT (MontosVE),
+  presupuestos con avisos y facturas por foto (Workers AI), tema claro/oscuro e idioma ES/EN en la
+  web, y nombre completo en la cuenta. Secretos de GitHub cargados (4.5): desde ahora cada merge a
+  `main` aplica las migraciones remotas y despliega solo. Pendiente: 6.1 (opcional).
 
 ## Decisiones
 
@@ -14,7 +20,34 @@
 - 2026-12-02 — Exportación en CSV (XLSX es demasiado pesado para 10 ms de CPU).
 - 2026-12-02 — Tests con `@cloudflare/vitest-plugin` (nuevo nombre oficial de `@cloudflare/vitest-pool-workers`, que quedó deprecado) + Vitest 4. Misma integración, solo cambia el paquete.
 - 2026-12-02 — `npm install` usa `legacy-peer-deps` (`.npmrc`) por un bug de npm 10 al resolver los peers opcionales de Vite. TypeScript fijado en 6.0 (typescript-eslint aún no soporta 7).
-- 2026-12-02 — 0.3 pendiente (requiere H2): `wrangler.jsonc` tiene un `database_id` de ceros que sirve para local y tests; hay que reemplazarlo antes del deploy.
+- 2026-12-02 — `/registro` verifica primero si el `telegram_user_id` ya tiene cuenta y después pide el código (el PLAN lo pide al revés); así no se gastan intentos de código. Las fallas del código de invitación comparten el bloqueo por `tg:<id>` con `/login`.
+- 2026-12-02 — "La clave no puede contener el identificador": como la clave es alfanumérica y el email lleva `@`, se compara contra fragmentos alfanuméricos (email sin símbolos, parte local del email, dígitos del teléfono en formato internacional y nacional) de 4+ caracteres.
+- 2026-12-02 — Bloqueo: 5 fallos dentro de 15 min bloquean 15 min desde el 5.º fallo; un login exitoso reinicia el conteo.
+- 2026-12-02 — `d=dd/mm` sin año usa el año actual, o el anterior si esa fecha aún no llega. Igual para `/resumen MM`.
+- 2026-12-02 — Solo chats privados (en grupos el bot responde que no funciona ahí), para que nunca se escriban claves en un grupo.
+- 2026-12-02 — La URL de la Mini App para `/app` se toma del origen del request del webhook (sin variable nueva). `webhook:set` también configura `setChatMenuButton` con `PUBLIC_URL`.
+- 2026-12-02 — `/api/catalog` incluye la tasa sugerida (`rate`) para el formulario de la Mini App.
+- 2026-12-02 — El CSV neutraliza celdas que empiezan con `= + - @` (inyección de fórmulas) anteponiendo `'`.
+- 2026-12-02 — 0.3 hecha: D1 `gastos` creada en Cloudflare (región ENAM); `wrangler.jsonc` usa su `database_id` real (los tests siguen usando D1 local).
+- 2026-12-02 — Node mínimo 22.12 (no 20): Wrangler 4 se niega a correr en Node 20. Se actualizaron `engines`, README y CLAUDE.md, y se agregó `.nvmrc`. CI ya usaba Node 22.
+- 2026-12-02 — Primer deploy en https://gastos-bot.cjzerpa24.workers.dev (lo corrió el humano desde su máquina; migraciones remotas aplicadas). `workers_dev: true` explícito y `preview_urls: false` (no se usan URLs de preview). `webhook:set` hecho (bot @gastos_usd_ves_bot); 2.11 cerrada.
+- 2026-12-02 — 1.9: el login usa 37 ms de CPU con 100000 iteraciones (pasa hoy; el plan gratis tolera picos ocasionales). El humano decidió mantener 100000 y vigilar. Si aparecen errores `exceededCpu` en `wrangler tail` o en las métricas, bajar `PBKDF2_ITERATIONS` (~20000) y agregar re-hash al hacer login, o pasar a Workers Paid.
+- 2026-12-02 — `/tasa` con valor completa los gastos de esa misma fecha que se guardaron sin tasa (USD sin `amount_ves_cents`). Los que ya tienen tasa no se tocan, y cambiar la tasa después no reescribe los ya completados. Pedido por el humano tras registrar un gasto con `d=ayer` sin tasa de ese día.
+- 2026-12-02 — Listas propias (pedido del humano): la lista base sigue idéntica a la plantilla Excel para todos, pero cada usuario puede agregar categorías/métodos propios, ocultar los base que no usa y borrar los propios; los base no se renombran ni se borran (así los gastos viejos y el Excel siguen coherentes). Se gestiona por comandos (`/categorias`, `/metodos`), sin pantalla nueva en la Mini App. Contradice "Catálogos idénticos a la plantilla Excel" de CLAUDE.md solo para los ítems agregados por cada usuario.
+- 2026-12-02 — Número de gasto por usuario (pedido del humano): el `#n` que ve cada usuario es `expenses.user_seq` (1, 2, 3… por usuario), no el `id` global, que ya no se muestra. `users.expense_seq` guarda el último número entregado; se asigna en una transacción (batch de D1) y nunca se reutiliza tras borrar, para que un `#n` viejo no apunte a otro gasto. La migración `0004` numera los gastos existentes por orden de creación (backfill de una sola vez dentro de la migración).
+- 2026-12-02 — Web con login y dashboard (pedido del humano): en el mismo repo y el mismo Worker (misma URL, cookie de sesión sin CORS, código compartido, un solo deploy), en JS vanilla + Chart.js (sin build). Ver Fase 7. El filtro de "monto pagado" es rango de monto en USD + estado.
+- 2026-12-02 — Chart.js se sirve desde el propio Worker (`public/web/vendor/chart-4.4.1.umd.js`, copiado del paquete oficial de npm, licencia MIT al lado) en vez de cdnjs: sin scripts de terceros, la CSP de `/web` queda en `script-src 'self'` y no hace falta SRI. No es una dependencia de npm (no entra al bundle del Worker). Cabeceras de seguridad en `public/_headers`.
+- 2026-12-03 — La raíz `/` redirige a `/web/` (`public/_redirects`) y la Mini App pasa a `/miniapp/` (botón de `/app` y botón de menú actualizados; hay que volver a correr `webhook:set`). Logo del bot como `logo.svg` (favicon y cabecera de la web).
+- 2026-12-03 — Recuperar la clave por Telegram (pedido del humano). Cambia la regla 2 de seguridad de CLAUDE.md: `/recuperar` se suma a los comandos que funcionan sin sesión. Como cada cuenta está atada al Telegram que la registró, tener ese Telegram es la prueba de identidad: `/recuperar` pide la clave nueva dos veces (borra los mensajes y guarda solo el hash pendiente, igual que `/clave`), no pide la anterior, levanta los bloqueos por intentos fallidos, cierra todas las sesiones (bot y web) y deja la sesión iniciada en el bot. Consecuencia aceptada: quien tenga el Telegram desbloqueado del dueño puede cambiar la clave (ya podía usar su sesión del bot).
+- 2026-12-03 — "¿Olvidaste tu clave?" en la web: `POST /api/web/forgot` responde siempre lo mismo (exista o no la cuenta) y el bot manda al chat de Telegram vinculado un botón con un enlace de un solo uso (`/web/#reset=<token>`, 32 bytes aleatorios, en la base solo su SHA-256, vence en 15 min, migración `0006`). El token va en el `#` para que no quede en logs ni en `Referer`, y la página lo borra de la barra de direcciones. Límite: 5 pedidos cada 15 min por IP y por identificador (claves `reset:*` en `auth_attempts`). Pedir un enlace nuevo, o cambiar la clave por cualquier vía, anula los anteriores. Aviso por Telegram cuando la clave cambia desde la web. Nota: el registro del bot ya revela si un email existe ("ya está registrado"), así que la respuesta uniforme es defensa en profundidad, no una garantía.
+- 2026-12-03 — Categoría y método sin `#`/`@` (pedido del humano; eligió "detectar palabras" frente a etiquetas `cat=`/`met=` o solo botones): ver §5. `#` y `@` siguen funcionando. Riesgo aceptado: una palabra de la descripción que sea alias (p. ej. "trabajo", "casa", "personal") se toma como categoría; la confirmación la muestra y se puede deshacer. Ayuda, ejemplos y `/categorias`/`/metodos` ya no muestran `#`/`@`.
+- 2026-12-03 — Fase 6.2 adelantada (pedido del humano): tasas automáticas desde MontosVE (`GET https://api.montosve.com/v1/fx/rates?trade_type=buy`, header `X-API-Key`, secreto `MONTOSVE_API_KEY`). Se guarda por día la tasa BCV USD/VES y EUR/VES (con su fecha valor: lo que el BCV publica a las 17:00 vale para el día hábil siguiente) y el USDT/VES de Binance P2P, lado compra (precio promedio de MontosVE; día de Caracas de la muestra; gana la muestra más nueva). Tabla `market_rates` (migración `0007`) **sin `user_id`**: son datos públicos de referencia, compartidos; contradice "toda consulta filtra por `user_id`" de CLAUDE.md solo para esta tabla, que no tiene datos de usuarios. EUR→USD se calcula (tasa euro ÷ tasa dólar), no se guarda. Plan gratis de MontosVE: 500 consultas/mes y solo 3 días de historial, por eso el bot guarda su propio historial; 2 consultas/día (09:00 y 17:30 Caracas) ≈ 62/mes. Precedencia de la tasa de un gasto: `t=` > tasa propia del día > BCV vigente (hasta 4 días atrás, por fines de semana y feriados) > tasa propia de los 3 días anteriores. El recordatorio "¿Tasa de hoy?" no se manda si hay BCV vigente. Si MontosVE falla o no hay clave, el job lo registra y sigue (respaldo manual). Bybit P2P y el lado venta no se guardan (se pueden agregar).
+- 2026-12-03 — Pestaña "Cuenta" en la web: cambiar la clave (pide la actual; cierra las demás sesiones del bot y la web, y renueva la cookie de este navegador) y "Cerrar todas las sesiones" (bot y web, incluida esta).
+- 2026-12-03 — Menú de botones en el bot (pedido del humano): teclado fijo con ➕ Nuevo gasto, 💱 Tasas, 📊 Resumen, 🧾 Últimos, 📤 Exportar y ⚙️ Más (botones inline para el resto). Al tocar una acción el bot pide los datos paso a paso (flows `new_expense`: monto → moneda con botones → descripción, y `rate_input`). Un toque del menú cancela el flujo en curso. Sin sesión se muestra otro teclado (🔑 Iniciar sesión, 📝 Crear cuenta, 🆘 Olvidé mi clave): `require-session` deja pasar esas tres etiquetas porque equivalen a `/login`, `/registro` y `/recuperar` (amplía la regla 2 de seguridad solo con esos alias). Los comandos siguen funcionando igual.
+- 2026-12-03 — Fase 6.3 adelantada (pedido del humano): presupuesto mensual por categoría, **solo en dólares** (todo gasto tiene su monto en USD; los gastos en Bs. cuentan con su equivalente). Tabla `budgets` (migración `0008`, PK `user_id`+nombre de la categoría). Cuenta lo gastado en el mes del gasto (no Anulado, incluye Pendiente/Parcial). El aviso es sin estado: sale cuando un gasto hace cruzar el 80 % o el 100 % (si cruza ambos, solo el de 100 %); por eso deshacer y volver a cargar puede repetirlo, y cambiar un gasto de Anulado a Pagado no avisa. En el bot llega como un mensaje aparte después de la confirmación; en la Mini App y la web, dentro del aviso de "registrado" (campo `budgetAlert` de la API).
+- 2026-12-03 — Factura por foto (pedido del humano; eligió Workers AI frente a OCR.space y Google Vision). Se agrega el binding `AI` de Workers AI al Stack (no es dependencia npm; plan gratis con cuota diaria). Modelo `@cf/meta/llama-4-scout-17b-16e-instruct` (visión; no pide aceptar licencia), que solo **transcribe**: los campos los extrae `src/domain/receipt.ts` (testeable). Comercio = primera línea útil debajo de `SENIAT` (salta RIF y palabras clave); fecha = `FECHA` (si falta o es futura, hoy, y se avisa); total = `TOTAL A PAGAR` si existe (IGTF), si no el último `TOTAL` que no sea SUBTOTAL/IVA/EXENTO/BASE/IGTF. Tasa: la vigente en la fecha de la factura (`resolveRate`); si no hay, se pide `/tasa … d=fecha`. El resultado va al borrador `expense_draft` (botones de categoría y método, ❌ Cancelar). Imágenes de hasta 1,5 MB (foto o archivo JPG/PNG/WebP). El OCR corre con `ctx.waitUntil` después de responder el webhook (el Worker guarda el `waitUntil` por `update_id`), así Telegram no espera ni reintenta. Nunca se loguea el texto de la factura ni la URL de descarga (lleva el token). Los tests desactivan los bindings remotos (`remoteBindings: false`) y usan un OCR falso.
+- 2026-12-03 — Tema e idioma en la web (pedido del humano): botón 🌙/☀️ (por defecto sigue el tema del sistema; al tocarlo se fija claro u oscuro) y selector ES/EN en el login y en la barra superior. Se guardan en `localStorage` de cada navegador (no en la cuenta) y los aplica `public/web/i18n.js`, cargado en `<head>` para que no parpadee (la CSP no permite scripts inline). **Solo la web**: el bot y la Mini App siguen en español, como pide CLAUDE.md ("Mensajes al usuario: español"); esto lo contradice solo para la web y solo si el usuario elige inglés. En inglés: fechas mm/dd/aaaa, `Bs. 1,234.56`, meses y estados (Pagado → Paid…) traducidos; los nombres de categorías y métodos son datos del usuario y no se traducen. Los errores de la API siguen en español y la página traduce los conocidos (los desconocidos se muestran tal cual); el aviso de presupuesto llega además estructurado (`budgetAlertInfo`) para armarlo en el idioma elegido.
+- 2026-12-03 — Nombre completo en la cuenta (pedido del humano): columna opcional `users.full_name` (migración `0009`, `NULL` = sin nombre). Se pide al registrarse, después del email/teléfono (opcional, «⏭ Omitir»; agregado después a pedido del humano, ver §2.5), y se cambia con `/nombre` (o `/nombre María Pérez`; «borrar» lo quita) o en la web (Cuenta → Tu nombre; vacío lo quita). Reglas (`src/domain/full-name.ts`): se normaliza (NFC, espacios colapsados), 2–60 caracteres, solo letras de cualquier alfabeto con acentos, espacio, apóstrofo, guion y punto; sin números, símbolos ni emojis. Se usa en el saludo de `/login`, en `/perfil` y en la barra superior de la web (en lugar del email enmascarado). No sirve para iniciar sesión ni es único.
 
 ---
 
@@ -68,9 +101,10 @@ Ambos son únicos en la tabla `users`.
 1. Si `REGISTRATION_MODE=invite`, pide el código de invitación. Si no coincide, cuenta como intento fallido.
 2. Si el `telegram_user_id` ya tiene cuenta → "Ya tienes cuenta, usa /login".
 3. Pide el identificador: botón "📱 Compartir teléfono" o escribir el email o teléfono.
+3b. Pide el nombre completo (opcional, botón "⏭ Omitir"; mismas reglas que `/nombre`; si no es válido, lo vuelve a pedir). Se guarda en `conversations` (no es secreto) y se crea con la cuenta.
 4. Pide la clave. **Borra el mensaje** y valida las reglas.
 5. Pide repetir la clave. **Borra el mensaje** y compara (en memoria, contra el hash recién calculado; nunca guardar la clave en `conversations`).
-6. Crea el usuario y una sesión, y responde "✅ Cuenta creada. Ya puedes registrar gastos. Prueba: /g 25 usd almuerzo #comida @efectivo".
+6. Crea el usuario y una sesión, y responde (con "¡Bienvenido/a, <nombre>!" si lo dio) "✅ Cuenta creada. Ya puedes registrar gastos. Prueba: /g 25 usd almuerzo #comida @efectivo".
 
 **`/login`**
 1. Pide el email o teléfono (o el botón para compartir teléfono).
@@ -80,7 +114,7 @@ Ambos son únicos en la tabla `users`.
 
 **`/logout`** revoca la sesión activa.
 **`/clave`** cambia la clave: pide la actual, luego la nueva y su confirmación, borra los tres mensajes y revoca las otras sesiones.
-**`/perfil`** muestra el identificador enmascarado (`c***@gmail.com`, `+58412***4567`) y permite agregar el que falte.
+**`/perfil`** muestra el nombre (si lo puso), el identificador enmascarado (`c***@gmail.com`, `+58412***4567`) y permite agregar el que falte. **`/nombre`** pone, cambia o quita el nombre completo (opcional; ver Decisiones 2026-12-03).
 **`/cancelar`** aborta cualquier flujo en curso.
 
 - Un flujo vence a los 10 minutos sin respuesta (`conversations.expires_at`).
@@ -202,6 +236,20 @@ Coincidencia: minúsculas, sin acentos; se acepta el alias exacto o un prefijo �
 
 **Estados** (`!alias`): `!pagado` (por defecto), `!pendiente`, `!parcial`, `!anulado`.
 
+**Listas propias por usuario** (migración `0003`, ver Decisiones): la lista base de arriba es igual
+para todos y no se renombra. Cada usuario puede:
+
+- agregar sus categorías y métodos (`/categorias agregar Mascotas`, `/metodos agregar Kontigo`):
+  nombre de 2 a 40 caracteres (letras, números, espacios y `. , / ( ) & + ' -`), alias = nombre
+  compacto sin acentos ni espacios, máximo 30 por tipo, sin chocar con un nombre o alias existente;
+  códigos `uc<id>` / `um<id>` para `callback_data`;
+- ocultar ítems base que no usa (`ocultar` / `mostrar`): no salen en botones, Mini App ni `/g`;
+- borrar sus ítems propios (`borrar`). Los gastos guardan el nombre, así que conservan el texto.
+
+Siempre queda al menos un ítem visible por tipo. Tablas: `custom_catalog_items`
+(`user_id, kind, name, name_key`, único por `user_id, kind, name_key`) y `hidden_catalog_items`
+(`user_id, code`).
+
 ## 5. Gramática de `/g`
 
 ```
@@ -214,6 +262,12 @@ Coincidencia: minúsculas, sin acentos; se acepta el alias exacto o un prefijo �
   - `t=<tasa>` tasa explícita
   - `d=<fecha>`: `YYYY-MM-DD`, `dd/mm`, `dd/mm/aaaa`, `hoy`, `ayer`
   - `#categoria`, `@metodo`, `!estado`
+  - Desde 2026-12-03 la categoría y el método también se reconocen sin `#`/`@`: la última secuencia
+    de 1 a 3 palabras completas que coincide exactamente con un alias o nombre (sin acentos,
+    mayúsculas ni puntuación; sin prefijos) de la lista del usuario. Primero el método, después la
+    categoría; `efectivo` sigue la moneda. Las palabras reconocidas salen de la descripción, salvo
+    que sean la única palabra (`/g 50 usd mercado pm` → descripción "mercado"). `#`/`@` explícitos
+    ganan. Lo que no se reconozca se pregunta con botones.
   - `// texto`: todo lo que viene después es la observación
 - Las palabras restantes forman la **descripción** (obligatoria).
 - Desde la Fase 3: un mensaje sin comando que empiece con un número se trata como `/g`.
@@ -231,7 +285,7 @@ Coincidencia: minúsculas, sin acentos; se acepta el alias exacto o un prefijo �
 1. `t=` explícito.
 2. `rates[user, spent_on]`.
 3. La tasa más reciente de los 3 días anteriores, avisando "Usé la tasa del dd/mm".
-4. Si no hay ninguna: con VES, error "No tengo tasa para dd/mm. Envía /tasa 305,50 o agrega t=…"; con USD se guarda sin tasa (`amount_ves_cents = NULL`).
+4. Si no hay ninguna: con VES, error "No tengo tasa para dd/mm. Envía /tasa 305,50 o agrega t=…"; con USD se guarda sin tasa (`amount_ves_cents = NULL`). Si después se carga la tasa de ese día con `/tasa`, el gasto se completa (ver 2.8b).
 
 **Confirmación**
 
@@ -254,16 +308,21 @@ categoría desconocida, dos `#`, fecha inválida, `t=0`.
 | Comando | Requiere sesión | Descripción |
 |---|---|---|
 | `/start`, `/ayuda` | No | Bienvenida y ayuda según el estado (con o sin sesión) |
-| `/registro`, `/login`, `/cancelar` | No | Ver §2.5 |
+| `/registro`, `/login`, `/recuperar`, `/cancelar` | No | Ver §2.5 (`/recuperar`: ver Decisiones 2026-12-03) |
 | `/logout`, `/clave`, `/perfil` | Sí | Ver §2.5 |
+| `/nombre [nombre completo \| borrar]` | Sí | Nombre completo del perfil; sin argumento lo pide |
 | `/g` | Sí | Registrar un gasto |
-| `/tasa [valor] [d=fecha]` | Sí | Sin valor: muestra la tasa vigente. Con valor: la guarda (upsert) |
+| `/tasa [valor] [d=fecha]` | Sí | Sin valor: muestra la tasa vigente. Con valor: la guarda (upsert) y completa los gastos de esa fecha que quedaron sin tasa |
 | `/resumen [YYYY-MM \| MM \| anterior]` | Sí | Resumen del mes (por defecto, el mes en curso) |
 | `/ultimos [n≤20]` | Sí | Últimos gastos con su ID |
 | `/borrar <id>` | Sí | Pide confirmación con botón y luego borra |
 | `/estado <id> <estado>` | Sí | Cambia el estado |
 | `/exportar [YYYY-MM]` | Sí | CSV (Fase 4) |
+| `/categorias [agregar\|ocultar\|mostrar\|borrar <nombre>]` | Sí | Lista las categorías con sus `#alias`; cambia la lista propia (§4) |
+| `/metodos [agregar\|ocultar\|mostrar\|borrar <nombre>]` | Sí | Igual, para métodos de pago (`@alias`) |
 | `/app` | Sí | Abre la Mini App (Fase 5) |
+| `/presupuesto [<categoría> <monto $> \| <categoría> 0 \| borrar <categoría>]` | Sí | Sin argumentos: presupuestos del mes con barra de progreso. Con argumentos: define, cambia o quita (Fase 6.3) |
+| `/menu` | Sí | Muestra el menú de botones (sin sesión: "Inicia sesión" + el teclado de login) |
 
 **Formato de `/resumen`**
 
@@ -298,10 +357,12 @@ Por método
 | `SESSION_TTL_DAYS` | var | `wrangler.jsonc` | `30` |
 | `TZ_NAME` | var | `wrangler.jsonc` | `America/Caracas` |
 | `PUBLIC_URL` | `.dev.vars` (solo para el script) | | `https://gastos-bot.<sub>.workers.dev` |
+| `MONTOSVE_API_KEY` | secret (opcional) | `wrangler secret` / `.dev.vars` | API key de montosve.com (6.2) |
 
 Cron en `wrangler.jsonc`:
 - `"0 12 1 * *"`: resumen del mes anterior (08:00 en Caracas) a usuarios con sesión activa.
-- `"0 13 * * *"`: limpieza diaria y recordatorio "¿Tasa de hoy?" si el usuario no la cargó (desactivable con `/recordatorio off`, Fase 4).
+- `"0 13 * * *"`: tasas del mercado (6.2), limpieza diaria y recordatorio "¿Tasa de hoy?" si el usuario no la cargó y no hay tasa BCV vigente (desactivable con `/recordatorio off`, Fase 4).
+- `"30 21 * * *"`: tasas del mercado (17:30 en Caracas, después de que el BCV publica la del día hábil siguiente).
 
 ---
 
@@ -311,12 +372,12 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 
 ### Fase 0 — Preparación
 
-- [ ] 👤 H1 Crear el bot con @BotFather y guardar `BOT_TOKEN`.
-- [ ] 👤 H2 Crear cuenta en Cloudflare y ejecutar `npx wrangler login` (o exportar `CLOUDFLARE_API_TOKEN`).
-- [ ] 👤 H3 Generar `WEBHOOK_SECRET` y `REGISTRATION_CODE`, y crear `.dev.vars` a partir de `.dev.vars.example`.
+- [x] 👤 H1 Crear el bot con @BotFather y guardar `BOT_TOKEN`.
+- [x] 👤 H2 Crear cuenta en Cloudflare y ejecutar `npx wrangler login` (o exportar `CLOUDFLARE_API_TOKEN`).
+- [x] 👤 H3 Generar `WEBHOOK_SECRET` y `REGISTRATION_CODE`, y crear `.dev.vars` a partir de `.dev.vars.example`.
 - [x] 0.1 Scaffold: `package.json` con los scripts de CLAUDE.md, `tsconfig` strict, ESLint, Prettier, Vitest con pool de Workers, `.gitignore` (`.dev.vars`, `.wrangler/`, `node_modules/`), `.dev.vars.example`.
 - [x] 0.2 `wrangler.jsonc`: `name: gastos-bot`, `main: src/index.ts`, `compatibility_date` = la fecha de hoy, binding D1 `DB`, vars, crons, `assets.directory: ./public`.
-- [ ] 0.3 `npx wrangler d1 create gastos` y pegar el `database_id` (requiere H2).
+- [x] 0.3 `npx wrangler d1 create gastos` y pegar el `database_id` (requiere H2).
 - [x] 0.4 `migrations/0001_init.sql` (§3) y `npm run db:migrate:local`.
 - [x] 0.5 `src/index.ts` con `GET /health` → 200 `ok`, más su test. `src/log.ts` con un logger que redacta secretos.
 
@@ -324,69 +385,113 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 
 ### Fase 1 — Autenticación
 
-- [ ] 1.1 `domain/credentials.ts`: validar email, normalizar teléfono a E.164 (+58), reglas de clave, enmascarar identificador. Con tests.
-- [ ] 1.2 `infra/crypto/password.ts`: `hashPassword`, `verifyPassword` (PBKDF2, tiempo constante). Tests: el mismo input con salts distintos da hashes distintos; verify ok/fail; respeta las iteraciones guardadas.
-- [ ] 1.3 Repos D1: users, sessions, auth_attempts, conversations. Tests de integración.
-- [ ] 1.4 Casos de uso `app/auth/*`: register, login, logout, changePassword, getActiveSession (sliding), rate limiting. Con tests (incluye bloqueo tras 5 fallos y la cuenta ligada a otro `telegram_user_id`).
-- [ ] 1.5 `bot/bot.ts`: grammY, `secretToken`, error handler y middleware `require-session` con la lista blanca de §6.
-- [ ] 1.6 Flujos `/registro`, `/login`, `/logout`, `/clave`, `/perfil`, `/cancelar`, `/start`, `/ayuda`, con `deleteMessage` en cada mensaje que trae clave y vencimiento a los 10 min.
-- [ ] 1.7 Tests de integración del webhook con updates simulados (interceptar la API de Telegram con un transformer de grammY; nunca llamar la API real en tests): sin secret → 401; sin sesión → mensaje de login; registro completo; login con clave mala; el mensaje con la clave se borra.
-- [ ] 1.8 `scripts/set-webhook.ts`: `setWebhook` (url `${PUBLIC_URL}/webhook`, `secret_token`, `allowed_updates: ["message","callback_query"]`, `drop_pending_updates: true`) y `setMyCommands` con descripciones en español.
-- [ ] 1.9 ⚠️ Medir el CPU de login y registro con `wrangler dev`. Si se acerca a 10 ms, detenerse y reportar (§2.4).
+- [x] 1.1 `domain/credentials.ts`: validar email, normalizar teléfono a E.164 (+58), reglas de clave, enmascarar identificador. Con tests.
+- [x] 1.2 `infra/crypto/password.ts`: `hashPassword`, `verifyPassword` (PBKDF2, tiempo constante). Tests: el mismo input con salts distintos da hashes distintos; verify ok/fail; respeta las iteraciones guardadas.
+- [x] 1.3 Repos D1: users, sessions, auth_attempts, conversations. Tests de integración.
+- [x] 1.4 Casos de uso `app/auth/*`: register, login, logout, changePassword, getActiveSession (sliding), rate limiting. Con tests (incluye bloqueo tras 5 fallos y la cuenta ligada a otro `telegram_user_id`).
+- [x] 1.5 `bot/bot.ts`: grammY, `secretToken`, error handler y middleware `require-session` con la lista blanca de §6.
+- [x] 1.6 Flujos `/registro`, `/login`, `/logout`, `/clave`, `/perfil`, `/cancelar`, `/start`, `/ayuda`, con `deleteMessage` en cada mensaje que trae clave y vencimiento a los 10 min.
+- [x] 1.7 Tests de integración del webhook con updates simulados (interceptar la API de Telegram con un transformer de grammY; nunca llamar la API real en tests): sin secret → 401; sin sesión → mensaje de login; registro completo; login con clave mala; el mensaje con la clave se borra.
+- [x] 1.8 `scripts/set-webhook.ts`: `setWebhook` (url `${PUBLIC_URL}/webhook`, `secret_token`, `allowed_updates: ["message","callback_query"]`, `drop_pending_updates: true`) y `setMyCommands` con descripciones en español.
+- [x] 1.9 ⚠️ Medir el CPU de login y registro con `wrangler dev`. Si se acerca a 10 ms, detenerse y reportar (§2.4).
 
 **Aceptación:** un usuario sin sesión no puede usar nada fuera de la lista blanca; registro, login, logout y cambio de clave funcionan en los tests de integración; ningún log contiene claves.
 
 ### Fase 2 — Gastos (MVP)
 
-- [ ] 2.1 `domain/money.ts`: conversiones y formato USD/VES. Con tests.
-- [ ] 2.2 `domain/parse-amount.ts`: tabla de casos de §5. Con tests.
-- [ ] 2.3 `domain/catalog.ts`: alias, acentos, prefijos únicos, `@efectivo` según moneda. Con tests.
-- [ ] 2.4 `domain/dates.ts`: hoy y ayer en Caracas, rango de un mes, parseo de `d=`. Con tests (incluye las 23:30 de Caracas, que ya son el día siguiente en UTC).
-- [ ] 2.5 `domain/parse-expense.ts`: ≥ 25 casos. En esta fase `#` y `@` son obligatorios; si faltan, error con un ejemplo.
-- [ ] 2.6 Repos D1 de expenses y rates, más `app/rates/resolve-rate.ts`. Con tests.
-- [ ] 2.7 `app/expenses/register-expense.ts` y el comando `/g` con la confirmación de §5.
-- [ ] 2.8 Comando `/tasa`.
-- [ ] 2.9 `domain/summary.ts`, `app/expenses/monthly-summary.ts` y `/resumen` con el formato de §6.
-- [ ] 2.10 Test de aislamiento: el usuario A no ve ni modifica gastos ni tasas del usuario B.
-- [ ] 2.11 ⚠️ Deploy: 👤 el humano ejecuta `wrangler secret put` para cada secreto; Claude corre `db:migrate:remote`, `deploy` y `webhook:set` tras su confirmación.
-- [ ] 2.12 👤 Prueba manual en Telegram: registro, login, `/g`, `/resumen`; otra cuenta de Telegram no puede usar los datos.
+- [x] 2.1 `domain/money.ts`: conversiones y formato USD/VES. Con tests.
+- [x] 2.2 `domain/parse-amount.ts`: tabla de casos de §5. Con tests.
+- [x] 2.3 `domain/catalog.ts`: alias, acentos, prefijos únicos, `@efectivo` según moneda. Con tests.
+- [x] 2.4 `domain/dates.ts`: hoy y ayer en Caracas, rango de un mes, parseo de `d=`. Con tests (incluye las 23:30 de Caracas, que ya son el día siguiente en UTC).
+- [x] 2.5 `domain/parse-expense.ts`: ≥ 25 casos. En esta fase `#` y `@` son obligatorios; si faltan, error con un ejemplo.
+- [x] 2.6 Repos D1 de expenses y rates, más `app/rates/resolve-rate.ts`. Con tests.
+- [x] 2.7 `app/expenses/register-expense.ts` y el comando `/g` con la confirmación de §5.
+- [x] 2.8 Comando `/tasa`.
+- [x] 2.8b `/tasa` completa los gastos de esa fecha guardados sin tasa (solo `rate_milli IS NULL`; nunca reescribe uno con tasa) e informa cuántos.
+- [x] 2.9 `domain/summary.ts`, `app/expenses/monthly-summary.ts` y `/resumen` con el formato de §6.
+- [x] 2.10 Test de aislamiento: el usuario A no ve ni modifica gastos ni tasas del usuario B.
+- [x] 2.11 ⚠️ Deploy: 👤 el humano ejecuta `wrangler secret put` para cada secreto; Claude corre `db:migrate:remote`, `deploy` y `webhook:set` tras su confirmación.
+- [x] 2.12 👤 Prueba manual en Telegram: registro, login, `/g`, `/resumen`; otra cuenta de Telegram no puede usar los datos.
 
 **Aceptación:** flujo completo en producción. `wrangler tail` sin errores durante la prueba.
 
 ### Fase 3 — Comodidad
 
-- [ ] 3.1 Si faltan `#` o `@`: borrador en `conversations` (flow `expense_draft`) y teclado inline para elegirlos. `callback_data` con códigos cortos (menos de 64 bytes).
-- [ ] 3.2 Botones en la confirmación: ↩️ Deshacer (válido 10 min) y ⏳ Pendiente.
-- [ ] 3.3 `/ultimos`, `/borrar` (con confirmación), `/estado`.
-- [ ] 3.4 Mensaje sin comando que empieza con un número → `/g`.
-- [ ] 3.5 Categoría o método desconocido → "¿Quisiste decir…?" con botones (distancia de Levenshtein ≤ 2).
+- [x] 3.1 Si faltan `#` o `@`: borrador en `conversations` (flow `expense_draft`) y teclado inline para elegirlos. `callback_data` con códigos cortos (menos de 64 bytes).
+- [x] 3.2 Botones en la confirmación: ↩️ Deshacer (válido 10 min) y ⏳ Pendiente.
+- [x] 3.3 `/ultimos`, `/borrar` (con confirmación), `/estado`.
+- [x] 3.4 Mensaje sin comando que empieza con un número → `/g`.
+- [x] 3.5 Categoría o método desconocido → "¿Quisiste decir…?" con botones (distancia de Levenshtein ≤ 2).
+- [x] 3.6 `/categorias` y `/metodos`: ver la lista con alias; agregar ítems propios, ocultar/mostrar los base, borrar los propios. Se usan en `/g`, botones y Mini App (migración `0003`).
+- [x] 3.7 Números de gasto por usuario (`#1`, `#2`… para cada uno) en respuestas, `/ultimos`, `/borrar`, `/estado`, botones y Mini App (migración `0004`).
+- [x] 3.8 Menú de botones (teclado fijo + ⚙️ Más) y alta de gasto y tasa paso a paso al tocar la acción; ver Decisiones 2026-12-03.
+- [x] 3.9 "✏️ Cargar una tasa" pide primero el día (botones Hoy / Ayer / 📅 Otra fecha escrita; no acepta fechas futuras) y luego el valor.
+- [x] 3.10 Nombre completo opcional en la cuenta (migración `0009`): `/nombre` en el bot, saludo al iniciar sesión, `/perfil`, y tarjeta "Tu nombre" en la pestaña Cuenta de la web (`POST /api/web/profile`).
+- [x] 3.11 `/registro` pide el nombre completo (opcional) después del email o teléfono.
 
 ### Fase 4 — Automatización
 
-- [ ] 4.1 Handler `scheduled`: según la expresión cron, ejecutar el resumen mensual o la limpieza más el recordatorio de tasa.
-- [ ] 4.2 `/recordatorio on|off` (columna nueva en una migración `0002`).
-- [ ] 4.3 `/exportar` en CSV con `sendDocument` (`InputFile` desde `Uint8Array`).
-- [ ] 4.4 GitHub Actions: en cada PR → typecheck, lint, test; en push a `main` → `db:migrate:remote` y `deploy`.
-- [ ] 4.5 👤 Configurar los secretos de GitHub `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`.
+- [x] 4.1 Handler `scheduled`: según la expresión cron, ejecutar el resumen mensual o la limpieza más el recordatorio de tasa.
+- [x] 4.2 `/recordatorio on|off` (columna nueva en una migración `0002`).
+- [x] 4.3 `/exportar` en CSV con `sendDocument` (`InputFile` desde `Uint8Array`).
+- [x] 4.4 GitHub Actions: en cada PR → typecheck, lint, test; en push a `main` → `db:migrate:remote` y `deploy`.
+- [x] 4.5 👤 Configurar los secretos de GitHub `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`.
 
 ### Fase 5 — Mini App
 
-- [ ] 5.1 `miniapp/init-data.ts`: validación HMAC (`secret = HMAC_SHA256(key="WebAppData", msg=BOT_TOKEN)`), `auth_date` < 24 h. Tests con vectores generados en el propio test.
-- [ ] 5.2 API: `GET /api/catalog`, `GET /api/summary?month=`, `GET /api/expenses?month=`, `POST /api/expenses` (reutiliza `register-expense`). Cada endpoint exige initData válido y sesión activa.
-- [ ] 5.3 `public/`: formulario (monto, moneda, tasa sugerida, descripción, categoría, método, estado, fecha, nota), pestaña de resumen con barras por categoría (SVG propio, sin librerías) y lista de gastos recientes. Usar las variables de tema de Telegram.
-- [ ] 5.4 Comando `/app` y `setChatMenuButton` con `web_app`.
+- [x] 5.1 `miniapp/init-data.ts`: validación HMAC (`secret = HMAC_SHA256(key="WebAppData", msg=BOT_TOKEN)`), `auth_date` < 24 h. Tests con vectores generados en el propio test.
+- [x] 5.2 API: `GET /api/catalog`, `GET /api/summary?month=`, `GET /api/expenses?month=`, `POST /api/expenses` (reutiliza `register-expense`). Cada endpoint exige initData válido y sesión activa.
+- [x] 5.3 `public/`: formulario (monto, moneda, tasa sugerida, descripción, categoría, método, estado, fecha, nota), pestaña de resumen con barras por categoría (SVG propio, sin librerías) y lista de gastos recientes. Usar las variables de tema de Telegram.
+- [x] 5.4 Comando `/app` y `setChatMenuButton` con `web_app`.
 
 ### Fase 6 — Opcional
 
 - [ ] 6.1 Verificar el email con un código de 6 dígitos (proveedor de email con plan gratis) y recuperar la clave por email.
-- [ ] 6.2 Tasa BCV automática con proveedor configurable, campo `source`, y respaldo manual si falla.
-- [ ] 6.3 Presupuestos por categoría con alertas al 80 % y al 100 %.
+- [x] 6.2 Tasa BCV automática con proveedor configurable, campo `source`, y respaldo manual si falla. (MontosVE: BCV dólar y euro + USDT Binance P2P; ver Decisiones 2026-12-03.)
+- [x] 6.3 Presupuestos por categoría con alertas al 80 % y al 100 % (migración `0008`, `/presupuesto`, ⚙️ Más → 🎯 Presupuestos; ver Decisiones 2026-12-03). También en `/resumen` (y el resumen mensual automático) y en el dashboard web (`GET/POST /api/web/budgets`), donde se pueden definir, cambiar y quitar.
+- [x] 6.4 Factura por foto: OCR con Workers AI (Llama 4 Scout), comercio debajo de `SENIAT`, `FECHA`, `TOTAL` en Bs. con la tasa de esa fecha; pregunta categoría y método (ver Decisiones 2026-12-03).
+
+### Fase 7 — Web (login + dashboard)
+
+Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estáticas en `public/web/`
+(HTML/CSS/JS vanilla + Chart.js 4.4.1 servido desde el propio Worker en `public/web/vendor/`) y API JSON en `/api/web/*`.
+
+- Login con la misma cuenta (email o teléfono + clave). Sesión web propia en `web_sessions`
+  (token aleatorio de 32 bytes en la cookie `__Host-gb_session`, `Secure; HttpOnly; SameSite=Strict`;
+  en la base solo el SHA-256). Dura `SESSION_TTL_DAYS`. Las sesiones web y las del bot son
+  independientes: una no habilita la otra.
+- Fuerza bruta: mismo bloqueo (5 fallos → 15 min) por identificador (`id:`) y por IP (`ip:`).
+- Todo POST exige `content-type: application/json` y `Origin` igual al del Worker (CSRF).
+- `/clave` y `scripts/reset-password.ts` revocan también las sesiones web. El cron diario borra las vencidas.
+- Dashboard por rango de fechas (por defecto el mes en curso): totales, dona por categoría, dona por
+  método y barras por día (por mes si el rango supera 62 días). `Anulado` no suma.
+- Gastos: formulario de alta (igual a la Mini App) y lista con filtros: rango de fechas, categoría,
+  método, estado y monto en USD (mín./máx.); paginada (50 por página) y exportable a CSV con los
+  mismos filtros. Rango máximo: 366 días.
+
+- [x] 7.1 Dominio: filtros (`expense-filter.ts`) y serie por día/mes (`summary.ts`).
+- [x] 7.2 Sesiones web: migración `0005`, repo, login/logout/sesión, revocación al cambiar la clave y limpieza.
+- [x] 7.3 API `/api/web/*` (login, logout, me, catalog, dashboard, expenses GET/POST, export.csv) con tests de aislamiento.
+- [x] 7.4 Frontend `public/web/` (login, dashboard con gráficos, gastos con filtros) y cabeceras de seguridad.
+- [x] 7.6 Raíz `/` → `/web/`, Mini App en `/miniapp/` y logo.
+- [x] 7.7 `/recuperar` en el bot (sin sesión, cuenta atada al Telegram) con tests.
+- [x] 7.8 Web: "¿Olvidaste tu clave?" con enlace de un solo uso por Telegram (migración `0006`), pestaña "Cuenta" (cambiar clave, cerrar todas las sesiones) y tests.
+- [x] 7.9 `/g` y texto libre reconocen la categoría y el método sin `#`/`@` (§5), con tests.
+- [x] 7.10 Dashboard web: tarjeta de presupuestos del mes de la fecha "Hasta" (barras, definir, cambiar, quitar), con tests de API y aislamiento.
+- [x] 7.11 Login web: botón "📝 Crear cuenta en Telegram" con enlace profundo `t.me/<bot>?start=registro` (el bot inicia `/registro`); el @usuario sale de `GET /api/web/bot` (público, desde `getMe`, sin variable nueva).
+- [x] 7.12 Web: botón de modo claro/oscuro y selector de idioma ES (Venezuela) / EN (Estados Unidos), guardados en el navegador; ver Decisiones 2026-12-03.
+- [x] 7.5 👤 Prueba manual en el navegador (incluye recuperar la clave desde la web y `/recuperar`).
 
 ---
 
 ## 9. Riesgos conocidos
 
 - **CPU de 10 ms (plan gratis):** PBKDF2 es lo más caro. Medir en 1.9. Lo demás es liviano.
+  Prueba previa (Node 22, sin Workers): 100000 iteraciones ≈ 17 ms, 50000 ≈ 8 ms, 20000 ≈ 3 ms.
+  Medido en producción (2026-12-02, `wrangler tail`): paso de clave del login = 37 ms de CPU
+  (outcome ok); el resto de requests 4–6 ms. Se mantiene 100000 y se vigila (ver Decisiones).
+  Es muy probable que login, registro y `/clave` superen el límite con 100000. Pendiente de decisión
+  (ver 1.9).
 - **Cron en UTC:** documentado en §7.
 - **Workers no acepta PBKDF2 con más de 100000 iteraciones**, y no hay bcrypt ni argon2 nativos.
 - **Telegram reintenta el webhook si no recibe 200:** responder rápido y que los handlers sean idempotentes cuando aplique (deduplicar por `update_id` si hace falta).

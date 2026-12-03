@@ -11,8 +11,9 @@ Si algo de esta guía choca con el PLAN, gana el PLAN; anota la contradicción e
 
 ## Stack (no cambiar sin preguntar)
 
-- TypeScript `strict: true`, módulos ES. Node 20+ solo para tooling.
+- TypeScript `strict: true`, módulos ES. Node 22.12+ solo para tooling (mínimo de Wrangler 4).
 - Cloudflare Workers + D1 (binding `DB`) + Cron Triggers + Static Assets (Mini App, Fase 5).
+- Workers AI (binding `AI`) solo para leer fotos de facturas (Fase 6.4, ver Decisiones del PLAN).
 - grammY: `webhookCallback(bot, "cloudflare-mod", { secretToken })`.
   - Una instancia de `Bot` por isolate (cache a nivel de módulo) y `await bot.init()` perezoso,
     para no llamar `getMe` en cada request.
@@ -98,7 +99,7 @@ no de D1 directamente. `bot` solo traduce Telegram <-> casos de uso.
 1. **Webhook:** `secretToken` de grammY. Si el header `X-Telegram-Bot-Api-Secret-Token` no coincide,
    devuelve 401 y no procesa nada.
 2. **Sesión obligatoria:** el middleware `require-session` deja pasar sin sesión solo
-   `/start`, `/ayuda`, `/registro`, `/login`, `/cancelar` y los pasos de esos flujos.
+   `/start`, `/ayuda`, `/registro`, `/login`, `/recuperar`, `/cancelar` y los pasos de esos flujos.
    Cualquier otro update de un usuario sin sesión activa → "Inicia sesión con /login".
 3. **Claves:**
    - PBKDF2-HMAC-SHA256 vía `crypto.subtle`, salt aleatorio de 16 bytes, hash de 32 bytes.

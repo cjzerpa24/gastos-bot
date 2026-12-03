@@ -1,0 +1,226 @@
+import type { Market, MarketPair, MarketQuote } from "../domain/market-rates";
+import type { CatalogKind, CustomItem } from "../domain/catalog";
+import type { ExpenseFilter } from "../domain/expense-filter";
+import type { PasswordHash } from "../infra/crypto/password";
+
+/** Repository interfaces used by the use cases. D1 implementations live in src/infra/d1. */
+
+export interface UserRecord {
+  id: number;
+  telegramUserId: number;
+  email: string | null;
+  phone: string | null;
+  phoneVerified: boolean;
+  password: PasswordHash;
+  rateReminder: boolean;
+  /** Optional, set by the user (`/nombre`, web Account tab). */
+  fullName: string | null;
+  createdAt: string;
+}
+
+export interface NewUser {
+  telegramUserId: number;
+  email: string | null;
+  phone: string | null;
+  phoneVerified: boolean;
+  password: PasswordHash;
+  /** Already normalized (`normalizeFullName`); null or absent = not set. */
+  fullName?: string | null;
+}
+
+export interface UsersRepo {
+  findById(id: number): Promise<UserRecord | null>;
+  findByTelegramId(telegramUserId: number): Promise<UserRecord | null>;
+  findByEmail(email: string): Promise<UserRecord | null>;
+  findByPhone(phone: string): Promise<UserRecord | null>;
+  /** Returns null when the telegram id, email or phone is already taken. */
+  create(user: NewUser): Promise<UserRecord | null>;
+  updatePassword(userId: number, password: PasswordHash): Promise<void>;
+  /** Returns false when the email is already used by someone else. */
+  setEmail(userId: number, email: string): Promise<boolean>;
+  /** Returns false when the phone is already used by someone else. */
+  setPhone(userId: number, phone: string, verified: boolean): Promise<boolean>;
+  setRateReminder(userId: number, enabled: boolean): Promise<void>;
+  /** null removes the name. */
+  setFullName(userId: number, fullName: string | null): Promise<void>;
+}
+
+export interface SessionRecord {
+  id: string;
+  userId: number;
+  telegramUserId: number;
+  createdAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+}
+
+export interface SessionsRepo {
+  create(session: {
+    id: string;
+    userId: number;
+    telegramUserId: number;
+    expiresAt: Date;
+  }): Promise<void>;
+  /** Latest non-revoked, non-expired session for this Telegram user. */
+  findActive(telegramUserId: number, now: Date): Promise<SessionRecord | null>;
+  extend(id: string, expiresAt: Date): Promise<void>;
+  revoke(id: string, now: Date): Promise<void>;
+  /** Revokes every active session of the Telegram user except `exceptId`. */
+  revokeAll(telegramUserId: number, now: Date, exceptId?: string): Promise<number>;
+  /** Telegram ids that currently hold an active session, with their user ids. */
+  listActive(now: Date): Promise<{ userId: number; telegramUserId: number }[]>;
+  deleteExpired(now: Date): Promise<number>;
+}
+
+export interface WebSessionsRepo {
+  create(s: { tokenHash: string; userId: number; expiresAt: Date }): Promise<void>;
+  findActive(tokenHash: string, now: Date): Promise<{ userId: number } | null>;
+  revoke(tokenHash: string, now: Date): Promise<void>;
+  revokeAllForUser(userId: number, now: Date): Promise<number>;
+  deleteExpired(now: Date): Promise<number>;
+}
+
+export interface PasswordResetsRepo {
+  create(r: { tokenHash: string; userId: number; expiresAt: Date }): Promise<void>;
+  findActive(tokenHash: string, now: Date): Promise<{ userId: number } | null>;
+  /** Marks the token used; false when it was already used or expired (single use). */
+  consume(tokenHash: string, now: Date): Promise<boolean>;
+  revokeAllForUser(userId: number, now: Date): Promise<void>;
+  deleteExpired(now: Date): Promise<number>;
+}
+
+export interface AuthAttemptsRepo {
+  record(key: string, success: boolean, now: Date): Promise<void>;
+  /** Failure timestamps (ascending) newer than `since` and newer than the key's last success. */
+  recentFailures(key: string, since: Date): Promise<Date[]>;
+  deleteOlderThan(cutoff: Date): Promise<number>;
+}
+
+export interface Conversation<D = Record<string, unknown>> {
+  telegramUserId: number;
+  flow: string;
+  step: string;
+  data: D;
+  expiresAt: Date;
+}
+
+export interface ConversationsRepo {
+  get(telegramUserId: number, now: Date): Promise<Conversation | null>;
+  /** Like `get` but also returns an expired conversation (to tell the user it expired). */
+  peek(telegramUserId: number): Promise<Conversation | null>;
+  set(conversation: Conversation): Promise<void>;
+  delete(telegramUserId: number): Promise<void>;
+  deleteExpired(now: Date): Promise<number>;
+}
+
+// ---- expenses & rates (phase 2)
+
+export interface ExpenseRecord {
+  /** Internal id (global). Never shown to users. */
+  id: number;
+  /** Per-user number shown as #1, #2… and used by /borrar, /estado and buttons. */
+  number: number;
+  userId: number;
+  spentOn: string;
+  description: string;
+  category: string;
+  currency: "USD" | "VES";
+  amountCents: number;
+  rateMilli: number | null;
+  amountUsdCents: number | null;
+  amountVesCents: number | null;
+  paymentMethod: string;
+  status: "Pagado" | "Pendiente" | "Parcial" | "Anulado";
+  note: string | null;
+  createdAt: string;
+}
+
+export type NewExpense = Omit<ExpenseRecord, "id" | "number" | "createdAt"> & {
+  createdAt?: Date;
+};
+
+export interface ExpensesRepo {
+  create(e: NewExpense): Promise<ExpenseRecord>;
+  /** By per-user number (`#n`). */
+  findByNumber(userId: number, number: number): Promise<ExpenseRecord | null>;
+  /** Expenses with `start <= spent_on < end`, oldest first. */
+  listBetween(userId: number, start: string, end: string): Promise<ExpenseRecord[]>;
+  latest(userId: number, limit: number): Promise<ExpenseRecord[]>;
+  updateStatus(userId: number, number: number, status: ExpenseRecord["status"]): Promise<boolean>;
+  /** Filtered page, newest first, plus the match count and the USD sum of non-voided matches. */
+  search(
+    userId: number,
+    filter: ExpenseFilter,
+    limit: number,
+    offset: number,
+  ): Promise<{ rows: ExpenseRecord[]; total: number; sumUsdCents: number }>;
+  /** Distinct category and payment-method names used in the user's expenses. */
+  usedNames(userId: number): Promise<{ categories: string[]; methods: string[] }>;
+  /** Expenses dated `date` that were saved without a rate. */
+  listMissingRate(userId: number, date: string): Promise<ExpenseRecord[]>;
+  /** Sets the rate and both amounts, only if the expense still has no rate. */
+  fillRate(userId: number, id: number, fill: RateFill): Promise<boolean>;
+  delete(userId: number, number: number): Promise<boolean>;
+}
+
+export interface RateFill {
+  rateMilli: number;
+  amountUsdCents: number;
+  amountVesCents: number;
+}
+
+export interface RateRecord {
+  userId: number;
+  rateDate: string;
+  rateMilli: number;
+  source: string;
+}
+
+export interface RatesRepo {
+  upsert(rate: RateRecord): Promise<void>;
+  get(userId: number, date: string): Promise<RateRecord | null>;
+  /** Most recent rate with `from <= rate_date <= to`. */
+  latestBetween(userId: number, from: string, to: string): Promise<RateRecord | null>;
+  /** Most recent rate on or before `date`. */
+  latestOnOrBefore(userId: number, date: string): Promise<RateRecord | null>;
+}
+
+export interface MarketRatesRepo {
+  /** Inserts or, when the sample is not older than the stored one, replaces the day's rate. */
+  upsert(q: MarketQuote): Promise<void>;
+  /** Most recent rate of a market/pair with `from <= rate_date <= to`. */
+  latestBetween(
+    market: Market,
+    pair: MarketPair,
+    from: string,
+    to: string,
+  ): Promise<MarketQuote | null>;
+  /** Every stored rate with `from <= rate_date <= to`. */
+  listBetween(from: string, to: string): Promise<MarketQuote[]>;
+}
+
+export interface CatalogRepo {
+  /** The user's own categories and methods, oldest first. */
+  listCustom(userId: number): Promise<CustomItem[]>;
+  /** Codes of base items the user hid. */
+  listHidden(userId: number): Promise<string[]>;
+  /** Null when the user already has an item of that kind with the same compact name. */
+  addCustom(userId: number, kind: CatalogKind, name: string): Promise<CustomItem | null>;
+  deleteCustom(userId: number, id: number): Promise<boolean>;
+  setHidden(userId: number, code: string, hidden: boolean): Promise<void>;
+}
+
+export interface BudgetRecord {
+  userId: number;
+  /** Category name, as stored in expenses. */
+  category: string;
+  amountUsdCents: number;
+}
+
+export interface BudgetsRepo {
+  /** The user's budgets, by category name. */
+  list(userId: number): Promise<BudgetRecord[]>;
+  get(userId: number, category: string): Promise<BudgetRecord | null>;
+  upsert(b: BudgetRecord): Promise<void>;
+  delete(userId: number, category: string): Promise<boolean>;
+}

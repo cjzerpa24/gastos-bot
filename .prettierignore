@@ -4,3 +4,4 @@ coverage
 package-lock.json
 docs/PLAN.md
 CLAUDE.md
+public/web/vendor
