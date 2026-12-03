@@ -2,14 +2,15 @@
 
 ## Estado
 
-- Fase actual: **cerradas 0–3, 5 y 7**; Fase 4 espera 4.5 (👤); Fase 6: 6.2–6.4 hechas, 6.1 pendiente.
+- Fase actual: **cerradas 0–5 y 7**; Fase 6: 6.2–6.4 hechas, 6.1 pendiente (opcional).
 - Última actualización: 2026-12-03
 - Resumen: todo el código está hecho, probado (470 tests) y desplegado en
   https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). Pruebas manuales 2.12 (bot,
   incluida otra cuenta de Telegram) y 7.5 (web y recuperación de clave) aprobadas por el humano el
   2026-12-03. Después del MVP se agregaron: menú de botones, tasas automáticas BCV/USDT (MontosVE),
-  presupuestos con avisos y facturas por foto (Workers AI). Pendiente: 4.5 (secretos de GitHub 👤)
-  y 6.1 (opcional).
+  presupuestos con avisos y facturas por foto (Workers AI), tema claro/oscuro e idioma ES/EN en la
+  web, y nombre completo en la cuenta. Secretos de GitHub cargados (4.5): desde ahora cada merge a
+  `main` aplica las migraciones remotas y despliega solo. Pendiente: 6.1 (opcional).
 
 ## Decisiones
 
@@ -434,7 +435,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [x] 4.2 `/recordatorio on|off` (columna nueva en una migración `0002`).
 - [x] 4.3 `/exportar` en CSV con `sendDocument` (`InputFile` desde `Uint8Array`).
 - [x] 4.4 GitHub Actions: en cada PR → typecheck, lint, test; en push a `main` → `db:migrate:remote` y `deploy`.
-- [ ] 4.5 👤 Configurar los secretos de GitHub `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`.
+- [x] 4.5 👤 Configurar los secretos de GitHub `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`.
 
 ### Fase 5 — Mini App
 
