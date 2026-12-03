@@ -26,6 +26,8 @@
     // "30 21 * * *" = 17:30 Caracas daily (market rates, after the BCV publishes).
     "crons": ["0 12 1 * *", "0 13 * * *", "30 21 * * *"],
   },
+  // Workers AI: reads receipt photos (free daily allocation).
+  "ai": { "binding": "AI" },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",

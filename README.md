@@ -73,6 +73,7 @@ Al tocar una acción pide los datos paso a paso; los comandos siguen funcionando
 /resumen [AAAA-MM | MM | anterior]
 /ultimos · /borrar 42 · /estado 42 pendiente · /exportar · /recordatorio off · /app
 /categorias · /metodos          ver la lista; agregar Mascotas · ocultar Viajes · mostrar · borrar
+📷 foto de factura SENIAT       lee TOTAL (Bs.), comercio y FECHA; pregunta categoría y método
 /presupuesto comida 300         presupuesto mensual en $; aviso al 80 % y al 100 % (comida 0 lo quita)
                                 también en /resumen y en el dashboard web
 ```
@@ -119,6 +120,20 @@ USDT en Binance P2P (compra).
 - `/tasa` muestra las tasas del día (incluye cuántos dólares vale 1 euro); `/mercado [días]`, el
   historial.
 - Si MontosVE falla, nada se rompe: se usa tu tasa como antes y el recordatorio vuelve a salir.
+
+## Facturas por foto (Workers AI)
+
+Envía al bot la foto de una factura fiscal (SENIAT). El Worker la descarga de Telegram, la pasa al
+modelo de visión `@cf/meta/llama-4-scout-17b-16e-instruct` de Workers AI (binding `AI`, plan gratis:
+cuota diaria) para transcribir el texto, y `src/domain/receipt.ts` extrae:
+
+- **comercio:** la primera línea útil debajo de `SENIAT` (será la descripción);
+- **fecha:** el campo `FECHA` (si falta, hoy);
+- **total:** `TOTAL` en Bs. (o `TOTAL A PAGAR` si hay IGTF).
+
+La tasa es la vigente en la fecha de la factura (misma precedencia que `/g`). Luego pregunta
+categoría y método con botones. No hace falta ningún secreto: basta el binding de `wrangler.jsonc`.
+`npm run dev` usa Workers AI en remoto, así que pide `wrangler login`; los tests usan un OCR falso.
 
 ## Cron (UTC)
 

@@ -12,7 +12,9 @@ import { currencyKeyboard } from "../menu";
 export const NEW_EXPENSE_FLOW = "new_expense";
 
 export const msgNewExpense = {
-  askAmount: "💵 ¿Cuánto gastaste? Escribe el monto, por ejemplo: 25 o 12.000 bs",
+  askAmount:
+    "💵 ¿Cuánto gastaste? Escribe el monto, por ejemplo: 25 o 12.000 bs\n" +
+    "📷 O envía la foto de la factura fiscal y la leo por ti.",
   askCurrency: "¿En qué moneda?",
   askDescription: (amount: string) =>
     `📝 ${amount}. ¿En qué fue?\n` +

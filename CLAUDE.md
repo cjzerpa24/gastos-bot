@@ -13,6 +13,7 @@ Si algo de esta guía choca con el PLAN, gana el PLAN; anota la contradicción e
 
 - TypeScript `strict: true`, módulos ES. Node 22.12+ solo para tooling (mínimo de Wrangler 4).
 - Cloudflare Workers + D1 (binding `DB`) + Cron Triggers + Static Assets (Mini App, Fase 5).
+- Workers AI (binding `AI`) solo para leer fotos de facturas (Fase 6.4, ver Decisiones del PLAN).
 - grammY: `webhookCallback(bot, "cloudflare-mod", { secretToken })`.
   - Una instancia de `Bot` por isolate (cache a nivel de módulo) y `await bot.init()` perezoso,
     para no llamar `getMe` en cada request.

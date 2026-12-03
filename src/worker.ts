@@ -10,7 +10,11 @@ import { runScheduled } from "./scheduled";
 import { handleWebApi } from "./web/api";
 
 /** `publicUrl` returns the Worker's https origin, learned from the webhook request. */
-export type BotFactory = (env: Env, publicUrl: () => string | undefined) => Bot<BotContext>;
+export type BotFactory = (
+  env: Env,
+  publicUrl: () => string | undefined,
+  background: (updateId: number) => ((task: Promise<unknown>) => void) | undefined,
+) => Bot<BotContext>;
 type Handler = (request: Request) => Promise<Response>;
 
 /** Builds the Worker handlers. The bot and its webhook handler are cached per isolate. */
@@ -22,9 +26,15 @@ export function createWorker(
   let bot: Bot<BotContext> | undefined;
   let webhook: Handler | undefined;
   let origin: string | undefined;
+  /** `waitUntil` of in-flight webhook requests, by update_id (unique per bot). */
+  const inFlight = new Map<number, (task: Promise<unknown>) => void>();
 
   function getBot(env: Env): Bot<BotContext> {
-    bot ??= makeBot(env, () => origin);
+    bot ??= makeBot(
+      env,
+      () => origin,
+      (id) => inFlight.get(id),
+    );
     return bot;
   }
 
@@ -36,7 +46,11 @@ export function createWorker(
   }
 
   return {
-    async fetch(request: Request, env: Env): Promise<Response> {
+    async fetch(
+      request: Request,
+      env: Env,
+      ctx?: { waitUntil(task: Promise<unknown>): void },
+    ): Promise<Response> {
       const url = new URL(request.url);
       if (url.pathname === "/health" && request.method === "GET") {
         return new Response("ok", { status: 200 });
@@ -48,12 +62,28 @@ export function createWorker(
           return new Response("Unauthorized", { status: 401 });
         }
         if (url.protocol === "https:") origin = url.origin;
+        let updateId: number | undefined;
+        if (ctx) {
+          const raw: unknown = await request
+            .clone()
+            .json()
+            .catch(() => null);
+          const id = (raw as { update_id?: unknown } | null)?.update_id;
+          if (typeof id === "number") {
+            updateId = id;
+            inFlight.set(id, (task) => {
+              ctx.waitUntil(task);
+            });
+          }
+        }
         try {
           return await getWebhook(env)(request);
         } catch (e) {
           log.error("webhook_error", { error: e });
           // 200 so Telegram does not retry an update that crashes deterministically.
           return new Response("error", { status: 200 });
+        } finally {
+          if (updateId !== undefined) inFlight.delete(updateId);
         }
       }
       if (url.pathname.startsWith("/api/web/")) {

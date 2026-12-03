@@ -30,6 +30,7 @@ export const msg = {
     `• /g <monto> <moneda> <descripción> <categoría> <método> — ej.: ${EXAMPLE_EXPENSE}\n` +
     "   La categoría y el método se reconocen por su nombre (comida, pm, zelle…); si falta alguno te pregunto con botones.\n" +
     "   Opcional: t=305,5 (tasa) · d=ayer (fecha) · !pendiente · // nota\n" +
+    "• 📷 Envía la foto de una factura fiscal (SENIAT): leo el TOTAL en Bs., el comercio y la fecha, y te pregunto la categoría y el método\n" +
     "• /tasa [valor] — ver las tasas del día (BCV, euro, USDT) o guardar la tuya\n" +
     "• /mercado [días] — tasas BCV y USDT por día\n" +
     "• /resumen [AAAA-MM | MM | anterior] — resumen del mes\n" +

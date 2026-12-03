@@ -13,6 +13,8 @@ export interface AppState {
   conversation: Conversation | null;
   /** The user's catalog, loaded on first use within this update. */
   catalog?: Catalog;
+  /** Runs a task after the webhook answered (`ctx.waitUntil`); absent in tests and cron. */
+  background?: (task: Promise<unknown>) => void;
 }
 
 export type BotContext = Context & { app: AppState };

@@ -1,5 +1,8 @@
 import { Bot, type BotConfig, type Transformer } from "grammy";
 import type { AppDeps } from "../app/deps";
+import type { ReceiptOcr } from "../app/receipts/scan-receipt";
+import { telegramFileDownloader } from "../infra/telegram-file";
+import { makeReceiptHandler } from "./flows/receipt";
 import { log } from "../log";
 import {
   cancelCommand,
@@ -41,6 +44,12 @@ export interface CreateBotOptions {
   transformer?: Transformer;
   /** Public https origin of this Worker (for the Mini App button). */
   publicUrl?: () => string | undefined;
+  /** Receipt OCR (Workers AI). Without it, photos get "not enabled". */
+  ocr?: ReceiptOcr | null;
+  /** Downloads a received file by `file_path` (tests inject a fake). */
+  downloadFile?: (filePath: string) => Promise<Uint8Array>;
+  /** `waitUntil` of the request that carried this update, if any. */
+  background?: (updateId: number) => ((task: Promise<unknown>) => void) | undefined;
 }
 
 registerFlow(DRAFT_FLOW, {
@@ -76,6 +85,11 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   });
 
   bot.use(loadState(opts.makeDeps));
+  bot.use(async (ctx, next) => {
+    const background = opts.background?.(ctx.update.update_id);
+    if (background) ctx.app.background = background;
+    await next();
+  });
   bot.use(requireSession);
   // Taps on the reply-keyboard menu (they arrive as text) win over any flow in progress.
   bot.on("message:text", menuText);
@@ -128,6 +142,15 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     }
     await next();
   });
+
+  // Photo of a SENIAT receipt → draft expense (PLAN 6.4).
+  bot.on(
+    ["message:photo", "message:document"],
+    makeReceiptHandler({
+      ocr: opts.ocr,
+      download: opts.downloadFile ?? telegramFileDownloader(opts.token),
+    }),
+  );
 
   bot.on("message", async (ctx) => {
     await ctx.reply(`🤔 No entendí. Usa /ayuda para ver los comandos.`);

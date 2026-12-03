@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { BotConfig, Transformer } from "grammy";
 import type { MarketRateSource } from "../src/app/rates/market-rates";
+import type { ReceiptOcr } from "../src/app/receipts/scan-receipt";
 import { createBot } from "../src/bot/bot";
 import type { BotContext } from "../src/bot/context";
 import { buildDeps } from "../src/infra/d1/deps";
@@ -27,26 +28,43 @@ let updateId = 1;
 let messageId = 5000;
 
 /** A worker wired to a bot whose Bot API calls are intercepted (never hits Telegram). */
-export function makeHarness(opts: { now?: () => Date; market?: MarketRateSource } = {}) {
+export function makeHarness(
+  opts: {
+    now?: () => Date;
+    market?: MarketRateSource;
+    /** Receipt OCR fake; photos are "not enabled" without it. */
+    ocr?: ReceiptOcr;
+  } = {},
+) {
+  /** Files "downloaded" by the bot, by file_path. */
+  const downloads: string[] = [];
   const calls: ApiCall[] = [];
   const transformer: Transformer = (_prev, method, payload) => {
     const p = payload as unknown as Record<string, unknown>;
     calls.push({ method, payload: p });
     const result =
-      method === "sendMessage" || method === "sendDocument"
-        ? {
-            message_id: ++messageId,
-            date: 0,
-            chat: { id: p.chat_id, type: "private" },
-            text: p.text,
-          }
-        : true;
+      method === "getFile"
+        ? { file_id: p.file_id, file_unique_id: "u", file_path: `photos/${String(p.file_id)}.jpg` }
+        : method === "sendMessage" || method === "sendDocument"
+          ? {
+              message_id: ++messageId,
+              date: 0,
+              chat: { id: p.chat_id, type: "private" },
+              text: p.text,
+            }
+          : true;
     return Promise.resolve({ ok: true, result } as never);
   };
   const worker = createWorker(
-    (e, publicUrl) =>
+    (e, publicUrl, background) =>
       createBot({
         publicUrl,
+        background,
+        ocr: opts.ocr ?? null,
+        downloadFile: (path) => {
+          downloads.push(path);
+          return Promise.resolve(new TextEncoder().encode(`image:${path}`));
+        },
         token: e.BOT_TOKEN,
         botInfo,
         transformer,
@@ -93,6 +111,28 @@ export function makeHarness(opts: { now?: () => Date; market?: MarketRateSource 
     return { res, update, calls: calls.slice(start), replies: repliesFrom(calls.slice(start)) };
   }
 
+  /** Sends a photo (Telegram sizes, smallest first) or, with `document`, an image file. */
+  async function photo(
+    tg: number,
+    fileId: string,
+    opts2: { document?: { mime_type: string; file_size?: number }; sizes?: number[] } = {},
+  ) {
+    const start = calls.length;
+    const update = opts2.document
+      ? message(tg, { document: { file_id: fileId, file_unique_id: "d", ...opts2.document } })
+      : message(tg, {
+          photo: (opts2.sizes ?? [5_000, 90_000]).map((size, i) => ({
+            file_id: `${fileId}${i === (opts2.sizes ?? [0, 0]).length - 1 ? "" : `-s${String(i)}`}`,
+            file_unique_id: `p${String(i)}`,
+            width: 320 * (i + 1),
+            height: 480 * (i + 1),
+            file_size: size,
+          })),
+        });
+    const res = await post(update);
+    return { res, update, calls: calls.slice(start), replies: repliesFrom(calls.slice(start)) };
+  }
+
   async function contact(tg: number, phone: string, userId: number = tg) {
     const start = calls.length;
     const update = message(tg, {
@@ -124,7 +164,7 @@ export function makeHarness(opts: { now?: () => Date; market?: MarketRateSource 
     return { res, calls: calls.slice(start), replies: repliesFrom(calls.slice(start)) };
   }
 
-  return { calls, post, text, contact, callback, message, worker };
+  return { calls, post, text, contact, callback, message, worker, photo, downloads };
 }
 
 function repliesFrom(calls: ApiCall[]): string[] {

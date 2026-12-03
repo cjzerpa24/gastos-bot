@@ -2,6 +2,8 @@
 export interface Env {
   DB: D1Database;
   ASSETS?: Fetcher;
+  /** Workers AI, for reading receipt photos (PLAN 6.4). */
+  AI?: Ai;
   // secrets
   BOT_TOKEN: string;
   WEBHOOK_SECRET: string;
