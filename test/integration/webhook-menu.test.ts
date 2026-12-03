@@ -47,6 +47,7 @@ describe("button menu", () => {
     await h.text(tg, "/registro");
     await h.text(tg, "INVITE123");
     await h.text(tg, `user${tg}@example.com`);
+    await h.text(tg, "⏭ Omitir");
     await h.text(tg, "Gastos2026");
     const created = await h.text(tg, "Gastos2026");
     expect(labels(markupOf(created.calls))).toEqual(Object.values(MENU));

@@ -62,12 +62,18 @@ export const msg = {
   invalidEmail: "❌ Ese email no es válido. Ejemplo: tu@correo.com",
   invalidPhone: "❌ Ese teléfono no es válido. Ejemplos: 04121234567 o +584121234567",
   identifierTaken: "Ese email o teléfono ya está registrado. Usa /login.",
+  askFullName:
+    "👤 ¿Cómo te llamas? Escribe tu nombre completo (ej.: María Pérez) o toca «⏭ Omitir».\n" +
+    "Puedes cambiarlo después con /nombre.",
+  skipFullNameButton: "⏭ Omitir",
   askNewPassword:
     "🔐 Elige una clave: 8 a 64 caracteres, solo letras y números, con al menos una letra y un número.\n" +
     "Borraré tu mensaje apenas lo lea.",
   askRepeatPassword: "🔁 Repite la clave.",
   passwordsDontMatch: "❌ Las claves no coinciden. Escribe la clave de nuevo.",
   accountCreated: `✅ Cuenta creada. Ya puedes registrar gastos. Prueba: ${EXAMPLE_EXPENSE}`,
+  accountCreatedAs: (name: string) =>
+    `✅ Cuenta creada. ¡Bienvenido/a, ${name}! Ya puedes registrar gastos. Prueba: ${EXAMPLE_EXPENSE}`,
 
   // login
   alreadyLoggedIn: "Ya tienes una sesión activa. Usa /logout si quieres salir.",

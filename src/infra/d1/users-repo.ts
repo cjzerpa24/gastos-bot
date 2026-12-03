@@ -61,8 +61,8 @@ export class D1UsersRepo implements UsersRepo {
     try {
       const row = await this.db
         .prepare(
-          `INSERT INTO users (telegram_user_id, email, phone, phone_verified, password_hash, password_salt, password_iterations)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING *`,
+          `INSERT INTO users (telegram_user_id, email, phone, phone_verified, password_hash, password_salt, password_iterations, full_name)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) RETURNING *`,
         )
         .bind(
           u.telegramUserId,
@@ -72,6 +72,7 @@ export class D1UsersRepo implements UsersRepo {
           u.password.hash,
           u.password.salt,
           u.password.iterations,
+          u.fullName ?? null,
         )
         .first<UserRow>();
       return row ? toRecord(row) : null;

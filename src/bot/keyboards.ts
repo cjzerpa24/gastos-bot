@@ -7,6 +7,9 @@ export const sharePhoneKeyboard = () =>
 
 export const removeKeyboard = { remove_keyboard: true } as const;
 
+export const skipFullNameKeyboard = () =>
+  new Keyboard().text(msg.skipFullNameButton).oneTime().resized();
+
 /**
  * callback_data codes (all well under Telegram's 64-byte limit):
  *   dc:<code> / dm:<code>  pick category / method for the draft

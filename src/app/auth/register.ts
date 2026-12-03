@@ -1,4 +1,5 @@
 import type { Identifier } from "../../domain/credentials";
+import { normalizeFullName } from "../../domain/full-name";
 import { err, ok, type Result } from "../../domain/result";
 import type { PasswordHash } from "../../infra/crypto/password";
 import type { AuthDeps } from "./deps";
@@ -62,6 +63,11 @@ export async function isIdentifierTaken(
   return found !== null;
 }
 
+function normalizedOrNull(raw: string): string | null {
+  const r = normalizeFullName(raw);
+  return r.ok ? r.value : null;
+}
+
 export type RegisterError = "already_registered" | "identifier_taken";
 
 export async function registerUser(
@@ -71,6 +77,8 @@ export async function registerUser(
     identifier: Identifier;
     phoneVerified: boolean;
     password: PasswordHash;
+    /** Optional; re-validated here, an invalid value is dropped (the flow validated it). */
+    fullName?: string | null;
   },
 ): Promise<Result<ActiveSession, RegisterError>> {
   if (await hasAccount(deps, input.telegramUserId)) return err("already_registered");
@@ -80,6 +88,7 @@ export async function registerUser(
     phone: input.identifier.kind === "phone" ? input.identifier.value : null,
     phoneVerified: input.identifier.kind === "phone" && input.phoneVerified,
     password: input.password,
+    fullName: input.fullName ? normalizedOrNull(input.fullName) : null,
   });
   if (!user) {
     return err(

@@ -8,9 +8,11 @@ import {
 } from "../../app/auth/register";
 import { hashNewPassword, matchesPending } from "../../app/auth/change-password";
 import { validatePassword } from "../../domain/credentials";
+import { normalizeFullName } from "../../domain/full-name";
+import { msgFullName } from "../commands/full-name";
 import { clearFlow, deleteIncoming, setFlow, type BotContext } from "../context";
 import { msg, passwordErrorMessage } from "../format";
-import { removeKeyboard, sharePhoneKeyboard } from "../keyboards";
+import { removeKeyboard, sharePhoneKeyboard, skipFullNameKeyboard } from "../keyboards";
 import { mainKeyboard } from "../menu";
 import { isIdentifier, readIdentifier } from "./identifier-input";
 import { isPasswordHash } from "./pending-hash";
@@ -79,10 +81,31 @@ export async function handleRegisterStep(
         await ctx.reply(msg.identifierTaken, { reply_markup: removeKeyboard });
         return;
       }
-      await setFlow(ctx, REGISTER_FLOW, "password", {
+      await setFlow(ctx, REGISTER_FLOW, "name", {
         identifier: input.identifier,
         phoneVerified: input.phoneVerified,
       });
+      await ctx.reply(msg.askFullName, { reply_markup: skipFullNameKeyboard() });
+      return;
+    }
+
+    case "name": {
+      // Optional: «⏭ Omitir» (or "omitir") skips it; an invalid name asks again.
+      const text = (ctx.message?.text ?? "").trim();
+      if (!text) {
+        await ctx.reply(msg.askFullName, { reply_markup: skipFullNameKeyboard() });
+        return;
+      }
+      let fullName: string | null = null;
+      if (text !== msg.skipFullNameButton && text.toLowerCase() !== "omitir") {
+        const r = normalizeFullName(text);
+        if (!r.ok) {
+          await ctx.reply(msgFullName.error(r.error), { reply_markup: skipFullNameKeyboard() });
+          return;
+        }
+        fullName = r.value;
+      }
+      await setFlow(ctx, REGISTER_FLOW, "password", { ...data, fullName });
       await ctx.reply(msg.askNewPassword, { reply_markup: removeKeyboard });
       return;
     }
@@ -113,6 +136,7 @@ export async function handleRegisterStep(
         await setFlow(ctx, REGISTER_FLOW, "password", {
           identifier,
           phoneVerified: data.phoneVerified,
+          fullName: data.fullName,
         });
         await ctx.reply(msg.passwordsDontMatch);
         return;
@@ -122,6 +146,7 @@ export async function handleRegisterStep(
         identifier,
         phoneVerified: data.phoneVerified === true,
         password: pending,
+        fullName: typeof data.fullName === "string" ? data.fullName : null,
       });
       await clearFlow(ctx);
       if (!r.ok) {
@@ -131,7 +156,12 @@ export async function handleRegisterStep(
         return;
       }
       ctx.app.session = r.value;
-      await ctx.reply(msg.accountCreated, { reply_markup: mainKeyboard() });
+      await ctx.reply(
+        typeof data.fullName === "string"
+          ? msg.accountCreatedAs(data.fullName)
+          : msg.accountCreated,
+        { reply_markup: mainKeyboard() },
+      );
       return;
     }
   }

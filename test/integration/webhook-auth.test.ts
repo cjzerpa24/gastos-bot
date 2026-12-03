@@ -75,7 +75,10 @@ describe("registration flow", () => {
     expect(code.replies[0]).toContain("email o teléfono");
 
     expect((await h.text(tg, "no-es-email@")).replies[0]).toContain("email no es válido");
-    expect((await h.text(tg, `user${tg}@example.com`)).replies[0]).toContain("Elige una clave");
+    const askName = await h.text(tg, `user${tg}@example.com`);
+    expect(askName.replies[0]).toContain("¿Cómo te llamas?");
+    expect((await h.text(tg, "R2D2")).replies[0]).toContain("Usa solo letras");
+    expect((await h.text(tg, "  Carlos   Zerpa ")).replies[0]).toContain("Elige una clave");
 
     const weak = await h.text(tg, "corta");
     expect(deleted(weak.calls, weak.update.message.message_id)).toBe(true);
@@ -90,7 +93,12 @@ describe("registration flow", () => {
     await h.text(tg, "Gastos2026");
     const ok = await h.text(tg, "Gastos2026");
     expect(deleted(ok.calls, ok.update.message.message_id)).toBe(true);
-    expect(ok.replies[0]).toMatch(/^✅ Cuenta creada/);
+    expect(ok.replies[0]).toMatch(/^✅ Cuenta creada\. ¡Bienvenido\/a, Carlos Zerpa!/);
+    // The name survived the password mismatch and was saved with the account.
+    const named = await env.DB.prepare("SELECT full_name FROM users WHERE telegram_user_id = ?1")
+      .bind(tg)
+      .first<{ full_name: string | null }>();
+    expect(named?.full_name).toBe("Carlos Zerpa");
 
     // No reply ever echoes the password.
     expect(h.calls.some((c) => JSON.stringify(c.payload).includes("Gastos2026"))).toBe(false);
@@ -116,7 +124,9 @@ describe("registration flow", () => {
     await h.text(tg, "INVITE123");
     expect((await h.contact(tg, "584121112233", tg + 1)).replies[0]).toContain("no es tuyo");
     const phone = `58412${String(tg).slice(-7)}`;
-    expect((await h.contact(tg, phone)).replies[0]).toContain("Elige una clave");
+    expect((await h.contact(tg, phone)).replies[0]).toContain("¿Cómo te llamas?");
+    // The name is optional.
+    expect((await h.text(tg, "⏭ Omitir")).replies[0]).toContain("Elige una clave");
     await h.text(tg, "Gastos2026");
     expect((await h.text(tg, "Gastos2026")).replies[0]).toMatch(/^✅/);
     const row = await env.DB.prepare(
@@ -151,6 +161,7 @@ describe("registration flow", () => {
     await h.text(tg, "/registro");
     await h.text(tg, "INVITE123");
     await h.text(tg, `user${tg}@example.com`);
+    await h.text(tg, "omitir");
     now = new Date(now.getTime() + 11 * 60_000);
     const late = await h.text(tg, "Gastos2026");
     expect(late.replies[0]).toContain("venció");

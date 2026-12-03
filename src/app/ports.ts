@@ -24,6 +24,8 @@ export interface NewUser {
   phone: string | null;
   phoneVerified: boolean;
   password: PasswordHash;
+  /** Already normalized (`normalizeFullName`); null or absent = not set. */
+  fullName?: string | null;
 }
 
 export interface UsersRepo {

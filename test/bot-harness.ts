@@ -176,10 +176,16 @@ function repliesFrom(calls: ApiCall[]): string[] {
 export type Harness = ReturnType<typeof makeHarness>;
 
 /** Registers + logs in a fresh user through the bot. Returns its Telegram id. */
-export async function registerViaBot(h: Harness, tg: number, password = "Gastos2026") {
+export async function registerViaBot(
+  h: Harness,
+  tg: number,
+  password = "Gastos2026",
+  fullName = "⏭ Omitir",
+) {
   await h.text(tg, "/registro");
   await h.text(tg, "INVITE123");
   await h.text(tg, `user${tg}@example.com`);
+  await h.text(tg, fullName);
   await h.text(tg, password);
   const r = await h.text(tg, password);
   if (!r.replies.some((t) => t.startsWith("✅ Cuenta creada"))) {
