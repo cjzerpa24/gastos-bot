@@ -9,6 +9,22 @@ import { handleApi } from "./miniapp/api";
 import { runScheduled } from "./scheduled";
 import { handleWebApi } from "./web/api";
 
+/** Public: the bot's @username, for the web's "create account" deep link. */
+async function botInfoResponse(bot: Bot<BotContext>): Promise<Response> {
+  try {
+    await bot.init(); // once per isolate (getMe), cached by grammY
+    return new Response(JSON.stringify({ username: bot.botInfo.username }), {
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "public, max-age=3600",
+      },
+    });
+  } catch (e) {
+    log.error("bot_info_error", { error: e instanceof Error ? e.message : "unknown" });
+    return new Response(JSON.stringify({ error: "No disponible." }), { status: 503 });
+  }
+}
+
 /** `publicUrl` returns the Worker's https origin, learned from the webhook request. */
 export type BotFactory = (
   env: Env,
@@ -85,6 +101,9 @@ export function createWorker(
         } finally {
           if (updateId !== undefined) inFlight.delete(updateId);
         }
+      }
+      if (url.pathname === "/api/web/bot" && request.method === "GET") {
+        return botInfoResponse(getBot(env));
       }
       if (url.pathname.startsWith("/api/web/")) {
         return handleWebApi(request, makeDeps(env), getBot(env).api);

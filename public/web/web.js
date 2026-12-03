@@ -728,6 +728,17 @@
   }
   window.addEventListener("hashchange", openResetLink);
 
+  // "Crear cuenta": deep link to the bot, which starts /registro on START.
+  api("/api/web/bot")
+    .then((b) => {
+      if (!/^[A-Za-z0-9_]{5,32}$/.test(b.username || "")) return;
+      const link = $("#signup-link");
+      link.href = `https://t.me/${b.username}?start=registro`;
+      link.hidden = false;
+      $("#signup-fallback").textContent = `O escribe /registro a @${b.username}.`;
+    })
+    .catch(() => undefined);
+
   if (!openResetLink()) {
     api("/api/web/me")
       .then(() => showApp())

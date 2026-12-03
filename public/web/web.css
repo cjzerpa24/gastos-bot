@@ -493,6 +493,24 @@ tr.voided td {
   gap: 8px;
 }
 
+.signup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.signup p {
+  margin: 0;
+}
+
+a.button {
+  display: block;
+  text-align: center;
+  font-weight: 600;
+}
+
 .linklike {
   background: none;
   border: 0;

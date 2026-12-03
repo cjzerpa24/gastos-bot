@@ -29,7 +29,21 @@
         <p id="login-error" class="error" role="alert" hidden></p>
         <button type="submit" class="primary">Entrar</button>
         <button type="button" class="linklike" data-show="forgot-form">¿Olvidaste tu clave?</button>
-        <p class="muted small">¿Sin cuenta? Créala en el bot con /registro.</p>
+        <div class="signup">
+          <p class="muted small">¿No tienes cuenta?</p>
+          <a
+            id="signup-link"
+            class="button secondary"
+            href="#"
+            target="_blank"
+            rel="noopener"
+            hidden
+            >📝 Crear cuenta en Telegram</a
+          >
+          <p id="signup-fallback" class="muted small">
+            Créala en el bot de Telegram con /registro.
+          </p>
+        </div>
       </form>
 
       <form id="forgot-form" class="card login-card" novalidate hidden>

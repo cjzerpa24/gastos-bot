@@ -9,6 +9,11 @@ import { msg } from "../format";
 import { anonKeyboard, menuFor } from "../menu";
 
 export async function startCommand(ctx: BotContext) {
+  // Deep link from the web: t.me/<bot>?start=registro
+  if (!ctx.app.session && typeof ctx.match === "string" && ctx.match.trim() === "registro") {
+    await startRegister(ctx);
+    return;
+  }
   await ctx.reply(ctx.app.session ? msg.welcomeUser : msg.welcomeAnon, {
     reply_markup: menuFor(ctx),
   });
