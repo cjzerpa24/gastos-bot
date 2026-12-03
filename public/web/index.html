@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gastos</title>
+    <link rel="stylesheet" href="web.css" />
+  </head>
+  <body>
+    <!-- Login -->
+    <main id="login-view" class="login" hidden>
+      <form id="login-form" class="card login-card" novalidate>
+        <h1>💸 Gastos</h1>
+        <p class="muted">Entra con la misma cuenta del bot de Telegram.</p>
+        <label>
+          Email o teléfono
+          <input
+            name="identifier"
+            autocomplete="username"
+            placeholder="tu@correo.com o 04121234567"
+            required
+          />
+        </label>
+        <label>
+          Clave
+          <input name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button type="submit" class="primary">Entrar</button>
+        <p class="muted small">¿Sin cuenta? Créala en el bot con /registro.</p>
+      </form>
+    </main>
+
+    <!-- App -->
+    <div id="app-view" hidden>
+      <header class="topbar">
+        <strong>💸 Gastos</strong>
+        <nav class="tabs" role="tablist">
+          <button role="tab" data-tab="dashboard" aria-selected="true">Dashboard</button>
+          <button role="tab" data-tab="expenses" aria-selected="false">Gastos</button>
+        </nav>
+        <span class="spacer"></span>
+        <span id="me" class="muted small"></span>
+        <button id="logout" class="ghost">Salir</button>
+      </header>
+
+      <p id="banner" class="banner" role="status" hidden></p>
+
+      <!-- Dashboard -->
+      <section id="tab-dashboard" class="panel">
+        <form id="range-form" class="toolbar">
+          <div class="presets" role="group" aria-label="Rango">
+            <button type="button" data-preset="month" class="chip">Este mes</button>
+            <button type="button" data-preset="prev" class="chip">Mes anterior</button>
+            <button type="button" data-preset="30" class="chip">Últimos 30 días</button>
+            <button type="button" data-preset="year" class="chip">Este año</button>
+          </div>
+          <label class="inline">Desde <input type="date" name="from" required /></label>
+          <label class="inline">Hasta <input type="date" name="to" required /></label>
+          <button type="submit" class="secondary">Ver</button>
+        </form>
+
+        <div class="kpis">
+          <div class="card kpi">
+            <span class="muted small">Total USD</span><strong id="kpi-usd">—</strong>
+          </div>
+          <div class="card kpi">
+            <span class="muted small">Total Bs.</span><strong id="kpi-ves">—</strong>
+          </div>
+          <div class="card kpi">
+            <span class="muted small">Gastos</span><strong id="kpi-count">—</strong>
+          </div>
+          <div class="card kpi">
+            <span class="muted small">Pendientes / parciales</span
+            ><strong id="kpi-pending">—</strong>
+          </div>
+        </div>
+
+        <div class="charts">
+          <div class="card chart-card">
+            <h2>Por categoría</h2>
+            <div class="chart-box"><canvas id="chart-category"></canvas></div>
+            <p class="empty muted" hidden>Sin gastos en este rango.</p>
+          </div>
+          <div class="card chart-card">
+            <h2>Por método de pago</h2>
+            <div class="chart-box"><canvas id="chart-method"></canvas></div>
+            <p class="empty muted" hidden>Sin gastos en este rango.</p>
+          </div>
+          <div class="card chart-card wide">
+            <h2 id="series-title">Por día</h2>
+            <div class="chart-box tall"><canvas id="chart-series"></canvas></div>
+          </div>
+        </div>
+        <p class="muted small">Montos en USD. Los gastos anulados no suman.</p>
+      </section>
+
+      <!-- Expenses -->
+      <section id="tab-expenses" class="panel" hidden>
+        <details class="card" id="new-expense">
+          <summary><strong>➕ Nuevo gasto</strong></summary>
+          <form id="expense-form" class="grid-form" novalidate>
+            <label>
+              Monto
+              <input
+                name="amount"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="25,50"
+                required
+              />
+            </label>
+            <label>
+              Moneda
+              <select name="currency">
+                <option value="USD">USD</option>
+                <option value="VES">Bs.</option>
+              </select>
+            </label>
+            <label>
+              Tasa (Bs por USD)
+              <input name="rate" inputmode="decimal" autocomplete="off" placeholder="305,50" />
+              <small id="rate-hint" class="muted small"></small>
+            </label>
+            <label class="span2">
+              Descripción
+              <input name="description" maxlength="200" placeholder="almuerzo" required />
+            </label>
+            <label
+              >Categoría
+              <select name="category" required></select
+            ></label>
+            <label
+              >Método
+              <select name="method" required></select
+            ></label>
+            <label
+              >Estado
+              <select name="status"></select
+            ></label>
+            <label>Fecha <input type="date" name="date" /></label>
+            <label class="span2">Nota (opcional) <input name="note" maxlength="500" /></label>
+            <p id="preview" class="muted small span2" aria-live="polite"></p>
+            <button type="submit" class="primary">Registrar gasto</button>
+          </form>
+        </details>
+
+        <form id="filter-form" class="card filters">
+          <label>Desde <input type="date" name="from" /></label>
+          <label>Hasta <input type="date" name="to" /></label>
+          <label
+            >Categoría
+            <select name="category"></select
+          ></label>
+          <label
+            >Método
+            <select name="method"></select
+          ></label>
+          <label
+            >Estado
+            <select name="status"></select
+          ></label>
+          <label>Mín. USD <input name="min" inputmode="decimal" placeholder="0" /></label>
+          <label>Máx. USD <input name="max" inputmode="decimal" placeholder="∞" /></label>
+          <div class="filter-actions">
+            <button type="submit" class="secondary">Filtrar</button>
+            <button type="reset" class="ghost">Limpiar</button>
+            <a id="export" class="ghost button" href="#">⬇ CSV</a>
+          </div>
+        </form>
+
+        <p id="list-summary" class="muted"></p>
+        <div class="table-wrap card">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Fecha</th>
+                <th>Descripción</th>
+                <th>Categoría</th>
+                <th>Método</th>
+                <th>Estado</th>
+                <th class="num">Monto</th>
+                <th class="num">USD</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button id="prev" class="ghost">‹ Anterior</button>
+          <span id="page-info" class="muted small"></span>
+          <button id="next" class="ghost">Siguiente ›</button>
+        </div>
+      </section>
+    </div>
+
+    <script src="vendor/chart-4.4.1.umd.js"></script>
+    <script src="web.js"></script>
+  </body>
+</html>

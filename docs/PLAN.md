@@ -34,6 +34,7 @@
 - 2026-12-02 — Listas propias (pedido del humano): la lista base sigue idéntica a la plantilla Excel para todos, pero cada usuario puede agregar categorías/métodos propios, ocultar los base que no usa y borrar los propios; los base no se renombran ni se borran (así los gastos viejos y el Excel siguen coherentes). Se gestiona por comandos (`/categorias`, `/metodos`), sin pantalla nueva en la Mini App. Contradice "Catálogos idénticos a la plantilla Excel" de CLAUDE.md solo para los ítems agregados por cada usuario.
 - 2026-12-02 — Número de gasto por usuario (pedido del humano): el `#n` que ve cada usuario es `expenses.user_seq` (1, 2, 3… por usuario), no el `id` global, que ya no se muestra. `users.expense_seq` guarda el último número entregado; se asigna en una transacción (batch de D1) y nunca se reutiliza tras borrar, para que un `#n` viejo no apunte a otro gasto. La migración `0004` numera los gastos existentes por orden de creación (backfill de una sola vez dentro de la migración).
 - 2026-12-02 — Web con login y dashboard (pedido del humano): en el mismo repo y el mismo Worker (misma URL, cookie de sesión sin CORS, código compartido, un solo deploy), en JS vanilla + Chart.js (sin build). Ver Fase 7. El filtro de "monto pagado" es rango de monto en USD + estado.
+- 2026-12-02 — Chart.js se sirve desde el propio Worker (`public/web/vendor/chart-4.4.1.umd.js`, copiado del paquete oficial de npm, licencia MIT al lado) en vez de cdnjs: sin scripts de terceros, la CSP de `/web` queda en `script-src 'self'` y no hace falta SRI. No es una dependencia de npm (no entra al bundle del Worker). Cabeceras de seguridad en `public/_headers`.
 
 ---
 
@@ -423,7 +424,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 ### Fase 7 — Web (login + dashboard)
 
 Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estáticas en `public/web/`
-(HTML/CSS/JS vanilla + Chart.js desde cdnjs con SRI) y API JSON en `/api/web/*`.
+(HTML/CSS/JS vanilla + Chart.js 4.4.1 servido desde el propio Worker en `public/web/vendor/`) y API JSON en `/api/web/*`.
 
 - Login con la misma cuenta (email o teléfono + clave). Sesión web propia en `web_sessions`
   (token aleatorio de 32 bytes en la cookie `__Host-gb_session`, `Secure; HttpOnly; SameSite=Strict`;
@@ -441,7 +442,7 @@ Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estátic
 - [x] 7.1 Dominio: filtros (`expense-filter.ts`) y serie por día/mes (`summary.ts`).
 - [x] 7.2 Sesiones web: migración `0005`, repo, login/logout/sesión, revocación al cambiar la clave y limpieza.
 - [x] 7.3 API `/api/web/*` (login, logout, me, catalog, dashboard, expenses GET/POST, export.csv) con tests de aislamiento.
-- [ ] 7.4 Frontend `public/web/` (login, dashboard con gráficos, gastos con filtros) y cabeceras de seguridad.
+- [x] 7.4 Frontend `public/web/` (login, dashboard con gráficos, gastos con filtros) y cabeceras de seguridad.
 - [ ] 7.5 👤 Prueba manual en el navegador.
 
 ---

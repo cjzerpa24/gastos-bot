@@ -69,6 +69,18 @@ Después, cada push a `main` corre los checks, las migraciones remotas y el depl
 /categorias · /metodos          ver la lista; agregar Mascotas · ocultar Viajes · mostrar · borrar
 ```
 
+## Web (dashboard)
+
+`https://<tu-worker>.workers.dev/web/` — entra con la misma cuenta del bot (email o teléfono + clave).
+
+- **Dashboard:** totales, gastos por categoría y por método de pago (donas) y por día o por mes (barras),
+  para el mes en curso, el anterior, los últimos 30 días, el año o un rango a medida.
+- **Gastos:** formulario para registrar y lista con filtros por fechas, categoría, método, estado y
+  monto en USD; paginada y exportable a CSV con los mismos filtros.
+
+La sesión web es independiente de la del bot (cookie `HttpOnly`, `Secure`, `SameSite=Strict`) y se
+cierra con "Salir" o al cambiar la clave. 5 intentos fallidos bloquean 15 minutos.
+
 ## Clave olvidada (reset manual por el admin) ⚠️
 
 No hay recuperación por email en el MVP. El admin ejecuta:

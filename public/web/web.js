@@ -1,0 +1,514 @@
+// Gastos web dashboard — vanilla JS + Chart.js (self-hosted). PLAN Fase 7.
+// Money arrives in integer cents; rates in milli (VES per USD × 1000).
+// All dynamic text is set with textContent (never innerHTML).
+"use strict";
+
+(function () {
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => [...(root || document).querySelectorAll(sel)];
+
+  // ---------- formatting (mirrors src/domain/money.ts)
+  const group = (s, sep) => s.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+  function split(c) {
+    const a = Math.abs(Math.trunc(c));
+    return {
+      sign: c < 0 ? "-" : "",
+      int: String(Math.floor(a / 100)),
+      dec: String(a % 100).padStart(2, "0"),
+    };
+  }
+  const fmtUsd = (c) => {
+    const p = split(c);
+    return `${p.sign}$${group(p.int, ",")}.${p.dec}`;
+  };
+  const fmtVes = (c) => {
+    const p = split(c);
+    return `${p.sign}Bs. ${group(p.int, ".")},${p.dec}`;
+  };
+  const fmtMoney = (c, cur) => (cur === "USD" ? fmtUsd(c) : fmtVes(c));
+  const fmtRate = (m) => {
+    const f = String(m % 1000).padStart(3, "0");
+    return `${group(String(Math.floor(m / 1000)), ".")},${f.endsWith("0") ? f.slice(0, 2) : f}`;
+  };
+  const fmtDate = (iso) => iso.split("-").reverse().join("/");
+  const MONTHS = [
+    "ene",
+    "feb",
+    "mar",
+    "abr",
+    "may",
+    "jun",
+    "jul",
+    "ago",
+    "sep",
+    "oct",
+    "nov",
+    "dic",
+  ];
+  const fmtMonth = (ym) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+
+  // Same separator rules as src/domain/parse-amount.ts, for the live preview only.
+  function parseScaled(raw, decimals) {
+    const t = String(raw || "").trim();
+    if (!/^[\d.,]+$/.test(t)) return null;
+    let int = t;
+    let dec = "";
+    const dot = t.includes(".");
+    const comma = t.includes(",");
+    if (dot && comma) {
+      const ds = t.lastIndexOf(".") > t.lastIndexOf(",") ? "." : ",";
+      const i = t.lastIndexOf(ds);
+      int = t.slice(0, i).replace(/[.,]/g, "");
+      dec = t.slice(i + 1);
+    } else if (comma) {
+      [int, dec = ""] = t.split(",");
+    } else if (dot) {
+      const parts = t.split(".");
+      if (parts.slice(1).every((p) => p.length === 3)) int = parts.join("");
+      else [int, dec = ""] = parts;
+    }
+    if (!/^\d*$/.test(int) || !/^\d*$/.test(dec) || dec.length > decimals) return null;
+    const v =
+      Number(int || "0") * 10 ** decimals + Number((dec || "").padEnd(decimals, "0") || "0");
+    return v > 0 ? v : null;
+  }
+
+  // ---------- dates (America/Caracas comes from the server's `today`)
+  const addDays = (iso, n) => {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const monthStart = (iso) => `${iso.slice(0, 8)}01`;
+  const prevMonth = (iso) => {
+    const start = monthStart(iso);
+    const end = addDays(start, -1);
+    return { from: monthStart(end), to: end };
+  };
+
+  // ---------- API
+  class AuthError extends Error {}
+
+  async function api(path, options) {
+    const opts = options || {};
+    const res = await fetch(path, {
+      method: opts.method || (opts.body ? "POST" : "GET"),
+      headers: opts.body ? { "content-type": "application/json" } : {},
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      credentials: "same-origin",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && path !== "/api/web/login") throw new AuthError(data.error || "");
+    if (!res.ok) throw new Error(data.error || "Error inesperado.");
+    return data;
+  }
+
+  const banner = $("#banner");
+  let bannerTimer = 0;
+  function showBanner(text, kind) {
+    banner.textContent = text;
+    banner.className = `banner ${kind || ""}`;
+    banner.hidden = !text;
+    clearTimeout(bannerTimer);
+    if (text && kind === "ok") bannerTimer = setTimeout(() => (banner.hidden = true), 5000);
+  }
+
+  function handleError(e) {
+    if (e instanceof AuthError) return showLogin("Tu sesión terminó. Entra de nuevo.");
+    showBanner(`❌ ${e.message}`, "error");
+  }
+
+  function el(tag, props, children) {
+    const node = document.createElement(tag);
+    Object.assign(node, props || {});
+    (children || []).forEach((c) => node.append(c));
+    return node;
+  }
+
+  function fillSelect(select, items, opts) {
+    const o = opts || {};
+    const options = items.map((it) =>
+      el("option", { value: o.value ? it[o.value] : it, textContent: o.label ? it[o.label] : it }),
+    );
+    if (o.placeholder !== undefined) {
+      options.unshift(
+        el("option", {
+          value: "",
+          textContent: o.placeholder,
+          disabled: Boolean(o.required),
+          selected: true,
+        }),
+      );
+    }
+    select.replaceChildren(...options);
+  }
+
+  // ---------- state
+  let catalog = null;
+  let today = new Date().toISOString().slice(0, 10);
+  const charts = {};
+
+  // ---------- views
+  function showLogin(message) {
+    $("#app-view").hidden = true;
+    $("#login-view").hidden = false;
+    const err = $("#login-error");
+    err.textContent = message || "";
+    err.hidden = !message;
+    $("#login-form").password.value = "";
+    $("#login-form").identifier.focus();
+  }
+
+  async function showApp() {
+    $("#login-view").hidden = true;
+    $("#app-view").hidden = false;
+    const [me, cat] = await Promise.all([api("/api/web/me"), api("/api/web/catalog")]);
+    $("#me").textContent = me.user.identifier;
+    catalog = cat;
+    today = cat.today;
+    setupForms();
+    setPreset("month");
+    await loadDashboard();
+  }
+
+  // ---------- login / logout
+  $("#login-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const form = ev.currentTarget;
+    const btn = $("button[type=submit]", form);
+    btn.disabled = true;
+    $("#login-error").hidden = true;
+    try {
+      await api("/api/web/login", {
+        body: { identifier: form.identifier.value.trim(), password: form.password.value },
+      });
+      form.password.value = "";
+      await showApp();
+    } catch (e) {
+      form.password.value = "";
+      $("#login-error").textContent = e.message;
+      $("#login-error").hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("#logout").addEventListener("click", async () => {
+    await api("/api/web/logout", { body: {} }).catch(() => undefined);
+    Object.values(charts).forEach((c) => c.destroy());
+    showLogin();
+  });
+
+  // ---------- tabs
+  $$(".tabs button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $$(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+      $$(".panel").forEach((p) => (p.hidden = p.id !== `tab-${btn.dataset.tab}`));
+      showBanner("");
+      if (btn.dataset.tab === "dashboard") loadDashboard().catch(handleError);
+      else loadList(1).catch(handleError);
+    });
+  });
+
+  // ---------- dashboard
+  const rangeForm = $("#range-form");
+
+  function setPreset(name) {
+    let from = monthStart(today);
+    let to = today;
+    if (name === "prev") ({ from, to } = prevMonth(today));
+    if (name === "30") from = addDays(today, -29);
+    if (name === "year") from = `${today.slice(0, 4)}-01-01`;
+    rangeForm.from.value = from;
+    rangeForm.to.value = to;
+    $$("[data-preset]").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.preset === name)),
+    );
+  }
+
+  $$("[data-preset]").forEach((b) =>
+    b.addEventListener("click", () => {
+      setPreset(b.dataset.preset);
+      loadDashboard().catch(handleError);
+    }),
+  );
+  rangeForm.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    $$("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+    loadDashboard().catch(handleError);
+  });
+
+  function css(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  // Categorical palette, distinguishable in light and dark themes.
+  const PALETTE = [
+    "#4e79a7",
+    "#f28e2b",
+    "#e15759",
+    "#76b7b2",
+    "#59a14f",
+    "#edc948",
+    "#b07aa1",
+    "#ff9da7",
+    "#9c755f",
+    "#bab0ac",
+    "#2f9e9e",
+    "#8cd17d",
+    "#d37295",
+    "#a0cbe8",
+  ];
+
+  function drawDonut(id, buckets) {
+    const canvas = $(`#${id}`);
+    const card = canvas.closest(".chart-card");
+    const empty = !buckets.length;
+    $(".empty", card).hidden = !empty;
+    $(".chart-box", card).hidden = empty;
+    charts[id]?.destroy();
+    if (empty) return;
+    charts[id] = new Chart(canvas, {
+      type: "doughnut",
+      data: {
+        labels: buckets.map((b) => b.name),
+        datasets: [
+          {
+            data: buckets.map((b) => b.usdCents / 100),
+            backgroundColor: buckets.map((_, i) => PALETTE[i % PALETTE.length]),
+            borderColor: css("--surface"),
+            borderWidth: 2,
+          },
+        ],
+      },
+      options: {
+        maintainAspectRatio: false,
+        cutout: "58%",
+        plugins: {
+          legend: {
+            position: window.innerWidth < 600 ? "bottom" : "right",
+            labels: { color: css("--text"), boxWidth: 12 },
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const b = buckets[ctx.dataIndex];
+                return ` ${b.name}: ${fmtUsd(b.usdCents)} · ${b.pct} % · ${b.count} gasto(s)`;
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  function drawSeries(series) {
+    const byMonth = series.granularity === "month";
+    $("#series-title").textContent = byMonth ? "Por mes" : "Por día";
+    charts.series?.destroy();
+    const grid = css("--border");
+    const text = css("--muted");
+    charts.series = new Chart($("#chart-series"), {
+      type: "bar",
+      data: {
+        labels: series.points.map((p) => (byMonth ? fmtMonth(p.key) : fmtDate(p.key).slice(0, 5))),
+        datasets: [
+          {
+            label: "USD",
+            data: series.points.map((p) => p.usdCents / 100),
+            backgroundColor: css("--accent"),
+            borderRadius: 4,
+          },
+        ],
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: (items) => {
+                const p = series.points[items[0].dataIndex];
+                return byMonth ? fmtMonth(p.key) : fmtDate(p.key);
+              },
+              label: (ctx) => ` ${fmtUsd(series.points[ctx.dataIndex].usdCents)}`,
+            },
+          },
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: text, maxRotation: 0, autoSkip: true } },
+          y: {
+            beginAtZero: true,
+            grid: { color: grid },
+            ticks: { color: text, callback: (v) => `$${v}` },
+          },
+        },
+      },
+    });
+  }
+
+  async function loadDashboard() {
+    const qs = new URLSearchParams({ from: rangeForm.from.value, to: rangeForm.to.value });
+    const d = await api(`/api/web/dashboard?${qs}`);
+    const s = d.summary;
+    $("#kpi-usd").textContent = fmtUsd(s.totalUsdCents);
+    $("#kpi-ves").textContent = fmtVes(s.totalVesCents);
+    $("#kpi-count").textContent = String(s.count);
+    $("#kpi-pending").textContent = s.pending.count
+      ? `${s.pending.count} · ${fmtUsd(s.pending.usdCents)}`
+      : "0";
+    drawDonut("chart-category", s.byCategory);
+    drawDonut("chart-method", s.byMethod);
+    drawSeries(d.series);
+  }
+
+  // ---------- expenses: form
+  const form = $("#expense-form");
+  const filterForm = $("#filter-form");
+
+  function setupForms() {
+    fillSelect(form.category, catalog.categories, {
+      value: "code",
+      label: "name",
+      placeholder: "Elige…",
+      required: true,
+    });
+    fillSelect(form.method, catalog.methods, {
+      value: "code",
+      label: "name",
+      placeholder: "Elige…",
+      required: true,
+    });
+    fillSelect(form.status, catalog.statuses);
+    form.date.value = today;
+    form.date.max = today;
+    if (catalog.rate) {
+      form.rate.value = fmtRate(catalog.rate.rateMilli);
+      $("#rate-hint").textContent = `Tasa sugerida del ${fmtDate(catalog.rate.rateDate)}`;
+    } else {
+      $("#rate-hint").textContent = "Sin tasa cargada. Para gastos en Bs. es obligatoria.";
+    }
+
+    // Filters: current lists plus names used in past expenses (hidden or deleted items too).
+    const names = (items, used) =>
+      [...new Set([...items.map((i) => i.name), ...used])].sort((a, b) => a.localeCompare(b, "es"));
+    fillSelect(filterForm.category, names(catalog.categories, catalog.used.categories), {
+      placeholder: "Todas",
+    });
+    fillSelect(filterForm.method, names(catalog.methods, catalog.used.methods), {
+      placeholder: "Todos",
+    });
+    fillSelect(filterForm.status, catalog.statuses, { placeholder: "Todos" });
+    resetFilters();
+  }
+
+  function updatePreview() {
+    const cur = form.currency.value;
+    const amount = parseScaled(form.amount.value, 2);
+    const rate = parseScaled(form.rate.value, 3);
+    const out = $("#preview");
+    if (!amount) return (out.textContent = "");
+    if (!rate)
+      return (out.textContent = cur === "VES" ? "Indica la tasa para convertir a USD." : "");
+    out.textContent =
+      cur === "USD"
+        ? `${fmtUsd(amount)} → ${fmtVes(Math.round((amount * rate) / 1000))}`
+        : `${fmtVes(amount)} → ${fmtUsd(Math.round((amount * 1000) / rate))}`;
+  }
+  form.addEventListener("input", updatePreview);
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = $("button[type=submit]", form);
+    btn.disabled = true;
+    try {
+      const payload = Object.fromEntries(new FormData(form).entries());
+      const { expense } = await api("/api/web/expenses", { body: payload });
+      showBanner(
+        `✅ Gasto #${expense.number} registrado: ${fmtMoney(expense.amountCents, expense.currency)} · ${expense.description}`,
+        "ok",
+      );
+      form.amount.value = "";
+      form.description.value = "";
+      form.note.value = "";
+      updatePreview();
+      await loadList(1);
+    } catch (e) {
+      handleError(e);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // ---------- expenses: list
+  let page = 1;
+  let pages = 1;
+
+  function resetFilters() {
+    // Not form.reset(): that would re-fire the "reset" listener below.
+    for (const name of ["category", "method", "status", "min", "max"]) filterForm[name].value = "";
+    filterForm.from.value = monthStart(today);
+    filterForm.to.value = today;
+  }
+
+  function filterQuery() {
+    const qs = new URLSearchParams();
+    for (const [k, v] of new FormData(filterForm).entries())
+      if (String(v).trim()) qs.set(k, String(v).trim());
+    return qs;
+  }
+
+  filterForm.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    loadList(1).catch(handleError);
+  });
+  filterForm.addEventListener("reset", (ev) => {
+    ev.preventDefault();
+    resetFilters();
+    loadList(1).catch(handleError);
+  });
+  $("#export").addEventListener("click", (ev) => {
+    ev.currentTarget.href = `/api/web/export.csv?${filterQuery()}`;
+  });
+  $("#prev").addEventListener("click", () => loadList(page - 1).catch(handleError));
+  $("#next").addEventListener("click", () => loadList(page + 1).catch(handleError));
+
+  async function loadList(p) {
+    const qs = filterQuery();
+    qs.set("page", String(Math.max(1, p)));
+    const r = await api(`/api/web/expenses?${qs}`);
+    page = r.page;
+    pages = Math.max(1, Math.ceil(r.total / r.pageSize));
+    $("#list-summary").textContent = r.total
+      ? `${r.total} gasto(s) · total ${fmtUsd(r.sumUsdCents)} (sin anulados)`
+      : "No hay gastos con estos filtros.";
+    $("#rows").replaceChildren(
+      ...r.expenses.map((e) =>
+        el("tr", { className: e.status === "Anulado" ? "voided" : "" }, [
+          el("td", { textContent: `#${e.number}` }),
+          el("td", { textContent: fmtDate(e.spentOn) }),
+          el("td", {
+            className: "desc",
+            textContent: e.note ? `${e.description} — ${e.note}` : e.description,
+          }),
+          el("td", { textContent: e.category }),
+          el("td", { textContent: e.paymentMethod }),
+          el("td", {}, [el("span", { className: `badge ${e.status}`, textContent: e.status })]),
+          el("td", { className: "num", textContent: fmtMoney(e.amountCents, e.currency) }),
+          el("td", {
+            className: "num",
+            textContent: e.amountUsdCents === null ? "—" : fmtUsd(e.amountUsdCents),
+          }),
+        ]),
+      ),
+    );
+    $("#page-info").textContent = `Página ${page} de ${pages}`;
+    $("#prev").disabled = page <= 1;
+    $("#next").disabled = page >= pages;
+  }
+
+  // ---------- start
+  api("/api/web/me")
+    .then(() => showApp())
+    .catch((e) => (e instanceof AuthError ? showLogin() : handleError(e)));
+})();
