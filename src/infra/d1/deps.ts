@@ -1,6 +1,7 @@
 import type { AppDeps } from "../../app/deps";
 import type { Env } from "../../env";
 import { buildAuthDeps } from "./auth-deps";
+import { D1BudgetsRepo } from "./budgets-repo";
 import { D1CatalogRepo } from "./catalog-repo";
 import { D1ConversationsRepo } from "./conversations-repo";
 import { D1ExpensesRepo } from "./expenses-repo";
@@ -15,5 +16,6 @@ export function buildDeps(env: Env, now: () => Date = () => new Date()): AppDeps
     rates: new D1RatesRepo(env.DB),
     marketRates: new D1MarketRatesRepo(env.DB),
     catalog: new D1CatalogRepo(env.DB),
+    budgets: new D1BudgetsRepo(env.DB),
   };
 }

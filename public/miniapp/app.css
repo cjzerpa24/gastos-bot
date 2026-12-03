@@ -65,6 +65,7 @@ body {
 }
 
 .banner {
+  white-space: pre-line;
   margin: 0 0 12px;
   padding: 10px 12px;
   border-radius: var(--radius);

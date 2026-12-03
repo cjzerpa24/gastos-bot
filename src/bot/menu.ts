@@ -77,6 +77,8 @@ export const MN = {
   logout: "mn:out",
   setRate: "mn:setrate",
   previousSummary: "mn:sumprev",
+  budgets: "mn:bud",
+  budgetAdd: "mn:budadd",
   currencyUsd: "mn:cur:USD",
   currencyVes: "mn:cur:VES",
 } as const;
@@ -88,6 +90,8 @@ export const moreKeyboard = () =>
     .row()
     .text("📈 Tasas por día", MN.market)
     .text("🔔 Recordatorio", MN.reminder)
+    .row()
+    .text("🎯 Presupuestos", MN.budgets)
     .row()
     .text("👤 Perfil", MN.profile)
     .text("🔐 Cambiar clave", MN.password)

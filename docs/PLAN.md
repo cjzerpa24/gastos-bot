@@ -42,6 +42,7 @@
 - 2026-12-03 — Fase 6.2 adelantada (pedido del humano): tasas automáticas desde MontosVE (`GET https://api.montosve.com/v1/fx/rates?trade_type=buy`, header `X-API-Key`, secreto `MONTOSVE_API_KEY`). Se guarda por día la tasa BCV USD/VES y EUR/VES (con su fecha valor: lo que el BCV publica a las 17:00 vale para el día hábil siguiente) y el USDT/VES de Binance P2P, lado compra (precio promedio de MontosVE; día de Caracas de la muestra; gana la muestra más nueva). Tabla `market_rates` (migración `0007`) **sin `user_id`**: son datos públicos de referencia, compartidos; contradice "toda consulta filtra por `user_id`" de CLAUDE.md solo para esta tabla, que no tiene datos de usuarios. EUR→USD se calcula (tasa euro ÷ tasa dólar), no se guarda. Plan gratis de MontosVE: 500 consultas/mes y solo 3 días de historial, por eso el bot guarda su propio historial; 2 consultas/día (09:00 y 17:30 Caracas) ≈ 62/mes. Precedencia de la tasa de un gasto: `t=` > tasa propia del día > BCV vigente (hasta 4 días atrás, por fines de semana y feriados) > tasa propia de los 3 días anteriores. El recordatorio "¿Tasa de hoy?" no se manda si hay BCV vigente. Si MontosVE falla o no hay clave, el job lo registra y sigue (respaldo manual). Bybit P2P y el lado venta no se guardan (se pueden agregar).
 - 2026-12-03 — Pestaña "Cuenta" en la web: cambiar la clave (pide la actual; cierra las demás sesiones del bot y la web, y renueva la cookie de este navegador) y "Cerrar todas las sesiones" (bot y web, incluida esta).
 - 2026-12-03 — Menú de botones en el bot (pedido del humano): teclado fijo con ➕ Nuevo gasto, 💱 Tasas, 📊 Resumen, 🧾 Últimos, 📤 Exportar y ⚙️ Más (botones inline para el resto). Al tocar una acción el bot pide los datos paso a paso (flows `new_expense`: monto → moneda con botones → descripción, y `rate_input`). Un toque del menú cancela el flujo en curso. Sin sesión se muestra otro teclado (🔑 Iniciar sesión, 📝 Crear cuenta, 🆘 Olvidé mi clave): `require-session` deja pasar esas tres etiquetas porque equivalen a `/login`, `/registro` y `/recuperar` (amplía la regla 2 de seguridad solo con esos alias). Los comandos siguen funcionando igual.
+- 2026-12-03 — Fase 6.3 adelantada (pedido del humano): presupuesto mensual por categoría, **solo en dólares** (todo gasto tiene su monto en USD; los gastos en Bs. cuentan con su equivalente). Tabla `budgets` (migración `0008`, PK `user_id`+nombre de la categoría). Cuenta lo gastado en el mes del gasto (no Anulado, incluye Pendiente/Parcial). El aviso es sin estado: sale cuando un gasto hace cruzar el 80 % o el 100 % (si cruza ambos, solo el de 100 %); por eso deshacer y volver a cargar puede repetirlo, y cambiar un gasto de Anulado a Pagado no avisa. En el bot llega como un mensaje aparte después de la confirmación; en la Mini App y la web, dentro del aviso de "registrado" (campo `budgetAlert` de la API).
 
 ---
 
@@ -313,6 +314,7 @@ categoría desconocida, dos `#`, fecha inválida, `t=0`.
 | `/categorias [agregar\|ocultar\|mostrar\|borrar <nombre>]` | Sí | Lista las categorías con sus `#alias`; cambia la lista propia (§4) |
 | `/metodos [agregar\|ocultar\|mostrar\|borrar <nombre>]` | Sí | Igual, para métodos de pago (`@alias`) |
 | `/app` | Sí | Abre la Mini App (Fase 5) |
+| `/presupuesto [<categoría> <monto $> \| <categoría> 0 \| borrar <categoría>]` | Sí | Sin argumentos: presupuestos del mes con barra de progreso. Con argumentos: define, cambia o quita (Fase 6.3) |
 | `/menu` | Sí | Muestra el menú de botones (sin sesión: "Inicia sesión" + el teclado de login) |
 
 **Formato de `/resumen`**
@@ -436,7 +438,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 
 - [ ] 6.1 Verificar el email con un código de 6 dígitos (proveedor de email con plan gratis) y recuperar la clave por email.
 - [x] 6.2 Tasa BCV automática con proveedor configurable, campo `source`, y respaldo manual si falla. (MontosVE: BCV dólar y euro + USDT Binance P2P; ver Decisiones 2026-12-03.)
-- [ ] 6.3 Presupuestos por categoría con alertas al 80 % y al 100 %.
+- [x] 6.3 Presupuestos por categoría con alertas al 80 % y al 100 % (migración `0008`, `/presupuesto`, ⚙️ Más → 🎯 Presupuestos; ver Decisiones 2026-12-03).
 
 ### Fase 7 — Web (login + dashboard)
 

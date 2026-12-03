@@ -1,5 +1,6 @@
 import type { AuthDeps } from "./auth/deps";
 import type {
+  BudgetsRepo,
   CatalogRepo,
   ConversationsRepo,
   ExpensesRepo,
@@ -14,4 +15,5 @@ export interface AppDeps extends AuthDeps {
   rates: RatesRepo;
   marketRates: MarketRatesRepo;
   catalog: CatalogRepo;
+  budgets: BudgetsRepo;
 }

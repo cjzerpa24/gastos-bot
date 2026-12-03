@@ -136,6 +136,7 @@ describe("button menu", () => {
       MN.methods,
       MN.market,
       MN.reminder,
+      MN.budgets,
       MN.profile,
       MN.password,
       MN.app,

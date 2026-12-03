@@ -8,6 +8,7 @@
   --accent-text: #ffffff;
   --danger: #c62828;
   --ok: #1b7f3b;
+  --warn: #a15c00;
   --radius: 12px;
   --shadow: 0 1px 2px rgb(0 0 0 / 6%);
 }
@@ -23,6 +24,7 @@
     --accent-text: #0b0c0e;
     --danger: #ff6b6b;
     --ok: #4cc97a;
+    --warn: #f0b44c;
     --shadow: none;
   }
 }
@@ -221,6 +223,7 @@ button:disabled {
 }
 
 .banner {
+  white-space: pre-line;
   max-width: 1200px;
   margin: 12px auto 0;
   padding: 10px 14px;
@@ -235,6 +238,11 @@ button:disabled {
 
 .banner.error {
   color: var(--danger);
+}
+
+.banner.warn {
+  color: var(--warn);
+  font-weight: 600;
 }
 
 .toolbar {

@@ -1,6 +1,7 @@
 import type { AppDeps } from "../app/deps";
 import { loadCatalog } from "../app/catalog/user-catalog";
 import { registerExpense } from "../app/expenses/register-expense";
+import { budgetAlertMessage } from "../domain/budget";
 import { byCode, STATUSES, type Catalog, type Status } from "../domain/catalog";
 import { parseDate, todayCaracas } from "../domain/dates";
 import { parseAmount, parseRate } from "../domain/parse-amount";
@@ -94,5 +95,9 @@ export async function createExpense(request: Request, deps: AppDeps, userId: num
     note,
   });
   if (!r.ok) return fail(400, `No tengo tasa para ${spentOn}. Indica la tasa.`);
-  return json({ expense: r.value.expense, rate: r.value.rate }, 201);
+  const { expense, rate, budgetAlert } = r.value;
+  return json(
+    { expense, rate, budgetAlert: budgetAlert ? budgetAlertMessage(budgetAlert) : null },
+    201,
+  );
 }

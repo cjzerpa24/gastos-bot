@@ -68,6 +68,7 @@ export async function expenseCommand(ctx: BotContext, text = commandArgs(ctx)): 
   }
   const done = await finalizeDraft(ctx, draft);
   await ctx.reply(done.text, done.keyboard ? { reply_markup: done.keyboard } : {});
+  if (done.alert) await ctx.reply(done.alert);
 }
 
 /** `/tasa [valor] [d=fecha]` */

@@ -163,13 +163,14 @@
     try {
       const fd = new FormData(form);
       const payload = Object.fromEntries(fd.entries());
-      const { expense } = await api("/api/expenses", {
+      const { expense, budgetAlert } = await api("/api/expenses", {
         method: "POST",
         body: JSON.stringify(payload),
       });
       if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
       showBanner(
-        `✅ Gasto #${expense.number} registrado: ${fmtMoney(expense.amountCents, expense.currency)} · ${expense.description}`,
+        `✅ Gasto #${expense.number} registrado: ${fmtMoney(expense.amountCents, expense.currency)} · ${expense.description}` +
+          (budgetAlert ? `\n${budgetAlert}` : ""),
       );
       form.amount.value = "";
       form.description.value = "";

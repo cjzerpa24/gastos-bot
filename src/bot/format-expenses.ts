@@ -27,7 +27,10 @@ function amountErrorText(e: AmountError): string {
   }
 }
 
-function lookupErrorText(what: "categoría" | "método de pago" | "estado", e: LookupError): string {
+export function lookupErrorText(
+  what: "categoría" | "método de pago" | "estado",
+  e: LookupError,
+): string {
   if (e.kind === "ambiguous") {
     const names = e.candidates.map((c) => c.name).join(", ");
     return `“${e.input}” puede ser ${names}. Escribe un poco más.`;

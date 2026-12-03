@@ -535,10 +535,11 @@
     btn.disabled = true;
     try {
       const payload = Object.fromEntries(new FormData(form).entries());
-      const { expense } = await api("/api/web/expenses", { body: payload });
+      const { expense, budgetAlert } = await api("/api/web/expenses", { body: payload });
       showBanner(
-        `✅ Gasto #${expense.number} registrado: ${fmtMoney(expense.amountCents, expense.currency)} · ${expense.description}`,
-        "ok",
+        `✅ Gasto #${expense.number} registrado: ${fmtMoney(expense.amountCents, expense.currency)} · ${expense.description}` +
+          (budgetAlert ? `\n${budgetAlert}` : ""),
+        budgetAlert ? "warn" : "ok",
       );
       form.amount.value = "";
       form.description.value = "";

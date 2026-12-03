@@ -17,6 +17,7 @@ import { deleteCommand, latestCommand, statusCommand } from "./commands/manage";
 import { reminderCommand } from "./commands/reminder";
 import { exportCommand } from "./commands/export";
 import { makeAppCommand } from "./commands/app";
+import { BUDGET_FLOW, budgetCommand, handleBudgetStep } from "./commands/budget";
 import { menuCommand, menuText, registerMenuCallbacks } from "./commands/menu";
 import { handleNewExpenseStep, NEW_EXPENSE_FLOW } from "./flows/new-expense";
 import { handleRateInputStep, RATE_INPUT_FLOW } from "./flows/rate-input";
@@ -59,6 +60,8 @@ registerFlow(RATE_INPUT_FLOW, {
   handle: (ctx) => handleRateInputStep(ctx),
 });
 
+registerFlow(BUDGET_FLOW, { public: false, secretSteps: [], handle: handleBudgetStep });
+
 export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   const bot = new Bot<BotContext>(opts.token, opts.botInfo ? { botInfo: opts.botInfo } : {});
   if (opts.transformer) bot.api.config.use(opts.transformer);
@@ -96,6 +99,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("estado", statusCommand);
   bot.command("recordatorio", reminderCommand);
   bot.command("exportar", exportCommand);
+  bot.command(["presupuesto", "presupuestos"], budgetCommand);
   bot.command("categorias", categoriesCommand);
   bot.command("metodos", methodsCommand);
   const appCommand = makeAppCommand(opts.publicUrl ?? (() => undefined));

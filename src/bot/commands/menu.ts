@@ -28,6 +28,7 @@ import {
   recoverCommand,
   registerCommand,
 } from "./account";
+import { budgetCommand, pickBudgetCategory, startBudgetInput } from "./budget";
 import { categoriesCommand, methodsCommand } from "./catalog";
 import { marketCommand, rateCommand } from "./expenses";
 import { exportCommand } from "./export";
@@ -133,10 +134,13 @@ export function registerMenuCallbacks(bot: Bot<BotContext>, appCommand: Handler)
     [MN.help]: answered(helpCommand),
     [MN.logout]: answered(logoutCommand),
     [MN.setRate]: answered(startRateInput),
+    [MN.budgets]: answered(budgetCommand),
+    [MN.budgetAdd]: answered(startBudgetInput),
     [MN.previousSummary]: answered((ctx) => showSummary(ctx, 1)),
     [MN.currencyUsd]: (ctx) => pickCurrency(ctx, "USD"),
     [MN.currencyVes]: (ctx) => pickCurrency(ctx, "VES"),
   };
+  bot.callbackQuery(/^bg:(u?c\d+)$/, (ctx) => pickBudgetCategory(ctx, ctx.match[1] ?? ""));
   // A regex trigger (not a string) keeps `ctx.match` from looking like command arguments.
   bot.callbackQuery(/^mn:[a-z]+(?::[A-Z]{3})?$/, async (ctx) => {
     const h = actions[ctx.callbackQuery.data];

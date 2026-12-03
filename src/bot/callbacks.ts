@@ -36,6 +36,7 @@ async function advance(ctx: BotContext, d: DraftData): Promise<void> {
   }
   const done = await finalizeDraft(ctx, d);
   await ctx.editMessageText(done.text, done.keyboard ? { reply_markup: done.keyboard } : {});
+  if (done.alert) await ctx.reply(done.alert);
 }
 
 export function registerCallbacks(bot: Bot<BotContext>): void {

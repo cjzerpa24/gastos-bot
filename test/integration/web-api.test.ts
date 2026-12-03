@@ -236,6 +236,21 @@ describe("web data", () => {
     });
     expect(created.status).toBe(201);
     expect(((await created.json()) as { expense: { number: number } }).expense.number).toBe(6);
+    // A budget alert comes back with the created expense.
+    await h.text(tg, "/presupuesto educacion 20");
+    const over = await c.call("/api/web/expenses", {
+      body: {
+        amount: "8",
+        currency: "USD",
+        description: "curso",
+        category: "c6",
+        method: "m3",
+        date: "2026-12-11",
+      },
+    });
+    expect(((await over.json()) as { budgetAlert: string | null }).budgetAlert).toBe(
+      "🔴 Llegaste al presupuesto de Educación de diciembre: $20.50 de $20.00 (102 %).",
+    );
 
     const csv = await c.call("/api/web/export.csv?from=2026-12-01&to=2026-12-31&method=Zelle");
     expect(csv.status).toBe(200);

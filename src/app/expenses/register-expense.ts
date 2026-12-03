@@ -2,7 +2,15 @@ import type { CatalogEntry, Status } from "../../domain/catalog";
 import type { Currency } from "../../domain/money";
 import { usdFromVes, vesFromUsd } from "../../domain/money";
 import { err, ok, type Result } from "../../domain/result";
-import type { ExpenseRecord, ExpensesRepo, MarketRatesRepo, RatesRepo } from "../ports";
+import type { BudgetAlert } from "../../domain/budget";
+import { budgetAlertFor } from "../budgets/budgets";
+import type {
+  BudgetsRepo,
+  ExpenseRecord,
+  ExpensesRepo,
+  MarketRatesRepo,
+  RatesRepo,
+} from "../ports";
 import { resolveRate, type ResolvedRate } from "../rates/resolve-rate";
 
 export interface ExpenseInput {
@@ -36,11 +44,18 @@ export async function registerExpense(
     expenses: ExpensesRepo;
     rates: RatesRepo;
     marketRates?: MarketRatesRepo;
+    /** When given, the result carries the 80 % / 100 % budget alert this expense triggers. */
+    budgets?: BudgetsRepo;
     now?: () => Date;
   },
   userId: number,
   input: ExpenseInput,
-): Promise<Result<{ expense: ExpenseRecord; rate: ResolvedRate | null }, RegisterExpenseError>> {
+): Promise<
+  Result<
+    { expense: ExpenseRecord; rate: ResolvedRate | null; budgetAlert: BudgetAlert | null },
+    RegisterExpenseError
+  >
+> {
   const rate = await resolveRate(
     deps.rates,
     userId,
@@ -65,5 +80,8 @@ export async function registerExpense(
     note: input.note,
     ...(deps.now ? { createdAt: deps.now() } : {}),
   });
-  return ok({ expense, rate });
+  const budgetAlert = deps.budgets
+    ? await budgetAlertFor({ budgets: deps.budgets, expenses: deps.expenses }, userId, expense)
+    : null;
+  return ok({ expense, rate, budgetAlert });
 }

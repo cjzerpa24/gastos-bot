@@ -73,6 +73,7 @@ Al tocar una acción pide los datos paso a paso; los comandos siguen funcionando
 /resumen [AAAA-MM | MM | anterior]
 /ultimos · /borrar 42 · /estado 42 pendiente · /exportar · /recordatorio off · /app
 /categorias · /metodos          ver la lista; agregar Mascotas · ocultar Viajes · mostrar · borrar
+/presupuesto comida 300         presupuesto mensual en $; aviso al 80 % y al 100 % (comida 0 lo quita)
 ```
 
 ## Web (dashboard)

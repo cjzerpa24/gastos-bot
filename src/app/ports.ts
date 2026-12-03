@@ -203,3 +203,18 @@ export interface CatalogRepo {
   deleteCustom(userId: number, id: number): Promise<boolean>;
   setHidden(userId: number, code: string, hidden: boolean): Promise<void>;
 }
+
+export interface BudgetRecord {
+  userId: number;
+  /** Category name, as stored in expenses. */
+  category: string;
+  amountUsdCents: number;
+}
+
+export interface BudgetsRepo {
+  /** The user's budgets, by category name. */
+  list(userId: number): Promise<BudgetRecord[]>;
+  get(userId: number, category: string): Promise<BudgetRecord | null>;
+  upsert(b: BudgetRecord): Promise<void>;
+  delete(userId: number, category: string): Promise<boolean>;
+}

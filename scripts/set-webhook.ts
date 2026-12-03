@@ -14,6 +14,7 @@ const COMMANDS: { command: string; description: string }[] = [
   { command: "borrar", description: "Borrar un gasto por ID" },
   { command: "estado", description: "Cambiar el estado de un gasto" },
   { command: "exportar", description: "Exportar el mes en CSV" },
+  { command: "presupuesto", description: "Presupuestos por categoría con avisos" },
   { command: "categorias", description: "Ver, agregar u ocultar categorías" },
   { command: "metodos", description: "Ver, agregar u ocultar métodos de pago" },
   { command: "recordatorio", description: "Activar/desactivar el recordatorio de tasa" },

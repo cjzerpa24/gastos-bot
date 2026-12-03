@@ -1,5 +1,6 @@
 import type { InlineKeyboard } from "grammy";
 import { registerExpense } from "../../app/expenses/register-expense";
+import { budgetAlertMessage } from "../../domain/budget";
 import {
   byCode,
   findCategory,
@@ -141,7 +142,7 @@ export async function saveDraft(ctx: BotContext, d: DraftData): Promise<void> {
 export async function finalizeDraft(
   ctx: BotContext,
   d: DraftData,
-): Promise<{ text: string; keyboard?: InlineKeyboard }> {
+): Promise<{ text: string; keyboard?: InlineKeyboard; alert?: string }> {
   const session = ctx.app.session;
   const catalog = await userCatalog(ctx);
   // An own item deleted while the draft was open no longer resolves: the draft expires.
@@ -156,6 +157,7 @@ export async function finalizeDraft(
   return {
     text: expenseConfirmation(e, r.value.rate),
     keyboard: confirmationKeyboard(e.number, e.status === "Pagado"),
+    ...(r.value.budgetAlert ? { alert: budgetAlertMessage(r.value.budgetAlert) } : {}),
   };
 }
 
@@ -186,6 +188,7 @@ export async function handleDraftStep(
   if (!prompt) {
     const done = await finalizeDraft(ctx, d);
     await ctx.reply(done.text, done.keyboard ? { reply_markup: done.keyboard } : {});
+    if (done.alert) await ctx.reply(done.alert);
     return;
   }
   const changed = step === "category" ? d.category !== null : d.method !== null;

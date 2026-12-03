@@ -36,6 +36,7 @@ export const msg = {
     "• /ultimos [n] — últimos gastos\n" +
     "• /borrar <id> · /estado <id> <estado>\n" +
     "• /exportar [AAAA-MM] — CSV del mes\n" +
+    "• /presupuesto [categoría monto] — presupuestos mensuales en $ con avisos al 80 % y al 100 %\n" +
     "• /categorias · /metodos — ver, agregar u ocultar categorías y métodos de pago\n" +
     "• /recordatorio on|off — recordatorio diario de la tasa\n" +
     "• /app — abrir la Mini App\n\n" +
