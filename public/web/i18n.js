@@ -151,6 +151,12 @@
     "list.next": "Siguiente ›",
     "list.page": "Página {page} de {pages}",
 
+    "acct.nameTitle": "Tu nombre",
+    "acct.nameLabel": "Nombre completo",
+    "acct.nameHint": "Se muestra aquí y en el saludo del bot. Déjalo vacío para quitarlo.",
+    "acct.nameSave": "Guardar nombre",
+    "acct.nameSaved": "✅ Listo, te llamaré {name}.",
+    "acct.nameRemoved": "🗑 Quité tu nombre del perfil.",
     "acct.changePassword": "Cambiar clave",
     "acct.current": "Clave actual",
     "acct.new": "Clave nueva",
@@ -298,6 +304,12 @@
     "list.next": "Next ›",
     "list.page": "Page {page} of {pages}",
 
+    "acct.nameTitle": "Your name",
+    "acct.nameLabel": "Full name",
+    "acct.nameHint": "Shown here and in the bot's greeting. Leave it empty to remove it.",
+    "acct.nameSave": "Save name",
+    "acct.nameSaved": "✅ Done, I'll call you {name}.",
+    "acct.nameRemoved": "🗑 Removed your name from your profile.",
     "acct.changePassword": "Change password",
     "acct.current": "Current password",
     "acct.new": "New password",
@@ -367,6 +379,9 @@
     "❌ La clave no puede contener tu email ni tu teléfono. Elige otra.":
       "❌ The password can't contain your email or phone. Choose another one.",
     "Error inesperado.": "Unexpected error.",
+    "El nombre debe tener entre 2 y 60 caracteres.": "The name must be 2 to 60 characters long.",
+    "Usa solo letras y espacios (también acentos, ñ, apóstrofo, guion y punto).":
+      "Use only letters and spaces (accents, ñ, apostrophes, hyphens and dots are fine too).",
   };
   const PASSWORD_BASE = "❌ La clave debe tener 8+ caracteres, letras y números, sin símbolos";
   const PASSWORD_EN = {

@@ -1,6 +1,7 @@
 import type { Api } from "grammy";
 import { InlineKeyboard } from "grammy";
 import { changePasswordFromWeb } from "../app/auth/change-password";
+import { setFullName } from "../app/auth/profile";
 import { completePasswordReset, requestPasswordReset } from "../app/auth/recover";
 import { logoutEverywhere } from "../app/auth/session";
 import { getWebSession, webLogin, webLogout } from "../app/auth/web-session";
@@ -15,6 +16,7 @@ import { budgetPercent, MAX_BUDGET_CENTS, parseBudgetAmount } from "../domain/bu
 import { byCode, byName } from "../domain/catalog";
 import { currentMonth, todayCaracas } from "../domain/dates";
 import { parseExpenseFilter, type FilterError } from "../domain/expense-filter";
+import { MAX_FULL_NAME } from "../domain/full-name";
 import { catalogPayload, createExpense, fail, json, MAX_BODY_BYTES } from "../http/common";
 import { log } from "../log";
 
@@ -214,6 +216,24 @@ async function changePassword(
   return res;
 }
 
+/** `POST /api/web/profile` `{ fullName: "María Pérez" }`; `""` or `null` removes the name. */
+async function saveProfile(request: Request, deps: AppDeps, userId: number): Promise<Response> {
+  const body = await readJson(request);
+  const raw = body?.fullName;
+  if (!body || (raw !== null && typeof raw !== "string")) return fail(400, "Datos inválidos.");
+  const r = await setFullName(deps, userId, raw === null || raw.trim() === "" ? null : raw);
+  if (!r.ok) {
+    if (r.error === "not_found") return fail(401, "Inicia sesión.");
+    return fail(
+      400,
+      r.error === "length"
+        ? `El nombre debe tener entre 2 y ${String(MAX_FULL_NAME)} caracteres.`
+        : "Usa solo letras y espacios (también acentos, ñ, apóstrofo, guion y punto).",
+    );
+  }
+  return json({ fullName: r.value });
+}
+
 export async function handleWebApi(
   request: Request,
   deps: AppDeps,
@@ -250,8 +270,12 @@ export async function handleWebApi(
       case "GET /api/web/me": {
         const user = await deps.users.findById(userId);
         const [id] = user ? userIdentifiers(user) : [];
-        return json({ user: { identifier: id ? maskIdentifier(id) : "" } });
+        return json({
+          user: { identifier: id ? maskIdentifier(id) : "", fullName: user?.fullName ?? null },
+        });
       }
+      case "POST /api/web/profile":
+        return await saveProfile(request, deps, userId);
       case "POST /api/web/password":
         return await changePassword(request, deps, notifier, userId);
       case "POST /api/web/logout-all": {

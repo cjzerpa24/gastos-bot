@@ -28,6 +28,7 @@ import { registerCallbacks } from "./callbacks";
 import { looksLikeExpense } from "../domain/parse-expense";
 import { categoriesCommand, methodsCommand } from "./commands/catalog";
 import { DRAFT_FLOW, handleDraftStep } from "./flows/expense-draft";
+import { FULL_NAME_FLOW, fullNameCommand, handleFullNameStep } from "./commands/full-name";
 import { registerFlow } from "./flows";
 import type { BotContext } from "./context";
 import { getFlow } from "./flows";
@@ -70,6 +71,11 @@ registerFlow(RATE_INPUT_FLOW, {
 });
 
 registerFlow(BUDGET_FLOW, { public: false, secretSteps: [], handle: handleBudgetStep });
+registerFlow(FULL_NAME_FLOW, {
+  public: false,
+  secretSteps: [],
+  handle: (ctx) => handleFullNameStep(ctx),
+});
 
 export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   const bot = new Bot<BotContext>(opts.token, opts.botInfo ? { botInfo: opts.botInfo } : {});
@@ -103,6 +109,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("logout", logoutCommand);
   bot.command("clave", changePasswordCommand);
   bot.command("perfil", profileCommand);
+  bot.command("nombre", fullNameCommand);
 
   bot.command("g", (ctx) => expenseCommand(ctx));
   bot.command("tasa", rateCommand);

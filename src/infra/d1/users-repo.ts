@@ -11,6 +11,7 @@ interface UserRow {
   password_salt: string;
   password_iterations: number;
   rate_reminder: number;
+  full_name: string | null;
   created_at: string;
 }
 
@@ -23,6 +24,7 @@ function toRecord(r: UserRow): UserRecord {
     phoneVerified: r.phone_verified === 1,
     password: { hash: r.password_hash, salt: r.password_salt, iterations: r.password_iterations },
     rateReminder: r.rate_reminder === 1,
+    fullName: r.full_name,
     createdAt: r.created_at,
   };
 }
@@ -115,6 +117,13 @@ export class D1UsersRepo implements UsersRepo {
     await this.db
       .prepare("UPDATE users SET rate_reminder = ?2 WHERE id = ?1")
       .bind(userId, enabled ? 1 : 0)
+      .run();
+  }
+
+  async setFullName(userId: number, fullName: string | null): Promise<void> {
+    await this.db
+      .prepare("UPDATE users SET full_name = ?2 WHERE id = ?1")
+      .bind(userId, fullName)
       .run();
   }
 }

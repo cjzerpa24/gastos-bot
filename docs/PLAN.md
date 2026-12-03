@@ -4,7 +4,7 @@
 
 - Fase actual: **cerradas 0–3, 5 y 7**; Fase 4 espera 4.5 (👤); Fase 6: 6.2–6.4 hechas, 6.1 pendiente.
 - Última actualización: 2026-12-03
-- Resumen: todo el código está hecho, probado (460 tests) y desplegado en
+- Resumen: todo el código está hecho, probado (470 tests) y desplegado en
   https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). Pruebas manuales 2.12 (bot,
   incluida otra cuenta de Telegram) y 7.5 (web y recuperación de clave) aprobadas por el humano el
   2026-12-03. Después del MVP se agregaron: menú de botones, tasas automáticas BCV/USDT (MontosVE),
@@ -46,6 +46,7 @@
 - 2026-12-03 — Fase 6.3 adelantada (pedido del humano): presupuesto mensual por categoría, **solo en dólares** (todo gasto tiene su monto en USD; los gastos en Bs. cuentan con su equivalente). Tabla `budgets` (migración `0008`, PK `user_id`+nombre de la categoría). Cuenta lo gastado en el mes del gasto (no Anulado, incluye Pendiente/Parcial). El aviso es sin estado: sale cuando un gasto hace cruzar el 80 % o el 100 % (si cruza ambos, solo el de 100 %); por eso deshacer y volver a cargar puede repetirlo, y cambiar un gasto de Anulado a Pagado no avisa. En el bot llega como un mensaje aparte después de la confirmación; en la Mini App y la web, dentro del aviso de "registrado" (campo `budgetAlert` de la API).
 - 2026-12-03 — Factura por foto (pedido del humano; eligió Workers AI frente a OCR.space y Google Vision). Se agrega el binding `AI` de Workers AI al Stack (no es dependencia npm; plan gratis con cuota diaria). Modelo `@cf/meta/llama-4-scout-17b-16e-instruct` (visión; no pide aceptar licencia), que solo **transcribe**: los campos los extrae `src/domain/receipt.ts` (testeable). Comercio = primera línea útil debajo de `SENIAT` (salta RIF y palabras clave); fecha = `FECHA` (si falta o es futura, hoy, y se avisa); total = `TOTAL A PAGAR` si existe (IGTF), si no el último `TOTAL` que no sea SUBTOTAL/IVA/EXENTO/BASE/IGTF. Tasa: la vigente en la fecha de la factura (`resolveRate`); si no hay, se pide `/tasa … d=fecha`. El resultado va al borrador `expense_draft` (botones de categoría y método, ❌ Cancelar). Imágenes de hasta 1,5 MB (foto o archivo JPG/PNG/WebP). El OCR corre con `ctx.waitUntil` después de responder el webhook (el Worker guarda el `waitUntil` por `update_id`), así Telegram no espera ni reintenta. Nunca se loguea el texto de la factura ni la URL de descarga (lleva el token). Los tests desactivan los bindings remotos (`remoteBindings: false`) y usan un OCR falso.
 - 2026-12-03 — Tema e idioma en la web (pedido del humano): botón 🌙/☀️ (por defecto sigue el tema del sistema; al tocarlo se fija claro u oscuro) y selector ES/EN en el login y en la barra superior. Se guardan en `localStorage` de cada navegador (no en la cuenta) y los aplica `public/web/i18n.js`, cargado en `<head>` para que no parpadee (la CSP no permite scripts inline). **Solo la web**: el bot y la Mini App siguen en español, como pide CLAUDE.md ("Mensajes al usuario: español"); esto lo contradice solo para la web y solo si el usuario elige inglés. En inglés: fechas mm/dd/aaaa, `Bs. 1,234.56`, meses y estados (Pagado → Paid…) traducidos; los nombres de categorías y métodos son datos del usuario y no se traducen. Los errores de la API siguen en español y la página traduce los conocidos (los desconocidos se muestran tal cual); el aviso de presupuesto llega además estructurado (`budgetAlertInfo`) para armarlo en el idioma elegido.
+- 2026-12-03 — Nombre completo en la cuenta (pedido del humano): columna opcional `users.full_name` (migración `0009`, `NULL` = sin nombre). No se pide al registrarse (el registro no cambia); se pone con `/nombre` (o `/nombre María Pérez`; «borrar» lo quita) o en la web (Cuenta → Tu nombre; vacío lo quita). Reglas (`src/domain/full-name.ts`): se normaliza (NFC, espacios colapsados), 2–60 caracteres, solo letras de cualquier alfabeto con acentos, espacio, apóstrofo, guion y punto; sin números, símbolos ni emojis. Se usa en el saludo de `/login`, en `/perfil` y en la barra superior de la web (en lugar del email enmascarado). No sirve para iniciar sesión ni es único.
 
 ---
 
@@ -111,7 +112,7 @@ Ambos son únicos en la tabla `users`.
 
 **`/logout`** revoca la sesión activa.
 **`/clave`** cambia la clave: pide la actual, luego la nueva y su confirmación, borra los tres mensajes y revoca las otras sesiones.
-**`/perfil`** muestra el identificador enmascarado (`c***@gmail.com`, `+58412***4567`) y permite agregar el que falte.
+**`/perfil`** muestra el nombre (si lo puso), el identificador enmascarado (`c***@gmail.com`, `+58412***4567`) y permite agregar el que falte. **`/nombre`** pone, cambia o quita el nombre completo (opcional; ver Decisiones 2026-12-03).
 **`/cancelar`** aborta cualquier flujo en curso.
 
 - Un flujo vence a los 10 minutos sin respuesta (`conversations.expires_at`).
@@ -307,6 +308,7 @@ categoría desconocida, dos `#`, fecha inválida, `t=0`.
 | `/start`, `/ayuda` | No | Bienvenida y ayuda según el estado (con o sin sesión) |
 | `/registro`, `/login`, `/recuperar`, `/cancelar` | No | Ver §2.5 (`/recuperar`: ver Decisiones 2026-12-03) |
 | `/logout`, `/clave`, `/perfil` | Sí | Ver §2.5 |
+| `/nombre [nombre completo \| borrar]` | Sí | Nombre completo del perfil; sin argumento lo pide |
 | `/g` | Sí | Registrar un gasto |
 | `/tasa [valor] [d=fecha]` | Sí | Sin valor: muestra la tasa vigente. Con valor: la guarda (upsert) y completa los gastos de esa fecha que quedaron sin tasa |
 | `/resumen [YYYY-MM \| MM \| anterior]` | Sí | Resumen del mes (por defecto, el mes en curso) |
@@ -422,6 +424,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [x] 3.7 Números de gasto por usuario (`#1`, `#2`… para cada uno) en respuestas, `/ultimos`, `/borrar`, `/estado`, botones y Mini App (migración `0004`).
 - [x] 3.8 Menú de botones (teclado fijo + ⚙️ Más) y alta de gasto y tasa paso a paso al tocar la acción; ver Decisiones 2026-12-03.
 - [x] 3.9 "✏️ Cargar una tasa" pide primero el día (botones Hoy / Ayer / 📅 Otra fecha escrita; no acepta fechas futuras) y luego el valor.
+- [x] 3.10 Nombre completo opcional en la cuenta (migración `0009`): `/nombre` en el bot, saludo al iniciar sesión, `/perfil`, y tarjeta "Tu nombre" en la pestaña Cuenta de la web (`POST /api/web/profile`).
 
 ### Fase 4 — Automatización
 

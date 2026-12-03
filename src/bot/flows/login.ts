@@ -57,6 +57,9 @@ export async function handleLoginStep(
       return;
     }
     ctx.app.session = r.value;
-    await ctx.reply(msg.loggedIn, { reply_markup: mainKeyboard() });
+    const user = await ctx.app.deps.users.findById(r.value.userId);
+    await ctx.reply(user?.fullName ? msg.loggedInAs(user.fullName) : msg.loggedIn, {
+      reply_markup: mainKeyboard(),
+    });
   }
 }

@@ -65,7 +65,7 @@ describe("web login", () => {
     }
     const me = await c.call("/api/web/me");
     expect(me.status).toBe(200);
-    expect(await me.json()).toEqual({ user: { identifier: "u***@example.com" } });
+    expect(await me.json()).toEqual({ user: { identifier: "u***@example.com", fullName: null } });
 
     const out = await c.call("/api/web/logout", { body: {} });
     expect(out.headers.get("set-cookie")).toContain("Max-Age=0");
@@ -491,5 +491,46 @@ describe("web account", () => {
     expect((await c.call("/api/web/me")).status).toBe(401);
     expect((await other.call("/api/web/me")).status).toBe(401);
     expect((await h.text(tg, "/perfil")).replies[0]).toContain("Inicia sesión");
+  });
+});
+
+describe("web profile (full name)", () => {
+  it("/me returns the name, POST /api/web/profile sets, validates and removes it", async () => {
+    const { c } = await loggedIn();
+    const me = async () =>
+      ((await (await c.call("/api/web/me")).json()) as { user: { fullName: string | null } }).user;
+    expect((await me()).fullName).toBeNull();
+
+    const ok = await c.call("/api/web/profile", { body: { fullName: " José  Gómez " } });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ fullName: "José Gómez" });
+    expect((await me()).fullName).toBe("José Gómez");
+
+    const bad = await c.call("/api/web/profile", { body: { fullName: "<script>" } });
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as { error: string }).error).toContain("Usa solo letras");
+    expect((await c.call("/api/web/profile", { body: { fullName: "J".repeat(61) } })).status).toBe(
+      400,
+    );
+    expect((await c.call("/api/web/profile", { body: { fullName: 42 } })).status).toBe(400);
+    expect((await me()).fullName).toBe("José Gómez");
+
+    expect(await (await c.call("/api/web/profile", { body: { fullName: "" } })).json()).toEqual({
+      fullName: null,
+    });
+    expect((await me()).fullName).toBeNull();
+  });
+
+  it("needs a session and only changes the caller's own account", async () => {
+    const a = await loggedIn();
+    const b = await loggedIn();
+    expect(
+      (await client(a.h).call("/api/web/profile", { body: { fullName: "Intruso" } })).status,
+    ).toBe(401);
+    await a.c.call("/api/web/profile", { body: { fullName: "Ana" } });
+    const bMe = (await (await b.c.call("/api/web/me")).json()) as {
+      user: { fullName: string | null };
+    };
+    expect(bMe.user.fullName).toBeNull();
   });
 });

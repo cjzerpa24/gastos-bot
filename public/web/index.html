@@ -366,6 +366,19 @@
       <!-- Cuenta -->
       <section id="tab-account" class="panel" hidden>
         <div class="account">
+          <form id="name-form" class="card stack" novalidate>
+            <h2 data-i18n="acct.nameTitle">Tu nombre</h2>
+            <label>
+              <span data-i18n="acct.nameLabel">Nombre completo</span>
+              <input name="fullName" autocomplete="name" maxlength="60" placeholder="María Pérez" />
+            </label>
+            <p class="muted small" data-i18n="acct.nameHint">
+              Se muestra aquí y en el saludo del bot. Déjalo vacío para quitarlo.
+            </p>
+            <p class="error" role="alert" hidden></p>
+            <button type="submit" class="primary" data-i18n="acct.nameSave">Guardar nombre</button>
+          </form>
+
           <form id="password-form" class="card stack" novalidate>
             <h2 data-i18n="acct.changePassword">Cambiar clave</h2>
             <label>

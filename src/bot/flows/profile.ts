@@ -15,7 +15,7 @@ export async function showProfile(ctx: BotContext): Promise<void> {
   if (!user) return;
   const email = user.email ? maskIdentifier({ kind: "email", value: user.email }) : null;
   const phone = user.phone ? maskIdentifier({ kind: "phone", value: user.phone }) : null;
-  const text = profileMessage(email, phone, user.phoneVerified);
+  const text = profileMessage(email, phone, user.phoneVerified, user.fullName);
 
   if (!user.phone) {
     await setFlow(ctx, PROFILE_FLOW, "add_phone");
@@ -29,7 +29,7 @@ export async function showProfile(ctx: BotContext): Promise<void> {
     await setFlow(ctx, PROFILE_FLOW, "add_email");
     await ctx.reply(`${text}\n\nPara agregar tu email, escríbelo (o /cancelar).`);
   } else {
-    await ctx.reply(text);
+    await ctx.reply(user.fullName ? `${text}\n\n✏️ Cambia tu nombre con /nombre.` : text);
   }
 }
 

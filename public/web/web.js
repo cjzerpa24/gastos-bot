@@ -230,7 +230,7 @@
     $("#login-view").hidden = true;
     $("#app-view").hidden = false;
     const [me, cat] = await Promise.all([api("/api/web/me"), api("/api/web/catalog")]);
-    $("#me").textContent = me.user.identifier;
+    showMe(me.user);
     catalog = cat;
     today = cat.today;
     setupForms();
@@ -323,6 +323,36 @@
   });
 
   // ---------- account
+  /** Top bar: the full name when set, else the masked email/phone (also as the tooltip). */
+  function showMe(user) {
+    $("#me").textContent = user.fullName || user.identifier;
+    $("#me").title = user.identifier;
+    $("#name-form").fullName.value = user.fullName || "";
+    meUser = user;
+  }
+  let meUser = null;
+
+  $("#name-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const nameForm = ev.currentTarget;
+    formMessage(nameForm, ".error", "");
+    const btn = $("button[type=submit]", nameForm);
+    btn.disabled = true;
+    try {
+      const r = await api("/api/web/profile", { body: { fullName: nameForm.fullName.value } });
+      showMe({ ...meUser, fullName: r.fullName });
+      showBanner(
+        r.fullName ? t("acct.nameSaved", { name: r.fullName }) : t("acct.nameRemoved"),
+        "ok",
+      );
+    } catch (e) {
+      if (e instanceof AuthError) return handleError(e);
+      formMessage(nameForm, ".error", e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   $("#password-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const form = ev.currentTarget;

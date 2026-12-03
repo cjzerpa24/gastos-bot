@@ -42,7 +42,7 @@ export const msg = {
     "• /recordatorio on|off — recordatorio diario de la tasa\n" +
     "• /app — abrir la Mini App\n\n" +
     "Cuenta\n" +
-    "• /perfil · /clave · /recuperar · /logout · /cancelar",
+    "• /perfil · /nombre · /clave · /recuperar · /logout · /cancelar",
   loginRequired: "🔒 Inicia sesión con /login (o crea tu cuenta con /registro).",
   privateOnly: "🔒 Por seguridad solo funciono en chats privados.",
   genericError: "😕 Ocurrió un error inesperado. Intenta de nuevo en un momento.",
@@ -76,6 +76,7 @@ export const msg = {
   invalidCredentials:
     "❌ Credenciales inválidas. Intenta de nuevo con /login. ¿Olvidaste tu clave? /recuperar",
   loggedIn: `✅ Sesión iniciada. Prueba: ${EXAMPLE_EXPENSE}`,
+  loggedInAs: (name: string) => `✅ Sesión iniciada. ¡Hola, ${name}! Prueba: ${EXAMPLE_EXPENSE}`,
 
   // logout / password / profile
   loggedOut: "👋 Sesión cerrada.",
@@ -116,8 +117,14 @@ export function passwordErrorMessage(e: PasswordError): string {
   }
 }
 
-export function profileMessage(email: string | null, phone: string | null, phoneVerified: boolean) {
+export function profileMessage(
+  email: string | null,
+  phone: string | null,
+  phoneVerified: boolean,
+  fullName: string | null = null,
+) {
   const lines = ["👤 Tu perfil"];
+  lines.push(`• Nombre: ${fullName ?? "— (ponlo con /nombre)"}`);
   lines.push(`• Email: ${email ?? "—"}`);
   lines.push(`• Teléfono: ${phone ? `${phone}${phoneVerified ? " ✅ verificado" : ""}` : "—"}`);
   return lines.join("\n");

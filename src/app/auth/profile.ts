@@ -1,4 +1,5 @@
 import type { Identifier } from "../../domain/credentials";
+import { normalizeFullName, type FullNameError } from "../../domain/full-name";
 import { err, ok, type Result } from "../../domain/result";
 import type { UserRecord } from "../ports";
 import type { AuthDeps } from "./deps";
@@ -29,4 +30,27 @@ export async function addIdentifier(
     return err("already_set");
   }
   return (await deps.users.setPhone(userId, id.value, phoneVerified)) ? ok(true) : err("taken");
+}
+
+export type SetFullNameError = FullNameError | "not_found";
+
+/**
+ * Sets the account's full name (validated and normalized), or removes it with `null`.
+ * Returns the stored value.
+ */
+export async function setFullName(
+  deps: Pick<AuthDeps, "users">,
+  userId: number,
+  raw: string | null,
+): Promise<Result<string | null, SetFullNameError>> {
+  const user = await deps.users.findById(userId);
+  if (!user) return err("not_found");
+  let name: string | null = null;
+  if (raw !== null) {
+    const r = normalizeFullName(raw);
+    if (!r.ok) return r;
+    name = r.value;
+  }
+  await deps.users.setFullName(userId, name);
+  return ok(name);
 }

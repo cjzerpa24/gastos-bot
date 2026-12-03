@@ -20,6 +20,7 @@ const COMMANDS: { command: string; description: string }[] = [
   { command: "recordatorio", description: "Activar/desactivar el recordatorio de tasa" },
   { command: "app", description: "Abrir la Mini App" },
   { command: "perfil", description: "Ver tu perfil" },
+  { command: "nombre", description: "Poner o cambiar tu nombre" },
   { command: "clave", description: "Cambiar tu clave" },
   { command: "recuperar", description: "Olvidé mi clave" },
   { command: "login", description: "Iniciar sesión" },

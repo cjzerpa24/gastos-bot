@@ -65,6 +65,7 @@ Al tocar una acción pide los datos paso a paso; los comandos siguen funcionando
 /registro                       crear cuenta (código de invitación + email/teléfono + clave)
 /login                          iniciar sesión
 /recuperar                      olvidé mi clave (desde el Telegram de la cuenta)
+/nombre María Pérez             tu nombre (saludo, /perfil y la web); «/nombre borrar» lo quita
 /g 25 usd almuerzo comida efectivo
 /g 12.000 bs mercado pm t=305,5 d=ayer // nota
 42.50 usd fibex internet pm     sin /g; categoría y método por su nombre (#/@ opcionales)

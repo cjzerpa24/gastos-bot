@@ -13,6 +13,8 @@ export interface UserRecord {
   phoneVerified: boolean;
   password: PasswordHash;
   rateReminder: boolean;
+  /** Optional, set by the user (`/nombre`, web Account tab). */
+  fullName: string | null;
   createdAt: string;
 }
 
@@ -37,6 +39,8 @@ export interface UsersRepo {
   /** Returns false when the phone is already used by someone else. */
   setPhone(userId: number, phone: string, verified: boolean): Promise<boolean>;
   setRateReminder(userId: number, enabled: boolean): Promise<void>;
+  /** null removes the name. */
+  setFullName(userId: number, fullName: string | null): Promise<void>;
 }
 
 export interface SessionRecord {
