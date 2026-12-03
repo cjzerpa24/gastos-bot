@@ -6,6 +6,7 @@ import {
   changePasswordCommand,
   helpCommand,
   loginCommand,
+  recoverCommand,
   logoutCommand,
   profileCommand,
   registerCommand,
@@ -65,6 +66,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("cancelar", cancelCommand);
   bot.command("registro", registerCommand);
   bot.command("login", loginCommand);
+  bot.command("recuperar", recoverCommand);
   bot.command("logout", logoutCommand);
   bot.command("clave", changePasswordCommand);
   bot.command("perfil", profileCommand);

@@ -2,6 +2,7 @@ import { err, ok, type Result } from "../../domain/result";
 import type { PasswordHash } from "../../infra/crypto/password";
 import type { AuthDeps } from "./deps";
 import { checkLock, recordAttempt, tgKey } from "./rate-limit";
+import { setNewPassword } from "./recover";
 
 export type VerifyCurrentError = { kind: "locked"; until: Date } | { kind: "invalid_password" };
 
@@ -24,14 +25,14 @@ export async function verifyCurrentPassword(
   return err(lockedNow ? { kind: "locked", until: lockedNow } : { kind: "invalid_password" });
 }
 
-/** Final step of /clave: store the new hash and revoke every other session. */
+/** Final step of /clave: store the new hash and revoke every other session (bot and web). */
 export async function applyNewPassword(
   deps: AuthDeps,
   input: { userId: number; telegramUserId: number; sessionId: string; password: PasswordHash },
 ): Promise<void> {
-  await deps.users.updatePassword(input.userId, input.password);
-  await deps.sessions.revokeAll(input.telegramUserId, deps.now(), input.sessionId);
-  await deps.webSessions.revokeAllForUser(input.userId, deps.now());
+  const user = await deps.users.findById(input.userId);
+  if (!user) return;
+  await setNewPassword(deps, user, input.password, input.sessionId);
 }
 
 /** Hash a new password so the confirmation step can compare without keeping the plaintext. */

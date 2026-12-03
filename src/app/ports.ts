@@ -73,6 +73,15 @@ export interface WebSessionsRepo {
   deleteExpired(now: Date): Promise<number>;
 }
 
+export interface PasswordResetsRepo {
+  create(r: { tokenHash: string; userId: number; expiresAt: Date }): Promise<void>;
+  findActive(tokenHash: string, now: Date): Promise<{ userId: number } | null>;
+  /** Marks the token used; false when it was already used or expired (single use). */
+  consume(tokenHash: string, now: Date): Promise<boolean>;
+  revokeAllForUser(userId: number, now: Date): Promise<void>;
+  deleteExpired(now: Date): Promise<number>;
+}
+
 export interface AuthAttemptsRepo {
   record(key: string, success: boolean, now: Date): Promise<void>;
   /** Failure timestamps (ascending) newer than `since` and newer than the key's last success. */

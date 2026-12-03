@@ -85,6 +85,30 @@ export function validatePassword(
   return ok(password);
 }
 
+/** The identifiers an account has (email first). */
+export function userIdentifiers(user: {
+  email: string | null;
+  phone: string | null;
+}): Identifier[] {
+  const ids: Identifier[] = [];
+  if (user.email) ids.push({ kind: "email", value: user.email });
+  if (user.phone) ids.push({ kind: "phone", value: user.phone });
+  return ids;
+}
+
+/** validatePassword against every identifier of the account (it may contain none of them). */
+export function validatePasswordFor(
+  password: string,
+  identifiers: readonly Identifier[],
+): Result<string, PasswordError> {
+  if (!identifiers.length) return validatePassword(password);
+  for (const id of identifiers) {
+    const r = validatePassword(password, id);
+    if (!r.ok) return r;
+  }
+  return ok(password);
+}
+
 /** `c***@gmail.com`, `+58412***4567`. */
 export function maskIdentifier(id: Identifier): string {
   if (id.kind === "email") {

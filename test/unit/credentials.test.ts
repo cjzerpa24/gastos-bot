@@ -4,7 +4,9 @@ import {
   normalizeEmail,
   normalizePhone,
   parseIdentifier,
+  userIdentifiers,
   validatePassword,
+  validatePasswordFor,
 } from "../../src/domain/credentials";
 
 describe("normalizeEmail", () => {
@@ -103,5 +105,31 @@ describe("maskIdentifier", () => {
     expect(maskIdentifier({ kind: "email", value: "carlos@gmail.com" })).toBe("c***@gmail.com");
     expect(maskIdentifier({ kind: "phone", value: "+584121234567" })).toBe("+58412***4567");
     expect(maskIdentifier({ kind: "phone", value: "+1234567" })).toBe("+12***");
+  });
+});
+
+describe("userIdentifiers / validatePasswordFor", () => {
+  const user = { email: "carlos@example.com", phone: "+584121234567" };
+
+  it("lists the account identifiers, email first", () => {
+    expect(userIdentifiers(user)).toEqual([
+      { kind: "email", value: "carlos@example.com" },
+      { kind: "phone", value: "+584121234567" },
+    ]);
+    expect(userIdentifiers({ email: null, phone: null })).toEqual([]);
+  });
+
+  it("checks the password against every identifier", () => {
+    const ids = userIdentifiers(user);
+    expect(validatePasswordFor("Ahorro2025xy", ids)).toEqual({ ok: true, value: "Ahorro2025xy" });
+    expect(validatePasswordFor("carlos2025", ids)).toEqual({
+      ok: false,
+      error: "contains_identifier",
+    });
+    expect(validatePasswordFor("x04121234567", ids)).toEqual({
+      ok: false,
+      error: "contains_identifier",
+    });
+    expect(validatePasswordFor("corta1", [])).toEqual({ ok: false, error: "length" });
   });
 });

@@ -11,5 +11,6 @@ export const PUBLIC_COMMANDS: ReadonlySet<string> = new Set([
   "help",
   "registro",
   "login",
+  "recuperar",
   "cancelar",
 ]);

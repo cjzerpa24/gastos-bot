@@ -1,12 +1,11 @@
 import {
   applyNewPassword,
-  hashNewPassword,
   matchesPending,
   verifyCurrentPassword,
 } from "../../app/auth/change-password";
-import { validatePassword, type Identifier } from "../../domain/credentials";
 import { clearFlow, deleteIncoming, setFlow, type BotContext } from "../context";
-import { msg, passwordErrorMessage } from "../format";
+import { msg } from "../format";
+import { readNewPassword } from "./new-password";
 import { isPasswordHash } from "./pending-hash";
 
 export const CHANGE_PASSWORD_FLOW = "change_password";
@@ -47,21 +46,8 @@ export async function handleChangePasswordStep(
 
   if (step === "new") {
     const user = await deps.users.findById(session.userId);
-    const identifiers: Identifier[] = [];
-    if (user?.email) identifiers.push({ kind: "email", value: user.email });
-    if (user?.phone) identifiers.push({ kind: "phone", value: user.phone });
-    for (const id of identifiers.length ? identifiers : [undefined]) {
-      const valid = validatePassword(text, id);
-      if (!valid.ok) {
-        await ctx.reply(passwordErrorMessage(valid.error));
-        return;
-      }
-    }
-    if (user && (await deps.hasher.verify(text, user.password))) {
-      await ctx.reply(msg.samePassword);
-      return;
-    }
-    const pending = await hashNewPassword(deps, text);
+    const pending = await readNewPassword(ctx, user, text);
+    if (!pending) return;
     await setFlow(ctx, CHANGE_PASSWORD_FLOW, "confirm", { pending });
     await ctx.reply(msg.askRepeatPassword);
     return;

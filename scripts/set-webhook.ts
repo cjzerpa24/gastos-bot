@@ -18,6 +18,7 @@ const COMMANDS: { command: string; description: string }[] = [
   { command: "app", description: "Abrir la Mini App" },
   { command: "perfil", description: "Ver tu perfil" },
   { command: "clave", description: "Cambiar tu clave" },
+  { command: "recuperar", description: "Olvidé mi clave" },
   { command: "login", description: "Iniciar sesión" },
   { command: "registro", description: "Crear tu cuenta" },
   { command: "logout", description: "Cerrar sesión" },

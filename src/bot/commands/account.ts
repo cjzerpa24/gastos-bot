@@ -3,6 +3,7 @@ import { clearFlow, type BotContext } from "../context";
 import { startChangePassword } from "../flows/change-password";
 import { startLogin } from "../flows/login";
 import { showProfile } from "../flows/profile";
+import { startRecover } from "../flows/recover";
 import { startRegister } from "../flows/register";
 import { msg } from "../format";
 import { removeKeyboard } from "../keyboards";
@@ -31,4 +32,5 @@ export async function logoutCommand(ctx: BotContext) {
 export const registerCommand = startRegister;
 export const loginCommand = startLogin;
 export const changePasswordCommand = startChangePassword;
+export const recoverCommand = startRecover;
 export const profileCommand = showProfile;

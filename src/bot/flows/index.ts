@@ -6,6 +6,7 @@ import {
 } from "./change-password";
 import { handleLoginStep, LOGIN_FLOW, LOGIN_SECRET_STEPS } from "./login";
 import { handleProfileStep, PROFILE_FLOW } from "./profile";
+import { handleRecoverStep, RECOVER_FLOW, RECOVER_SECRET_STEPS } from "./recover";
 import { handleRegisterStep, REGISTER_FLOW, REGISTER_SECRET_STEPS } from "./register";
 
 export interface FlowDef {
@@ -19,6 +20,7 @@ export interface FlowDef {
 const flows = new Map<string, FlowDef>([
   [REGISTER_FLOW, { public: true, secretSteps: REGISTER_SECRET_STEPS, handle: handleRegisterStep }],
   [LOGIN_FLOW, { public: true, secretSteps: LOGIN_SECRET_STEPS, handle: handleLoginStep }],
+  [RECOVER_FLOW, { public: true, secretSteps: RECOVER_SECRET_STEPS, handle: handleRecoverStep }],
   [
     CHANGE_PASSWORD_FLOW,
     { public: false, secretSteps: CHANGE_PASSWORD_SECRET_STEPS, handle: handleChangePasswordStep },

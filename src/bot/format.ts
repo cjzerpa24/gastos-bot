@@ -9,6 +9,7 @@ export const msg = {
     "👋 ¡Hola! Soy tu bot de gastos en USD y Bs.\n\n" +
     "• /registro — crear tu cuenta\n" +
     "• /login — iniciar sesión\n" +
+    "• /recuperar — olvidé mi clave\n" +
     "• /ayuda — ver la ayuda",
   welcomeUser:
     "👋 ¡Hola de nuevo! Ya tienes sesión activa.\n\n" +
@@ -19,6 +20,7 @@ export const msg = {
     "Para usar el bot necesitas una cuenta:\n" +
     "• /registro — crear tu cuenta (email o teléfono + clave)\n" +
     "• /login — iniciar sesión\n" +
+    "• /recuperar — olvidé mi clave\n" +
     "• /cancelar — cancelar el proceso en curso",
   helpUser:
     "ℹ️ Ayuda\n\n" +
@@ -34,7 +36,7 @@ export const msg = {
     "• /recordatorio on|off — recordatorio diario de la tasa\n" +
     "• /app — abrir la Mini App\n\n" +
     "Cuenta\n" +
-    "• /perfil · /clave · /logout · /cancelar",
+    "• /perfil · /clave · /recuperar · /logout · /cancelar",
   loginRequired: "🔒 Inicia sesión con /login (o crea tu cuenta con /registro).",
   privateOnly: "🔒 Por seguridad solo funciono en chats privados.",
   genericError: "😕 Ocurrió un error inesperado. Intenta de nuevo en un momento.",
@@ -65,7 +67,8 @@ export const msg = {
   alreadyLoggedIn: "Ya tienes una sesión activa. Usa /logout si quieres salir.",
   askLoginIdentifier: "📧 Escribe tu email o teléfono, o toca el botón para compartir tu teléfono.",
   askPassword: "🔐 Escribe tu clave. Borraré tu mensaje apenas lo lea.",
-  invalidCredentials: "❌ Credenciales inválidas. Intenta de nuevo con /login.",
+  invalidCredentials:
+    "❌ Credenciales inválidas. Intenta de nuevo con /login. ¿Olvidaste tu clave? /recuperar",
   loggedIn: `✅ Sesión iniciada. Prueba: ${EXAMPLE_EXPENSE}`,
 
   // logout / password / profile
@@ -74,10 +77,22 @@ export const msg = {
   invalidCurrentPassword: "❌ Clave incorrecta. Intenta de nuevo o usa /cancelar.",
   passwordChanged: "✅ Clave cambiada. Cerré tus otras sesiones.",
   samePassword: "La nueva clave debe ser distinta de la actual.",
+  recoverNoAccount: "No hay una cuenta vinculada a este Telegram. Créala con /registro.",
+  passwordRecovered:
+    "✅ Clave nueva guardada. Cerré todas tus sesiones (bot y web) y te dejé con la sesión iniciada aquí.",
   identifierAdded: "✅ Listo, lo agregué a tu perfil.",
   profileComplete: "Tu perfil ya tiene email y teléfono.",
   sharePhoneButton: "📱 Compartir mi teléfono",
 } as const;
+
+export function recoverStartMessage(maskedIdentifier: string): string {
+  return (
+    `🔑 Vas a crear una clave nueva para tu cuenta ${maskedIdentifier}.\n` +
+    "Como esta cuenta está vinculada a tu Telegram, no necesitas la clave anterior.\n\n" +
+    msg.askNewPassword +
+    "\nUsa /cancelar si no quieres cambiarla."
+  );
+}
 
 export function passwordErrorMessage(e: PasswordError): string {
   const base = "❌ La clave debe tener 8+ caracteres, letras y números, sin símbolos";

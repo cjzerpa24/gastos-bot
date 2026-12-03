@@ -18,6 +18,11 @@ function base64url(bytes: Uint8Array): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** 32 random bytes, base64url (43 chars). */
+export function randomToken(): string {
+  return base64url(crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)));
+}
+
 export async function hashToken(token: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -53,7 +58,7 @@ export async function webLogin(
   }
 
   await recordAttempt(deps.attempts, keys, true, now);
-  const token = base64url(crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)));
+  const token = randomToken();
   const expiresAt = sessionExpiry(deps, now);
   await deps.webSessions.create({ tokenHash: await hashToken(token), userId: user.id, expiresAt });
   return ok({ token, expiresAt, userId: user.id });

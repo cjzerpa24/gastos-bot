@@ -75,6 +75,7 @@ async function main(): Promise<void> {
     `UPDATE users SET password_hash = ${sql(h.hash)}, password_salt = ${sql(h.salt)}, password_iterations = ${h.iterations} WHERE ${where};`,
     `UPDATE sessions SET revoked_at = datetime('now') WHERE revoked_at IS NULL AND user_id = (SELECT id FROM users WHERE ${where});`,
     `UPDATE web_sessions SET revoked_at = datetime('now') WHERE revoked_at IS NULL AND user_id = (SELECT id FROM users WHERE ${where});`,
+    `UPDATE password_resets SET used_at = datetime('now') WHERE used_at IS NULL AND user_id = (SELECT id FROM users WHERE ${where});`,
   ].join(" ");
 
   execFileSync("npx", ["wrangler", "d1", "execute", "gastos", target, "--command", command], {

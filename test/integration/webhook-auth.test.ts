@@ -169,7 +169,9 @@ describe("login / logout / password / profile", () => {
     await h.text(tg, `user${tg}@example.com`);
     const bad = await h.text(tg, "Wrong1234");
     expect(deleted(bad.calls, bad.update.message.message_id)).toBe(true);
-    expect(bad.replies).toEqual(["❌ Credenciales inválidas. Intenta de nuevo con /login."]);
+    expect(bad.replies).toEqual([
+      "❌ Credenciales inválidas. Intenta de nuevo con /login. ¿Olvidaste tu clave? /recuperar",
+    ]);
 
     await h.text(tg, "/login");
     await h.text(tg, `nobody${tg}@example.com`);
@@ -228,6 +230,48 @@ describe("login / logout / password / profile", () => {
     await h.text(tg, "/login");
     await h.text(tg, `user${tg}@example.com`);
     expect((await h.text(tg, "Nueva2027")).replies[0]).toMatch(/^✅ Sesión iniciada/);
+  });
+
+  it("/recuperar resets a forgotten password without a session, even when locked", async () => {
+    const h = makeHarness();
+    const tg = await registerViaBot(h, nextTgId());
+    await h.text(tg, "/logout");
+    for (let i = 0; i < 5; i++) {
+      await h.text(tg, "/login");
+      await h.text(tg, `user${tg}@example.com`);
+      await h.text(tg, "Wrong1234");
+    }
+    expect((await h.text(tg, "/login")).replies[0]).toContain("Demasiados intentos");
+
+    const start = await h.text(tg, "/recuperar");
+    expect(start.replies[0]).toContain("u***@example.com");
+    const weak = await h.text(tg, "corta");
+    expect(deleted(weak.calls, weak.update.message.message_id)).toBe(true);
+    expect(weak.replies[0]).toContain("8+ caracteres");
+    const nw = await h.text(tg, "Nueva2027");
+    expect(deleted(nw.calls, nw.update.message.message_id)).toBe(true);
+    expect(nw.replies).toEqual(["🔁 Repite la clave."]);
+    const mismatch = await h.text(tg, "Otra20288");
+    expect(mismatch.replies[0]).toContain("no coinciden");
+    await h.text(tg, "Nueva2027");
+    const conf = await h.text(tg, "Nueva2027");
+    expect(deleted(conf.calls, conf.update.message.message_id)).toBe(true);
+    expect(conf.replies[0]).toMatch(/^✅ Clave nueva guardada/);
+    expect(JSON.stringify(conf.calls)).not.toContain("Nueva2027");
+    // Logged in right away, and the lockout is gone.
+    expect((await h.text(tg, "/perfil")).replies[0]).toContain("Tu perfil");
+    await h.text(tg, "/logout");
+    await h.text(tg, "/login");
+    await h.text(tg, `user${tg}@example.com`);
+    expect((await h.text(tg, "Nueva2027")).replies[0]).toMatch(/^✅ Sesión iniciada/);
+  });
+
+  it("/recuperar without an account points to /registro", async () => {
+    const h = makeHarness();
+    const r = await h.text(nextTgId(), "/recuperar");
+    expect(r.replies).toEqual([
+      "No hay una cuenta vinculada a este Telegram. Créala con /registro.",
+    ]);
   });
 
   it("shows a masked profile and adds a phone", async () => {
