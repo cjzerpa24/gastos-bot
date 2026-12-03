@@ -438,7 +438,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 
 - [ ] 6.1 Verificar el email con un código de 6 dígitos (proveedor de email con plan gratis) y recuperar la clave por email.
 - [x] 6.2 Tasa BCV automática con proveedor configurable, campo `source`, y respaldo manual si falla. (MontosVE: BCV dólar y euro + USDT Binance P2P; ver Decisiones 2026-12-03.)
-- [x] 6.3 Presupuestos por categoría con alertas al 80 % y al 100 % (migración `0008`, `/presupuesto`, ⚙️ Más → 🎯 Presupuestos; ver Decisiones 2026-12-03).
+- [x] 6.3 Presupuestos por categoría con alertas al 80 % y al 100 % (migración `0008`, `/presupuesto`, ⚙️ Más → 🎯 Presupuestos; ver Decisiones 2026-12-03). También en `/resumen` (y el resumen mensual automático) y en el dashboard web (`GET/POST /api/web/budgets`), donde se pueden definir, cambiar y quitar.
 
 ### Fase 7 — Web (login + dashboard)
 
@@ -466,6 +466,7 @@ Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estátic
 - [x] 7.7 `/recuperar` en el bot (sin sesión, cuenta atada al Telegram) con tests.
 - [x] 7.8 Web: "¿Olvidaste tu clave?" con enlace de un solo uso por Telegram (migración `0006`), pestaña "Cuenta" (cambiar clave, cerrar todas las sesiones) y tests.
 - [x] 7.9 `/g` y texto libre reconocen la categoría y el método sin `#`/`@` (§5), con tests.
+- [x] 7.10 Dashboard web: tarjeta de presupuestos del mes de la fecha "Hasta" (barras, definir, cambiar, quitar), con tests de API y aislamiento.
 - [ ] 7.5 👤 Prueba manual en el navegador (incluye recuperar la clave desde la web y `/recuperar`).
 
 ---

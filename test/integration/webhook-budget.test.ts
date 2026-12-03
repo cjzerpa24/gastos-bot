@@ -133,4 +133,29 @@ describe("budgets in the bot", () => {
     expect((await h.text(b, "/presupuesto")).replies[0]).toBe(msgBudget.empty);
     expect((await h.text(b, "/g 50 usd pan comida efectivo")).replies).toHaveLength(1);
   });
+
+  it("/resumen and the monthly report include the month's budgets", async () => {
+    const h = makeHarness({ now: () => now });
+    const tg = await registerViaBot(h, nextTgId());
+    expect((await h.text(tg, "/resumen")).replies[0]).not.toContain("Presupuestos");
+
+    await h.text(tg, "/presupuesto comida 300");
+    await h.text(tg, "/presupuesto salud 10");
+    const empty = (await h.text(tg, "/resumen")).replies[0] ?? "";
+    expect(empty).toContain("No hay gastos registrados en ese mes.");
+    expect(empty).toContain("🎯 Presupuestos\n• 🟢 Alimentación  $0.00 de $300.00 (0 %)");
+
+    await h.text(tg, "/g 250 usd mercado comida efectivo");
+    await h.text(tg, "/g 12 usd farmacia salud efectivo");
+    const full = (await h.text(tg, "/resumen")).replies[0] ?? "";
+    expect(full).toContain(
+      "🎯 Presupuestos\n" +
+        "• 🔴 Salud  $12.00 de $10.00 (120 %)\n" +
+        "• 🟡 Alimentación  $250.00 de $300.00 (83 %)",
+    );
+    // Previous month: same budgets, nothing spent.
+    expect((await h.text(tg, "/resumen anterior")).replies[0]).toContain(
+      "• 🟢 Salud  $0.00 de $10.00 (0 %)",
+    );
+  });
 });

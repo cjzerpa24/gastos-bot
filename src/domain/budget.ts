@@ -8,6 +8,7 @@ import {
 import { monthName, type Month } from "./dates";
 import { formatUsd } from "./money";
 import { parseAmount } from "./parse-amount";
+import type { SummaryInputRow } from "./summary";
 import { err, ok, type Result } from "./result";
 
 /**
@@ -65,6 +66,40 @@ export function budgetLineText(l: BudgetLine): string {
     `${budgetIcon(p)} ${l.category}\n` +
     `   ${progressBar(p)} ${p} % · ${formatUsd(l.spentCents)} de ${formatUsd(l.limitCents)} · ${tail}`
   );
+}
+
+/**
+ * Spending of the month per budgeted category (non-voided rows), most used first.
+ * `rows` must already be the user's rows of one month.
+ */
+export function budgetLines(
+  budgets: readonly { category: string; amountUsdCents: number }[],
+  rows: readonly SummaryInputRow[],
+): BudgetLine[] {
+  if (budgets.length === 0) return [];
+  const spent = new Map<string, number>();
+  for (const r of rows) {
+    if (r.status !== "Anulado") {
+      spent.set(r.category, (spent.get(r.category) ?? 0) + (r.amountUsdCents ?? 0));
+    }
+  }
+  return budgets
+    .map((b) => ({
+      category: b.category,
+      limitCents: b.amountUsdCents,
+      spentCents: spent.get(b.category) ?? 0,
+    }))
+    .sort(
+      (a, b) =>
+        b.spentCents * a.limitCents - a.spentCents * b.limitCents ||
+        a.category.localeCompare(b.category),
+    );
+}
+
+/** One short line per budget for `/resumen`: `• 🟡 Alimentación $245.00 de $300.00 (81 %)`. */
+export function budgetSummaryLine(l: BudgetLine): string {
+  const p = budgetPercent(l.spentCents, l.limitCents);
+  return `• ${budgetIcon(p)} ${l.category}  ${formatUsd(l.spentCents)} de ${formatUsd(l.limitCents)} (${p} %)`;
 }
 
 export interface BudgetAlert extends BudgetLine {

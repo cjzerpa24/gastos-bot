@@ -280,6 +280,69 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.budget-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.budget-row {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.budget-row:hover,
+.budget-row:focus-visible {
+  background: var(--bg);
+}
+
+.budget-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.budget-head .remove {
+  margin-left: auto;
+  padding: 2px 8px;
+}
+
+.bar {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.bar-fill.ok {
+  background: var(--ok);
+}
+
+.bar-fill.warn {
+  background: var(--warn);
+}
+
+.bar-fill.over {
+  background: var(--danger);
+}
+
+.budget-form {
+  margin-bottom: 4px;
+}
+
 .charts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -408,6 +471,11 @@ tr.voided td {
 @media (max-width: 760px) {
   .charts {
     grid-template-columns: 1fr;
+  }
+
+  .budget-head .muted {
+    order: 3;
+    flex-basis: 100%;
   }
 
   .span2 {

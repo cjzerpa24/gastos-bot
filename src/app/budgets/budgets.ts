@@ -1,4 +1,9 @@
-import { crossedThreshold, type BudgetAlert, type BudgetLine } from "../../domain/budget";
+import {
+  budgetLines,
+  crossedThreshold,
+  type BudgetAlert,
+  type BudgetLine,
+} from "../../domain/budget";
 import { compactName } from "../../domain/catalog";
 import { monthRange, type Month } from "../../domain/dates";
 import type { BudgetsRepo, ExpenseRecord, ExpensesRepo } from "../ports";
@@ -44,21 +49,7 @@ export async function budgetStatus(
   const budgets = await deps.budgets.list(userId);
   if (budgets.length === 0) return [];
   const { start, end } = monthRange(month);
-  const spent = new Map<string, number>();
-  for (const e of await deps.expenses.listBetween(userId, start, end)) {
-    if (counts(e)) spent.set(e.category, (spent.get(e.category) ?? 0) + (e.amountUsdCents ?? 0));
-  }
-  return budgets
-    .map((b) => ({
-      category: b.category,
-      limitCents: b.amountUsdCents,
-      spentCents: spent.get(b.category) ?? 0,
-    }))
-    .sort(
-      (a, b) =>
-        b.spentCents * a.limitCents - a.spentCents * b.limitCents ||
-        a.category.localeCompare(b.category),
-    );
+  return budgetLines(budgets, await deps.expenses.listBetween(userId, start, end));
 }
 
 /**

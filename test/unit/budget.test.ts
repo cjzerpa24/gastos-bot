@@ -3,6 +3,8 @@ import {
   budgetAlertMessage,
   budgetIcon,
   budgetLineText,
+  budgetLines,
+  budgetSummaryLine,
   budgetPercent,
   crossedThreshold,
   parseBudgetAmount,
@@ -141,5 +143,48 @@ describe("parseBudgetArgs", () => {
       ok: false,
       error: { kind: "category", error: { kind: "unknown" } },
     });
+  });
+});
+
+describe("budgetLines / budgetSummaryLine", () => {
+  const row = (category: string, usd: number | null, status: "Pagado" | "Anulado" = "Pagado") => ({
+    category,
+    paymentMethod: "Zelle",
+    status,
+    amountUsdCents: usd,
+    amountVesCents: null,
+  });
+
+  it("sums non-voided rows per budgeted category, most used first", () => {
+    const rows = [
+      row("Salud", 4_500),
+      row("Alimentación", 10_000),
+      row("Alimentación", 99_000, "Anulado"),
+      row("Alimentación", null),
+      row("Viajes", 1),
+    ];
+    expect(budgetLines([], rows)).toEqual([]);
+    expect(
+      budgetLines(
+        [
+          { category: "Alimentación", amountUsdCents: 30_000 },
+          { category: "Ropa y cuidado personal", amountUsdCents: 5_000 },
+          { category: "Salud", amountUsdCents: 5_000 },
+          { category: "Otros", amountUsdCents: 5_000 },
+        ],
+        rows,
+      ),
+    ).toEqual([
+      { category: "Salud", limitCents: 5_000, spentCents: 4_500 },
+      { category: "Alimentación", limitCents: 30_000, spentCents: 10_000 },
+      { category: "Otros", limitCents: 5_000, spentCents: 0 },
+      { category: "Ropa y cuidado personal", limitCents: 5_000, spentCents: 0 },
+    ]);
+  });
+
+  it("formats the /resumen line", () => {
+    expect(
+      budgetSummaryLine({ category: "Alimentación", limitCents: 30_000, spentCents: 24_500 }),
+    ).toBe("• 🟡 Alimentación  $245.00 de $300.00 (81 %)");
   });
 });

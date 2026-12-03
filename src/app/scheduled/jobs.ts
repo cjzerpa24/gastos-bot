@@ -7,7 +7,7 @@ export const ATTEMPTS_RETENTION_MS = 7 * 86_400_000;
 
 /** Previous month's summary for every user with an active session (cron day 1). */
 export async function monthlyReports(
-  deps: Pick<AppDeps, "sessions" | "expenses" | "now">,
+  deps: Pick<AppDeps, "sessions" | "expenses" | "budgets" | "now">,
 ): Promise<{ telegramUserId: number; report: MonthlySummaryResult }[]> {
   const now = deps.now();
   const month = addMonths(currentMonth(now), -1);

@@ -289,6 +289,73 @@ describe("web data", () => {
 });
 
 /** The reset link the bot sent to `tg` (inline URL button), or undefined. */
+describe("web budgets", () => {
+  it("lists, sets, changes and removes budgets of the user only", async () => {
+    const { h, tg, c } = await loggedIn();
+    await h.text(tg, "/g 50 usd cena comida pm d=2026-12-03");
+    const empty = await c.call("/api/web/budgets?month=2026-12");
+    expect(await empty.json()).toEqual({ month: "2026-12", budgets: [] });
+
+    const saved = await c.call("/api/web/budgets", { body: { category: "c3", amount: "200" } });
+    expect(await saved.json()).toEqual({ saved: "Alimentación", amountCents: 20_000 });
+    await c.call("/api/web/budgets", { body: { category: "c3", amount: "$62,50" } });
+    expect(await (await c.call("/api/web/budgets?month=2026-12")).json()).toEqual({
+      month: "2026-12",
+      budgets: [
+        { category: "Alimentación", code: "c3", limitCents: 6_250, spentCents: 5_000, percent: 80 },
+      ],
+    });
+    // Another month: nothing spent. No month = current month.
+    const nov = (await (await c.call("/api/web/budgets?month=2026-11")).json()) as {
+      budgets: { spentCents: number }[];
+    };
+    expect(nov.budgets[0]?.spentCents).toBe(0);
+    expect((await c.call("/api/web/budgets")).status).toBe(200);
+
+    // Another user sees nothing.
+    const other = await loggedIn();
+    expect(
+      ((await (await other.c.call("/api/web/budgets?month=2026-12")).json()) as { budgets: [] })
+        .budgets,
+    ).toEqual([]);
+
+    const removed = await c.call("/api/web/budgets", { body: { category: "c3", amount: "0" } });
+    expect(await removed.json()).toEqual({ removed: "Alimentación" });
+    expect(
+      (await c.call("/api/web/budgets", { body: { category: "c3", amount: "0" } })).status,
+    ).toBe(404);
+  });
+
+  it("removes a budget by name and validates input", async () => {
+    const { h, tg, c } = await loggedIn();
+    await h.text(tg, "/categorias agregar Mascotas");
+    await h.text(tg, "/presupuesto mascotas 40");
+    await h.text(tg, "/categorias borrar Mascotas");
+    const list = (await (await c.call("/api/web/budgets?month=2026-12")).json()) as {
+      budgets: { category: string; code: string | null }[];
+    };
+    expect(list.budgets).toEqual([expect.objectContaining({ category: "Mascotas", code: null })]);
+    const r = await c.call("/api/web/budgets", { body: { name: "Mascotas", amount: "0" } });
+    expect(await r.json()).toEqual({ removed: "Mascotas" });
+
+    const bad = async (body: Record<string, unknown>) => {
+      const res = await c.call("/api/web/budgets", { body });
+      return { status: res.status, error: ((await res.json()) as { error: string }).error };
+    };
+    expect(await bad({ category: "c3", amount: "300 bs" })).toEqual({
+      status: 400,
+      error: "Los presupuestos van en dólares.",
+    });
+    expect((await bad({ category: "c3", amount: "mucho" })).status).toBe(400);
+    expect((await bad({ category: "c3", amount: "9999999" })).error).toBe("Monto demasiado alto.");
+    expect((await bad({ category: "zz", amount: "10" })).error).toBe("Elige una categoría.");
+    expect((await bad({ name: "Algo", amount: "10" })).error).toBe("Elige una categoría.");
+    expect((await c.call("/api/web/budgets?month=2026-13")).status).toBe(400);
+    const notJson = await c.call("/api/web/budgets", { body: "x" });
+    expect(notJson.status).toBe(400);
+  });
+});
+
 function sentResetLink(h: Harness, tg: number): string | undefined {
   for (const c of [...h.calls].reverse()) {
     if (c.method !== "sendMessage" || c.payload.chat_id !== tg) continue;

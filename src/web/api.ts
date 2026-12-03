@@ -4,13 +4,16 @@ import { changePasswordFromWeb } from "../app/auth/change-password";
 import { completePasswordReset, requestPasswordReset } from "../app/auth/recover";
 import { logoutEverywhere } from "../app/auth/session";
 import { getWebSession, webLogin, webLogout } from "../app/auth/web-session";
+import { budgetStatus, removeBudget, setBudget } from "../app/budgets/budgets";
 import { loadCatalog } from "../app/catalog/user-catalog";
 import type { AppDeps } from "../app/deps";
 import { dashboard, exportFilteredCsv, searchExpenses } from "../app/expenses/search-expenses";
 import { suggestedRate } from "../app/rates/set-rate";
 import { passwordErrorMessage } from "../bot/format";
 import { maskIdentifier, parseIdentifier, userIdentifiers } from "../domain/credentials";
-import { todayCaracas } from "../domain/dates";
+import { budgetPercent, MAX_BUDGET_CENTS, parseBudgetAmount } from "../domain/budget";
+import { byCode, byName } from "../domain/catalog";
+import { currentMonth, todayCaracas } from "../domain/dates";
 import { parseExpenseFilter, type FilterError } from "../domain/expense-filter";
 import { catalogPayload, createExpense, fail, json, MAX_BODY_BYTES } from "../http/common";
 import { log } from "../log";
@@ -51,6 +54,58 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
   } catch {
     return null;
   }
+}
+
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** `GET /api/web/budgets?month=YYYY-MM` — the month's budgets with spending (PLAN 6.3). */
+async function listBudgets(url: URL, deps: AppDeps, userId: number): Promise<Response> {
+  const month = url.searchParams.get("month") || currentMonth(deps.now());
+  if (!MONTH_RE.test(month)) return fail(400, "Mes inválido. Usa AAAA-MM.");
+  const [lines, catalog] = await Promise.all([
+    budgetStatus(deps, userId, month),
+    loadCatalog(deps.catalog, userId),
+  ]);
+  return json({
+    month,
+    budgets: lines.map((l) => ({
+      ...l,
+      code: byName(catalog.categories, l.category)?.code ?? null,
+      percent: budgetPercent(l.spentCents, l.limitCents),
+    })),
+  });
+}
+
+/**
+ * `POST /api/web/budgets` `{ category: <code>, amount: "300" }` sets it; amount 0 removes it.
+ * `{ name, amount: "0" }` removes the budget of a category that no longer exists.
+ */
+async function saveBudget(request: Request, deps: AppDeps, userId: number): Promise<Response> {
+  const body = await readJson(request);
+  if (!body) return fail(400, "Datos inválidos.");
+  const amount = parseBudgetAmount(typeof body.amount === "string" ? body.amount : "");
+  if (!amount.ok) {
+    return fail(
+      400,
+      amount.error === "usd_only"
+        ? "Los presupuestos van en dólares."
+        : "Monto inválido. Ejemplo: 300 (0 para quitarlo).",
+    );
+  }
+  if (amount.value > MAX_BUDGET_CENTS) return fail(400, "Monto demasiado alto.");
+  const catalog = await loadCatalog(deps.catalog, userId);
+  const category = byCode(
+    catalog.categories,
+    typeof body.category === "string" ? body.category : "",
+  );
+  const name = category?.name ?? (typeof body.name === "string" ? body.name.slice(0, 80) : "");
+  if (!name || (!category && amount.value > 0)) return fail(400, "Elige una categoría.");
+  if (amount.value === 0) {
+    const removed = await removeBudget(deps, userId, name);
+    return removed ? json({ removed }) : fail(404, "No había presupuesto para esa categoría.");
+  }
+  await setBudget(deps, userId, name, amount.value);
+  return json({ saved: name, amountCents: amount.value });
 }
 
 async function login(request: Request, deps: AppDeps): Promise<Response> {
@@ -221,6 +276,10 @@ export async function handleWebApi(
       }
       case "POST /api/web/expenses":
         return await createExpense(request, deps, userId);
+      case "GET /api/web/budgets":
+        return await listBudgets(url, deps, userId);
+      case "POST /api/web/budgets":
+        return await saveBudget(request, deps, userId);
     }
 
     const filter = parseExpenseFilter(url.searchParams, today);

@@ -1,3 +1,4 @@
+import { budgetSummaryLine } from "../domain/budget";
 import type { MonthlySummaryResult } from "../app/expenses/monthly-summary";
 import type { ExpenseRecord } from "../app/ports";
 import type { MarketDay, MarketSnapshot } from "../app/rates/market-rates";
@@ -189,8 +190,14 @@ export function rateErrorMessage(e: AmountError | "invalid_date" | "missing"): s
 export function summaryMessage(r: MonthlySummaryResult): string {
   const s = r.summary;
   const title = `📊 Resumen de ${monthLabel(r.month)}`;
+  const budgets = r.budgets.length
+    ? ["", "🎯 Presupuestos", ...r.budgets.map(budgetSummaryLine)]
+    : [];
   if (s.count === 0) {
-    return `${title}\nNo hay gastos registrados en ese mes.${s.voided ? ` (${s.voided} anulados)` : ""}`;
+    return [
+      `${title}\nNo hay gastos registrados en ese mes.${s.voided ? ` (${s.voided} anulados)` : ""}`,
+      ...budgets,
+    ].join("\n");
   }
   const lines = [title];
   lines.push(
@@ -215,6 +222,7 @@ export function summaryMessage(r: MonthlySummaryResult): string {
     );
   }
   lines.push(`(${notes.join(" ")})`);
+  lines.push(...budgets);
   return lines.join("\n");
 }
 

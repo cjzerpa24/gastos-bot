@@ -119,6 +119,34 @@
           </div>
         </div>
 
+        <div class="card budgets-card">
+          <h2 id="budgets-title">Presupuestos</h2>
+          <ul id="budget-list" class="budget-list"></ul>
+          <p id="budgets-empty" class="muted" hidden>
+            Aún no tienes presupuestos. Define cuánto quieres gastar al mes por categoría (en
+            dólares) y el bot te avisa al llegar al 80 % y al 100 %.
+          </p>
+          <form id="budget-form" class="toolbar budget-form" novalidate>
+            <label class="inline"
+              >Categoría
+              <select name="category" required></select
+            ></label>
+            <label class="inline"
+              >Máximo al mes (USD)
+              <input
+                name="amount"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="300"
+                required
+            /></label>
+            <button type="submit" class="secondary">Guardar</button>
+          </form>
+          <p class="muted small">
+            Toca un presupuesto para cambiarlo; 0 lo quita. Se muestra el mes de la fecha "Hasta".
+          </p>
+        </div>
+
         <div class="charts">
           <div class="card chart-card">
             <h2>Por categoría</h2>

@@ -469,13 +469,107 @@
     drawDonut("chart-category", s.byCategory);
     drawDonut("chart-method", s.byMethod);
     drawSeries(d.series);
+    await loadBudgets();
   }
+
+  // ---------- budgets (PLAN 6.3)
+  const budgetForm = $("#budget-form");
+
+  function budgetLevel(p) {
+    return p >= 100 ? "over" : p >= 80 ? "warn" : "ok";
+  }
+
+  function budgetRow(b) {
+    const left = b.limitCents - b.spentCents;
+    const fill = el("span", { className: `bar-fill ${budgetLevel(b.percent)}` });
+    fill.style.width = `${Math.min(100, Math.max(0, b.percent))}%`;
+    const remove = el("button", {
+      type: "button",
+      className: "ghost small remove",
+      textContent: "✕",
+      title: "Quitar presupuesto",
+    });
+    remove.setAttribute("aria-label", `Quitar el presupuesto de ${b.category}`);
+    remove.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      if (!confirm(`¿Quitar el presupuesto de ${b.category}?`)) return;
+      try {
+        await api("/api/web/budgets", {
+          body: { category: b.code || "", name: b.category, amount: "0" },
+        });
+        showBanner(`🗑 Quitaste el presupuesto de ${b.category}.`, "ok");
+        await loadBudgets();
+      } catch (e) {
+        handleError(e);
+      }
+    });
+    const row = el("li", { className: "budget-row", tabIndex: 0 }, [
+      el("div", { className: "budget-head" }, [
+        el("strong", { textContent: b.category }),
+        el("span", {
+          className: "muted small",
+          textContent:
+            `${fmtUsd(b.spentCents)} de ${fmtUsd(b.limitCents)} · ${b.percent} % · ` +
+            (left >= 0 ? `quedan ${fmtUsd(left)}` : `te pasaste ${fmtUsd(-left)}`),
+        }),
+        remove,
+      ]),
+      el("span", { className: "bar" }, [fill]),
+    ]);
+    const edit = () => {
+      if (!b.code) return;
+      budgetForm.category.value = b.code;
+      budgetForm.amount.value = (b.limitCents / 100).toFixed(2).replace(".", ",");
+      budgetForm.amount.focus();
+    };
+    row.addEventListener("click", edit);
+    row.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") edit();
+    });
+    return row;
+  }
+
+  async function loadBudgets() {
+    const month = rangeForm.to.value.slice(0, 7);
+    const d = await api(`/api/web/budgets?${new URLSearchParams({ month })}`);
+    $("#budgets-title").textContent = `Presupuestos · ${fmtMonth(d.month)}`;
+    $("#budget-list").replaceChildren(...d.budgets.map(budgetRow));
+    $("#budgets-empty").hidden = d.budgets.length > 0;
+  }
+
+  budgetForm.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = $("button[type=submit]", budgetForm);
+    btn.disabled = true;
+    try {
+      const r = await api("/api/web/budgets", {
+        body: { category: budgetForm.category.value, amount: budgetForm.amount.value },
+      });
+      showBanner(
+        r.removed
+          ? `🗑 Quitaste el presupuesto de ${r.removed}.`
+          : `✅ Presupuesto de ${r.saved}: ${fmtUsd(r.amountCents)} al mes.`,
+        "ok",
+      );
+      budgetForm.amount.value = "";
+      await loadBudgets();
+    } catch (e) {
+      handleError(e);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   // ---------- expenses: form
   const form = $("#expense-form");
   const filterForm = $("#filter-form");
 
   function setupForms() {
+    fillSelect(budgetForm.category, catalog.categories, {
+      value: "code",
+      label: "name",
+      placeholder: "Elige…",
+    });
     fillSelect(form.category, catalog.categories, {
       value: "code",
       label: "name",
