@@ -10,7 +10,7 @@ describe("/app", () => {
     const markup = r.calls[0]?.payload.reply_markup as {
       inline_keyboard: { text: string; web_app?: { url: string } }[][];
     };
-    expect(markup.inline_keyboard[0]?.[0]?.web_app?.url).toBe("https://bot.example.com/");
+    expect(markup.inline_keyboard[0]?.[0]?.web_app?.url).toBe("https://bot.example.com/miniapp/");
   });
 
   it("requires a session", async () => {

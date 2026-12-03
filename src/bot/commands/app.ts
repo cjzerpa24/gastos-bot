@@ -10,7 +10,7 @@ export function makeAppCommand(publicUrl: () => string | undefined) {
       return;
     }
     await ctx.reply("📱 Abre la app para registrar gastos y ver tu resumen:", {
-      reply_markup: new InlineKeyboard().webApp("📱 Abrir Gastos", `${url}/`),
+      reply_markup: new InlineKeyboard().webApp("📱 Abrir Gastos", `${url}/miniapp/`),
     });
   };
 }

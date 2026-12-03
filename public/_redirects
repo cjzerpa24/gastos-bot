@@ -1,0 +1,3 @@
+# Root goes to the web dashboard; the Telegram Mini App lives under /miniapp/.
+/ /web/ 302
+/index.html /web/ 302

@@ -410,3 +410,9 @@ tr.voided td {
     display: none;
   }
 }
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

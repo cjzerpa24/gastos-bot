@@ -4,13 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Gastos</title>
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="web.css" />
   </head>
   <body>
     <!-- Login -->
     <main id="login-view" class="login" hidden>
       <form id="login-form" class="card login-card" novalidate>
-        <h1>💸 Gastos</h1>
+        <h1 class="brand"><img src="logo.svg" alt="" width="40" height="40" /> Gastos</h1>
         <p class="muted">Entra con la misma cuenta del bot de Telegram.</p>
         <label>
           Email o teléfono
@@ -34,7 +35,7 @@
     <!-- App -->
     <div id="app-view" hidden>
       <header class="topbar">
-        <strong>💸 Gastos</strong>
+        <strong class="brand"><img src="logo.svg" alt="" width="28" height="28" /> Gastos</strong>
         <nav class="tabs" role="tablist">
           <button role="tab" data-tab="dashboard" aria-selected="true">Dashboard</button>
           <button role="tab" data-tab="expenses" aria-selected="false">Gastos</button>
