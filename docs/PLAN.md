@@ -2,13 +2,14 @@
 
 ## Estado
 
-- Fase actual: **1–2** (código de las fases 0–5 terminado; esperan tareas 👤 y ⚠️)
-- Última actualización: 2026-12-02
-- Resumen: el código de las fases 0 a 5 está hecho y probado (300 tests, cobertura de `domain/`
-  ≥ 99 % en líneas y de `app/auth/` al 100 %). Ninguna fase se cerró formalmente porque quedan:
-  2.12 (prueba manual 👤, falta probar con otra cuenta) y 4.5 (secretos de GitHub 👤).
-  Desplegado en https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). La fase 6 es
-  opcional y no se empezó.
+- Fase actual: **cerradas 0–3, 5 y 7**; Fase 4 espera 4.5 (👤); Fase 6: 6.2–6.4 hechas, 6.1 pendiente.
+- Última actualización: 2026-12-03
+- Resumen: todo el código está hecho, probado (458 tests) y desplegado en
+  https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). Pruebas manuales 2.12 (bot,
+  incluida otra cuenta de Telegram) y 7.5 (web y recuperación de clave) aprobadas por el humano el
+  2026-12-03. Después del MVP se agregaron: menú de botones, tasas automáticas BCV/USDT (MontosVE),
+  presupuestos con avisos y facturas por foto (Workers AI). Pendiente: 4.5 (secretos de GitHub 👤)
+  y 6.1 (opcional).
 
 ## Decisiones
 
@@ -366,9 +367,9 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 
 ### Fase 0 — Preparación
 
-- [ ] 👤 H1 Crear el bot con @BotFather y guardar `BOT_TOKEN`.
-- [ ] 👤 H2 Crear cuenta en Cloudflare y ejecutar `npx wrangler login` (o exportar `CLOUDFLARE_API_TOKEN`).
-- [ ] 👤 H3 Generar `WEBHOOK_SECRET` y `REGISTRATION_CODE`, y crear `.dev.vars` a partir de `.dev.vars.example`.
+- [x] 👤 H1 Crear el bot con @BotFather y guardar `BOT_TOKEN`.
+- [x] 👤 H2 Crear cuenta en Cloudflare y ejecutar `npx wrangler login` (o exportar `CLOUDFLARE_API_TOKEN`).
+- [x] 👤 H3 Generar `WEBHOOK_SECRET` y `REGISTRATION_CODE`, y crear `.dev.vars` a partir de `.dev.vars.example`.
 - [x] 0.1 Scaffold: `package.json` con los scripts de CLAUDE.md, `tsconfig` strict, ESLint, Prettier, Vitest con pool de Workers, `.gitignore` (`.dev.vars`, `.wrangler/`, `node_modules/`), `.dev.vars.example`.
 - [x] 0.2 `wrangler.jsonc`: `name: gastos-bot`, `main: src/index.ts`, `compatibility_date` = la fecha de hoy, binding D1 `DB`, vars, crons, `assets.directory: ./public`.
 - [x] 0.3 `npx wrangler d1 create gastos` y pegar el `database_id` (requiere H2).
@@ -405,7 +406,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 - [x] 2.9 `domain/summary.ts`, `app/expenses/monthly-summary.ts` y `/resumen` con el formato de §6.
 - [x] 2.10 Test de aislamiento: el usuario A no ve ni modifica gastos ni tasas del usuario B.
 - [x] 2.11 ⚠️ Deploy: 👤 el humano ejecuta `wrangler secret put` para cada secreto; Claude corre `db:migrate:remote`, `deploy` y `webhook:set` tras su confirmación.
-- [ ] 2.12 👤 Prueba manual en Telegram: registro, login, `/g`, `/resumen`; otra cuenta de Telegram no puede usar los datos.
+- [x] 2.12 👤 Prueba manual en Telegram: registro, login, `/g`, `/resumen`; otra cuenta de Telegram no puede usar los datos.
 
 **Aceptación:** flujo completo en producción. `wrangler tail` sin errores durante la prueba.
 
@@ -470,7 +471,7 @@ Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estátic
 - [x] 7.8 Web: "¿Olvidaste tu clave?" con enlace de un solo uso por Telegram (migración `0006`), pestaña "Cuenta" (cambiar clave, cerrar todas las sesiones) y tests.
 - [x] 7.9 `/g` y texto libre reconocen la categoría y el método sin `#`/`@` (§5), con tests.
 - [x] 7.10 Dashboard web: tarjeta de presupuestos del mes de la fecha "Hasta" (barras, definir, cambiar, quitar), con tests de API y aislamiento.
-- [ ] 7.5 👤 Prueba manual en el navegador (incluye recuperar la clave desde la web y `/recuperar`).
+- [x] 7.5 👤 Prueba manual en el navegador (incluye recuperar la clave desde la web y `/recuperar`).
 
 ---
 
