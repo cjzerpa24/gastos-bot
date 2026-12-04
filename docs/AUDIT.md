@@ -90,3 +90,20 @@ En §1, "Fuera de alcance" todavía lista "fotos de facturas", que ya están hec
 - El OCR corre con `waitUntil` después de responder el webhook.
 - El CSV neutraliza la inyección de fórmulas.
 - Hay 477 tests, de unidad y de integración con D1 local.
+
+## Estado al 2026-12-04 (Fase 8)
+
+| Hallazgo | Estado | Dónde |
+|---|---|---|
+| H1 Bloqueo cruzado web → bot | ✅ Resuelto | Claves `ip:` y `web:id:` en la web, tope de 20 fallos por hora e IP (`ipH:`), `/recuperar` limpia ambas (8.1) |
+| H2 Límite de 50 consultas en los cron | ✅ Resuelto | Consultas en bloque y ≤ 40 envíos por trabajo, 44 por invocación; test con 60 usuarios ≤ 45 consultas (8.3) |
+| S5 Cron no idempotentes | ✅ Resuelto | `job_runs` y despachador; reintento tras `error`; avisos al admin (8.2) |
+| H3 Backfill solo con `/tasa` | ✅ Resuelto | Backfill tras cada descarga, ≤ 20 gastos, un solo `UPDATE` (8.4) |
+| H4 Tasas sin revisión | ✅ Resuelto | `RATE_SUSPICIOUS_PCT` (25 %): se descarta y se avisa (8.5) |
+| H5 / S6 OCR | ⚠️ Parcial | `OCR_MODEL`, errores de cuota y de modelo con su mensaje y aviso, límite diario por usuario, confirmación de fechas viejas (8.6.1–8.6.4). **Falta 8.6.5**: medir Neurons y CPU en producción antes de cambiar el tamaño de la foto |
+| H6 Aviso de login web | ✅ Resuelto | Aviso por Telegram con «🚫 No fui yo» (8.8.1) |
+| H7 Cabeceras de la Mini App | ⚠️ Pendiente de prueba | `public/_headers` con CSP, `nosniff` y `no-referrer` (8.8.2); falta la prueba manual en móvil, Desktop y Web |
+| H8 / S9 Respaldos | ⚠️ Pendiente del humano | Workflows y RUNBOOK listos (8.7.2–8.7.4); faltan la clave `age` (8.7.1) y la prueba de restauración (8.7.5) |
+| S3 Fuente de la tasa | ✅ Resuelto | `expenses.rate_source`, CSV, web y `/resumen` (8.9) |
+| S10 CPU de PBKDF2 | ⏳ Por revisar | 8.11: mirar `exceededCpu` en las métricas del Worker |
+| H9 PLAN desactualizado | ✅ Resuelto | PLAN actualizado con la auditoría |

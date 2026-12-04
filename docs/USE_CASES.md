@@ -31,6 +31,9 @@ Commands are in Spanish because the bot is.
 - 5 failed attempts lock that Telegram user or that email/phone for 15 minutes. Bot and web
   failures are counted separately, and the web also caps each IP at 20 failures per hour.
 - Each user only ever sees their own data.
+- Every web sign-in (password or bot link) sends you a Telegram message with the time and the
+  browser. Its 🚫 No fui yo button signs out every browser right away (the bot stays signed in)
+  and suggests changing your password.
 
 ---
 
@@ -47,6 +50,10 @@ Commands are in Spanish because the bot is.
 - **📷 Receipt photo:** send a photo of a SENIAT fiscal invoice. The bot reads the business name,
   the FECHA field and the TOTAL in Bs., converts it to USD with that day's rate, and asks for the
   category and method.
+  - Up to 15 receipts per person per day. If the reader is out of its daily quota, the bot says
+    when it comes back (8:00 p.m. Caracas time).
+  - A receipt dated more than 90 days ago asks ✅ Es correcta / 📅 Usar hoy first, in case the
+    year was misread.
 - **Manage expenses:**
   - `/ultimos [n]` or 🧾 Últimos lists your latest expenses.
   - `/borrar <#>` deletes one.
@@ -66,6 +73,12 @@ Commands are in Spanish because the bot is.
   09:00 and 17:30, Caracas time.
 - **Rate history:** `/tasa` shows today's rates and `/mercado [días]` or 📈 Por día shows them by day.
 - **Backfill:** saving a rate for a day fills in that day's expenses that were saved without one.
+  The automatic download does the same for the last few days.
+- **Rate source:** each expense remembers where its rate came from (BCV, your own rate of that
+  day or an earlier day, or the one you typed with `t=`). It shows in the CSV ("Fuente tasa"),
+  on hover in the web table, and in `/resumen` when a month mixes BCV and your own rates.
+- **Sanity check:** a downloaded rate that moves more than 25 % from the previous one is not
+  saved; load the real one with `/tasa` if it was correct.
 - **Reminder:** `/recordatorio on|off` sends a daily 09:00 reminder, skipped when a BCV rate is
   already available.
 
@@ -117,10 +130,15 @@ Commands are in Spanish because the bot is.
 
 - **Automatic deploys:** every merge into `main` runs the checks, applies database migrations
   and deploys.
-- **Scheduled jobs:** daily rate fetch, reminder and cleanup; monthly summary.
+- **Scheduled jobs:** daily rate fetch, backfill, reminder and cleanup; monthly summary. Each job
+  runs once per day (or month), retries after an error and never sends a message twice.
+  Optional admin alerts by Telegram (`ADMIN_TELEGRAM_ID`).
+- **Backups:** encrypted weekly database backup, plus one before each deploy with new
+  migrations. See `docs/RUNBOOK.md`.
 
 ---
 
 ## Pending
 
-- **6.1, email verification** (optional).
+- **Phase 9:** recurring expenses (rent, subscriptions…).
+- **8.10 (optional):** choose BCV or USDT as your automatic rate.

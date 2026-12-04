@@ -5,7 +5,11 @@
 - Fase actual: **8** (riesgos y bugs, según `docs/AUDIT.md`); después la **9** (gastos recurrentes).
   Cerradas 0–7; la 6.1 quedó cancelada.
 - Última actualización: 2026-12-04
-- Resumen: todo el código está hecho, probado (477 tests) y desplegado en
+- Fase 8 (2026-12-04): código de 8.0–8.9 y 8.12.1 hecho (527 tests), en el PR de `feat/phase-8`.
+  Pendiente del humano: 8.6.5 (medir OCR), 8.7.1 (clave `age`; sin ella el deploy con migraciones
+  nuevas se detiene), 8.7.5 (restaurar un respaldo), 8.8.2 (probar la Mini App), 8.10 (decidir),
+  8.11 (métricas de CPU) y 8.12.2 (merge y prueba manual).
+- Resumen (hasta la Fase 7): todo el código está hecho, probado (477 tests) y desplegado en
   https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). Pruebas manuales 2.12 (bot,
   incluida otra cuenta de Telegram) y 7.5 (web y recuperación de clave) aprobadas por el humano el
   2026-12-03. Después del MVP se agregaron: menú de botones, tasas automáticas BCV/USDT (MontosVE),
@@ -357,7 +361,7 @@ Por método
 ```
 
 **CSV de `/exportar`:** UTF-8 con BOM, separador `,`, fechas ISO, decimales con punto. Columnas
-(como el Excel): `Fecha,Descripción,Categoría,Moneda de pago,Monto pagado,Tasa (VES por USD),Monto USD,Monto VES,Método de pago,Estado,Observación`.
+(como el Excel): `Fecha,Descripción,Categoría,Moneda de pago,Monto pagado,Tasa (VES por USD),Monto USD,Monto VES,Método de pago,Estado,Observación`, más `Fuente tasa` al final (8.9).
 
 ## 7. Variables y secretos
 
@@ -372,11 +376,17 @@ Por método
 | `TZ_NAME` | var | `wrangler.jsonc` | `America/Caracas` |
 | `PUBLIC_URL` | `.dev.vars` (solo para el script) | | `https://gastos-bot.<sub>.workers.dev` |
 | `MONTOSVE_API_KEY` | secret (opcional) | `wrangler secret` / `.dev.vars` | API key de montosve.com (6.2) |
+| `ADMIN_TELEGRAM_ID` | var (opcional) | dashboard de Cloudflare / `.dev.vars` | tu id numérico de Telegram (8.2.3) |
+| `RATE_SUSPICIOUS_PCT` | var (opcional) | ídem | `25` (8.5) |
+| `OCR_MODEL` | var (opcional) | ídem | `@cf/meta/llama-4-scout-17b-16e-instruct` (8.6.1) |
+| `OCR_DAILY_LIMIT_PER_USER` | var (opcional) | ídem | `15` (8.6.3) |
+| `BACKUP_AGE_PUBLIC_KEY` | secreto de GitHub | Settings → Secrets → Actions | `age1…` (8.7.1) |
 
 Cron en `wrangler.jsonc`:
-- `"0 12 1 * *"`: resumen del mes anterior (08:00 en Caracas) a usuarios con sesión activa.
-- `"0 13 * * *"`: tasas del mercado (6.2), limpieza diaria y recordatorio "¿Tasa de hoy?" si el usuario no la cargó y no hay tasa BCV vigente (desactivable con `/recordatorio off`, Fase 4).
-- `"30 21 * * *"`: tasas del mercado (17:30 en Caracas, después de que el BCV publica la del día hábil siguiente).
+- `"0 12 1 * *"`: resumen del mes anterior (08:00 en Caracas) a usuarios con sesión activa, por lotes (8.3).
+- `"0 13 * * *"`: tasas del mercado (6.2) → backfill (8.4) → resúmenes mensuales pendientes → recordatorio "¿Tasa de hoy?" si el usuario no la cargó y no hay tasa BCV vigente (desactivable con `/recordatorio off`) → limpieza.
+- `"30 21 * * *"`: tasas del mercado (17:30 en Caracas, después de que el BCV publica la del día hábil siguiente) → backfill → reintento de resúmenes y limpieza que quedaron en error.
+- Cada trabajo queda en `job_runs` y no se repite en el mismo día (o mes) (8.2).
 
 ---
 
@@ -583,7 +593,7 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 **8.12 Cierre**
 
-- [ ] 8.12.1 Actualizar `docs/USE_CASES.md` (avisos de inicio de sesión, límites de OCR, fuente de la tasa) y `docs/AUDIT.md` (estado de cada hallazgo).
+- [x] 8.12.1 Actualizar `docs/USE_CASES.md` (avisos de inicio de sesión, límites de OCR, fuente de la tasa) y `docs/AUDIT.md` (estado de cada hallazgo).
 - [ ] 8.12.2 ⚠️ Merge a `main` (despliega solo) y 👤 prueba manual: login web con aviso, 5 fallos web sin bloquear el bot, factura por foto, `/resumen`.
 
 **Aceptación de la Fase 8:** H1–H8 resueltos o con decisión registrada; ningún cron depende de una consulta por usuario; correr un cron dos veces no duplica envíos; existe un respaldo cifrado restaurado al menos una vez.
