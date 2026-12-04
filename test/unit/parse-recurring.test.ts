@@ -14,6 +14,24 @@ const NOW = new Date("2026-12-04T14:00:00Z");
 const parse = (s: string) => parseRecurring(s, NOW, BASE_CATALOG);
 
 describe("parseRecurring", () => {
+  it("reads the examples in the README and /ayuda (9.2.12)", () => {
+    for (const line of [
+      "20 usd internet zelle mensual dia=5",
+      "300 usd renta vivienda zelle mensual dia=ultimo auto aviso=2",
+      "variable bs corpoelec luz pm mensual dia=10 hasta=31/12/2027",
+      "15,99 usd netflix entretenimiento tdc mensual",
+      "25 usd gimnasio salud zelle semanal dia=lunes",
+      "120 usd seguro salud zelle anual fecha=15/03",
+      "50 usd ahorro otros zelle quincenal",
+    ]) {
+      expect(parse(line).ok, line).toBe(true);
+    }
+    expect(parse("variable bs corpoelec luz pm mensual dia=10 hasta=31/12/2027")).toMatchObject({
+      ok: true,
+      value: { description: "corpoelec", amountCents: null, currency: "VES", endDate: "2027-12-31" },
+    });
+  });
+
   it("reads the PLAN example", () => {
     expect(parse("20 usd internet zelle mensual dia=5")).toEqual({
       ok: true,

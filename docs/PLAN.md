@@ -695,7 +695,7 @@ ALTER TABLE expenses ADD COLUMN recurring_id INTEGER;  -- sin FK: el gasto sobre
 - [x] 9.2.9 Mini App: lista de próximos pagos con ✅ Pagado (sin edición).
 - [x] 9.2.10 CSV: columna `Recurrente` (descripción de la plantilla, o vacío) al final, después de `Fuente tasa`.
 - [x] 9.2.11 Aviso al crear una plantilla cuyo monto mensual equivalente supere por sí solo el 80 % del presupuesto de su categoría.
-- [ ] 9.2.12 Actualizar `docs/USE_CASES.md` (nueva sección "Gastos recurrentes"), README y la ayuda del bot (`/ayuda`).
+- [x] 9.2.12 Actualizar `docs/USE_CASES.md` (nueva sección "Gastos recurrentes"), README y la ayuda del bot (`/ayuda`).
 - [ ] 9.2.13 ⚠️ Merge a `main` y 👤 prueba manual: un mensual fijo con vencimiento hoy, uno variable, uno `auto` y uno quincenal; verificar avisos, pago, omisión, `/borrar` del gasto generado, resumen y dashboard.
 
 **Aceptación de la Fase 9:** correr el cron dos veces no duplica ocurrencias ni gastos; las fechas de fin de mes y de años bisiestos son correctas; toda ocurrencia tiene camino para resolverse (pagar, omitir o volver a pendiente); el resumen y el dashboard muestran los recurrentes y la proyección.

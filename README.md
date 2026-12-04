@@ -78,6 +78,11 @@ Al tocar una acción pide los datos paso a paso; los comandos siguen funcionando
 📷 foto de factura SENIAT       lee TOTAL (Bs.), comercio y FECHA; pregunta categoría y método
 /presupuesto comida 300         presupuesto mensual en $; aviso al 80 % y al 100 % (comida 0 lo quita)
                                 también en /resumen y en el dashboard web
+/recurrente                     asistente paso a paso para un gasto recurrente
+/recurrente 20 usd internet zelle mensual dia=5
+/recurrente 300 usd renta vivienda zelle mensual dia=ultimo auto aviso=2
+/recurrente variable bs corpoelec luz pm mensual dia=10 hasta=31/12/2027
+/recurrentes                    lista: pagar, omitir, pausar, editar o borrar
 ```
 
 ## Web (dashboard)
@@ -89,6 +94,8 @@ teléfono + clave). La Mini App de Telegram vive en `/miniapp/`.
   para el mes en curso, el anterior, los últimos 30 días, el año o un rango a medida.
 - **Gastos:** formulario para registrar y lista con filtros por fechas, categoría, método, estado y
   monto en USD; paginada y exportable a CSV con los mismos filtros.
+- **Recurrentes:** plantillas (crear, editar, pausar, borrar), pagos pendientes y próximos 7 días;
+  el resumen del mes suma lo pagado y lo que falta por pagar (proyección).
 - **Cuenta:** cambiar la clave y cerrar todas las sesiones (bot y web).
 
 La sesión web es independiente de la del bot (cookie `HttpOnly`, `Secure`, `SameSite=Strict`) y se
@@ -139,8 +146,8 @@ categoría y método con botones. No hace falta ningún secreto: basta el bindin
 
 ## Cron (UTC)
 
-| Expresión     | Hora Caracas | Tarea                                                       |
-| ------------- | ------------ | ----------------------------------------------------------- |
-| `0 12 1 * *`  | 08:00 día 1  | Resumen del mes anterior a usuarios con sesión              |
-| `0 13 * * *`  | 09:00        | Tasas del mercado + limpieza + recordatorio "¿Tasa de hoy?" |
-| `30 21 * * *` | 17:30        | Tasas del mercado (después de que publica el BCV)           |
+| Expresión     | Hora Caracas | Tarea                                                          |
+| ------------- | ------------ | -------------------------------------------------------------- |
+| `0 12 1 * *`  | 08:00 día 1  | Resumen del mes anterior a usuarios con sesión                 |
+| `0 13 * * *`  | 09:00        | Tasas del mercado + recurrentes + recordatorio "¿Tasa de hoy?" |
+| `30 21 * * *` | 17:30        | Tasas del mercado (después del BCV) + limpieza + reintentos    |

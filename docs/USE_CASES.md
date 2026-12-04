@@ -12,17 +12,17 @@ Commands are in Spanish because the bot is.
 
 ## 1. Account and security
 
-| Use case | Bot | Web |
-|---|---|---|
-| **Create an account:** invitation code, then email or phone (or share your phone with a button), optional full name, then password twice | `/registro` or 📝 Crear cuenta | "📝 Crear cuenta en Telegram" link opens the bot |
-| **Sign in** | `/login` or 🔑 Iniciar sesión | Login form |
-| **Open the web dashboard without the password** (one-time link, valid 5 minutes) | `/web`, ⚙️ Más → 🖥 Abrir el dashboard, or 🖥 Ver en el dashboard under 📊 Resumen | Opens signed in |
-| **Sign out** | `/logout` | Salir |
-| **Sign out of the bot and every browser** | — | Cuenta → Cerrar todas las sesiones |
-| **Change password** (closes your other sessions) | `/clave` | Cuenta → Cambiar clave |
-| **Forgot password** | `/recuperar` or 🆘 (works from your own Telegram, no old password needed) | "¿Olvidaste tu clave?" sends a one-time link to your Telegram chat (valid 15 min) |
-| **Profile:** see your masked email/phone, add the missing one | `/perfil` | — |
-| **Full name:** set, change or remove | `/nombre` | Cuenta → Tu nombre |
+| Use case                                                                                                                                 | Bot                                                                              | Web                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **Create an account:** invitation code, then email or phone (or share your phone with a button), optional full name, then password twice | `/registro` or 📝 Crear cuenta                                                   | "📝 Crear cuenta en Telegram" link opens the bot                                  |
+| **Sign in**                                                                                                                              | `/login` or 🔑 Iniciar sesión                                                    | Login form                                                                        |
+| **Open the web dashboard without the password** (one-time link, valid 5 minutes)                                                         | `/web`, ⚙️ Más → 🖥 Abrir el dashboard, or 🖥 Ver en el dashboard under 📊 Resumen | Opens signed in                                                                   |
+| **Sign out**                                                                                                                             | `/logout`                                                                        | Salir                                                                             |
+| **Sign out of the bot and every browser**                                                                                                | —                                                                                | Cuenta → Cerrar todas las sesiones                                                |
+| **Change password** (closes your other sessions)                                                                                         | `/clave`                                                                         | Cuenta → Cambiar clave                                                            |
+| **Forgot password**                                                                                                                      | `/recuperar` or 🆘 (works from your own Telegram, no old password needed)        | "¿Olvidaste tu clave?" sends a one-time link to your Telegram chat (valid 15 min) |
+| **Profile:** see your masked email/phone, add the missing one                                                                            | `/perfil`                                                                        | —                                                                                 |
+| **Full name:** set, change or remove                                                                                                     | `/nombre`                                                                        | Cuenta → Tu nombre                                                                |
 
 **Built-in protections:**
 
@@ -100,12 +100,44 @@ Commands are in Spanish because the bot is.
 
 ---
 
-## 5. Web dashboard
+## 5. Recurring expenses
+
+Rent, internet, subscriptions, gym… anything you pay on a schedule.
+
+- **Create one:**
+  - Step by step: `/recurrente` (or ⚙️ Más → 🔁 Recurrentes → ➕ Nuevo) asks the amount (or
+    "variable"), description, category, method, frequency, day, mode and an optional reminder.
+  - In one line: `/recurrente 20 usd internet zelle mensual dia=5`. Extra tokens:
+    `quincenal dias=15,ultimo`, `semanal dia=lunes`, `anual fecha=15/03`, `dia=ultimo`,
+    `auto`, `aviso=2` (notify 0–7 days before), `desde=01/01`, `hasta=31/12/2027`, and
+    `variable` instead of the amount.
+  - Up to 50 active recurring expenses per user.
+- **Frequencies:** monthly (day 1–31 or último; day 31 falls on the last day of shorter months),
+  semimonthly (two days), weekly (a weekday) and yearly (day and month; 29/02 falls on 28/02 in
+  non-leap years).
+- **Two modes:**
+  - **Confirm (default):** on the due day the bot sends ✅ Pagado · ✏️ Otro monto ·
+    📅 Otra fecha · ⏭️ Omitir. Variable amounts always ask the amount (✏️ Indicar monto).
+  - **Auto:** the expense is registered by itself with the day's rate, and the bot tells you.
+- **Pay late or early:** `/recurrentes` lists your templates and the pending payments; you can
+  pay, skip, pause/resume, edit or delete. Pausing drops the future payments; today's stays.
+- **In summaries:** `/resumen`, the Mini App and the web show "🔁 Recurrentes del mes" (paid,
+  pending, skipped) and, for the current month, spent + still to pay = projected. Variable and
+  Bs. amounts are estimated (last payment, today's rate).
+- **Mini App:** a "Pagos" tab with what is due and the next 7 days; pay with one tap.
+- **Web:** a dashboard card and a "Recurrentes" section to create, edit, pause, delete, pay or
+  skip.
+- **CSV:** a "Recurrente" column says which template an expense came from.
+
+---
+
+## 6. Web dashboard
 
 - **Dashboard tab:**
   - Range buttons: this month, last month, last 30 days, this year, or your own dates.
   - Total cards: USD, Bs., number of expenses, and pending/partial.
   - A budgets card with progress bars, where you can set, change or remove budgets.
+  - A recurring card: pending and upcoming payments, and the month's projection.
   - Charts by category, by payment method, and by day or month.
 - **Gastos tab:**
   - A new-expense form.
@@ -117,7 +149,7 @@ Commands are in Spanish because the bot is.
 
 ---
 
-## 6. Navigation and help
+## 7. Navigation and help
 
 - **Menu:** a fixed button menu (➕ Nuevo gasto, 💱 Tasas, 📊 Resumen, 🧾 Últimos, 📤 Exportar,
   ⚙️ Más). `/menu` shows it again.
@@ -126,11 +158,12 @@ Commands are in Spanish because the bot is.
 
 ---
 
-## 7. Behind the scenes
+## 8. Behind the scenes
 
 - **Automatic deploys:** every merge into `main` runs the checks, applies database migrations
   and deploys.
-- **Scheduled jobs:** daily rate fetch, backfill, reminder and cleanup; monthly summary. Each job
+- **Scheduled jobs:** daily rate fetch, backfill, recurring payments (generate, auto-register,
+  notify), reminder and cleanup; monthly summary. Each job
   runs once per day (or month), retries after an error and never sends a message twice.
   Optional admin alerts by Telegram (`ADMIN_TELEGRAM_ID`).
 - **Backups:** encrypted weekly database backup, plus one before each deploy with new
@@ -140,4 +173,4 @@ Commands are in Spanish because the bot is.
 
 ## Pending
 
-- **Phase 9:** recurring expenses (rent, subscriptions…).
+- Nothing planned after Phase 9 yet.
