@@ -73,6 +73,7 @@
 - 2026-12-04 — Fase 9, bot: `/recurrentes` muestra la lista con un botón por plantilla, y el detalle trae ⏸️/▶️ · ✏️ · 🗑️ (cuatro botones por plantilla superarían el límite de 100 botones de Telegram con 50 plantillas). ✏️ Editar envía la plantilla en su forma de una línea (`#alias @alias`) para copiarla, cambiarla y reenviarla. En la línea, sin `dia=` / `dias=` / `fecha=`, el día sale de la fecha de inicio (quincenal: 15 y último); `desde=15/01` sin año es la próxima fecha así (no la pasada, como en `d=`); `variable` en lugar del monto = monto variable; la palabra suelta `auto` siempre es el modo. Se agregó 📋 Por pagar (ocurrencias pendientes con sus botones) por si se pierde un aviso.
 - 2026-12-04 — Fase 9, resumen (9.2.7): el total de "Recurrentes del mes" suma lo pagado (monto real del gasto; si se anuló, 0) más lo pendiente; lo omitido se cuenta pero no suma. "Pendiente" incluye las fechas que faltan en el mes aunque el cron aún no las haya generado. Los montos en Bs. por pagar se estiman con la tasa de hoy y llevan "≈", igual que los variables (último pago). La proyección solo se muestra en el mes en curso. El resumen automático del día 1 (mes cerrado) usa solo las ocurrencias guardadas, leídas en una consulta para todo el lote. En la web y la Mini App se muestra con 9.2.8 y 9.2.9 (la API ya devuelve `recurring` y `projection`).
 - 2026-12-04 — Fase 9, web (9.2.8): la tarjeta del Dashboard muestra siempre el mes en curso (no sigue el rango elegido). "Próximos pagos" son fechas aún no generadas: se ven, pero solo se pagan desde "Pendientes de confirmar" (ocurrencias ya generadas). En la web, ✅ Pagado de un monto variable pide el monto con un cuadro del navegador. Los errores de `/api/web/recurring*` traen un `code` que la página traduce (ES/EN). Pausar elimina las ocurrencias futuras; la que ya venció sigue pendiente.
+- 2026-12-04 — Fase 9, CSV (9.2.10): la columna `Recurrente` lleva la descripción con la que se pagó la ocurrencia (es la de la plantilla en ese momento, copiada al gasto), sin otra consulta; así sigue llena aunque la plantilla se borre o cambie de nombre.
 
 ## 1. Objetivo y alcance
 
@@ -366,7 +367,7 @@ Por método
 ```
 
 **CSV de `/exportar`:** UTF-8 con BOM, separador `,`, fechas ISO, decimales con punto. Columnas
-(como el Excel): `Fecha,Descripción,Categoría,Moneda de pago,Monto pagado,Tasa (VES por USD),Monto USD,Monto VES,Método de pago,Estado,Observación`, más `Fuente tasa` al final (8.9).
+(como el Excel): `Fecha,Descripción,Categoría,Moneda de pago,Monto pagado,Tasa (VES por USD),Monto USD,Monto VES,Método de pago,Estado,Observación`, más `Fuente tasa` (8.9) y `Recurrente` (9.2.10) al final.
 
 ## 7. Variables y secretos
 
@@ -692,7 +693,7 @@ ALTER TABLE expenses ADD COLUMN recurring_id INTEGER;  -- sin FK: el gasto sobre
 - [x] 9.2.7 Resumen (`/resumen`, el mensual automático y la web): sección "🔁 Recurrentes del mes: 5 · $120.00 — 3 pagados · 1 pendiente · 1 omitido" y **proyección**: "Gastado $800 + por pagar $150 = proyectado $950". Los montos variables usan el último pago de esa plantilla, marcados "≈".
 - [x] 9.2.8 Web: sección "Recurrentes" en la pestaña Gastos (tabla, crear, editar, pausar, eliminar) y tarjeta "Próximos pagos (7 días) / Pendientes de confirmar" en el Dashboard, con acción ✅ Pagado. Endpoints `/api/web/recurring*` con la protección CSRF existente. Textos en ES y EN (`public/web/i18n.js`).
 - [x] 9.2.9 Mini App: lista de próximos pagos con ✅ Pagado (sin edición).
-- [ ] 9.2.10 CSV: columna `Recurrente` (descripción de la plantilla, o vacío) al final, después de `Fuente tasa`.
+- [x] 9.2.10 CSV: columna `Recurrente` (descripción de la plantilla, o vacío) al final, después de `Fuente tasa`.
 - [x] 9.2.11 Aviso al crear una plantilla cuyo monto mensual equivalente supere por sí solo el 80 % del presupuesto de su categoría.
 - [ ] 9.2.12 Actualizar `docs/USE_CASES.md` (nueva sección "Gastos recurrentes"), README y la ayuda del bot (`/ayuda`).
 - [ ] 9.2.13 ⚠️ Merge a `main` y 👤 prueba manual: un mensual fijo con vencimiento hoy, uno variable, uno `auto` y uno quincenal; verificar avisos, pago, omisión, `/borrar` del gasto generado, resumen y dashboard.
