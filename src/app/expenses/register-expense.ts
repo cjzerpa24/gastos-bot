@@ -73,6 +73,7 @@ export async function registerExpense(
     currency: input.currency,
     amountCents: input.amountCents,
     rateMilli: rate?.rateMilli ?? null,
+    rateSource: rate?.source ?? null,
     amountUsdCents: usd,
     amountVesCents: ves,
     paymentMethod: input.method.name,

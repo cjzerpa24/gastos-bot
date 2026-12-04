@@ -73,3 +73,14 @@ export function formatEurUsd(eurMilli: number, usdMilli: number): string {
   const int = Math.floor(tenThousandths / 10_000);
   return `${String(int)},${String(tenThousandths % 10_000).padStart(4, "0")}`;
 }
+
+/** Default `RATE_SUSPICIOUS_PCT`: a daily move larger than this is treated as a data error. */
+export const DEFAULT_RATE_SUSPICIOUS_PCT = 25;
+
+/**
+ * True when `nextMilli` moved more than `pct` % from `prevMilli` (PLAN 8.5). Integer math:
+ * |next − prev| × 100 > prev × pct.
+ */
+export function isSuspiciousRate(prevMilli: number, nextMilli: number, pct: number): boolean {
+  return Math.abs(nextMilli - prevMilli) * 100 > prevMilli * pct;
+}

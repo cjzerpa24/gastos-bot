@@ -28,6 +28,7 @@ describe("CSV", () => {
         amountUsdCents: 3934,
         amountVesCents: 1_200_000,
         rateMilli: 305_500,
+        rateSource: "bcv",
       }),
     );
     await expenses.create(expense(u.id, { spentOn: "2026-12-01" }));
@@ -38,13 +39,13 @@ describe("CSV", () => {
     const text = new TextDecoder().decode(r.bytes); // strips the BOM
     const lines = text.trimEnd().split("\r\n");
     expect(lines[0]).toBe(
-      "Fecha,Descripción,Categoría,Moneda de pago,Monto pagado,Tasa (VES por USD),Monto USD,Monto VES,Método de pago,Estado,Observación",
+      "Fecha,Descripción,Categoría,Moneda de pago,Monto pagado,Tasa (VES por USD),Monto USD,Monto VES,Método de pago,Estado,Observación,Fuente tasa",
     );
     expect(lines[1]).toBe(
-      '2026-11-05,almuerzo,Alimentación,USD,25.00,305.000,25.00,7625.00,Efectivo USD,Pagado,"factura, nov"',
+      '2026-11-05,almuerzo,Alimentación,USD,25.00,305.000,25.00,7625.00,Efectivo USD,Pagado,"factura, nov",Anterior',
     );
     expect(lines[2]).toBe(
-      "2026-11-06,almuerzo,Alimentación,VES,12000.00,305.500,39.34,12000.00,Efectivo USD,Pagado,",
+      "2026-11-06,almuerzo,Alimentación,VES,12000.00,305.500,39.34,12000.00,Efectivo USD,Pagado,,BCV",
     );
     expect(buildCsv([]).startsWith("﻿Fecha")).toBe(true);
   });

@@ -4,5 +4,13 @@ WEBHOOK_SECRET=replace-with-openssl-rand-hex-32
 REGISTRATION_CODE=replace-with-invite-code
 # Optional: MontosVE API key (https://montosve.com) for the daily BCV/USDT rates.
 MONTOSVE_API_KEY=replace-with-montosve-key
+# Optional: your Telegram user id, to receive cron/OCR alerts (PLAN 8.2.3).
+# In production set it as a var in the Cloudflare dashboard or with `wrangler secret put`.
+ADMIN_TELEGRAM_ID=
+# Optional: max daily move (%) of a downloaded rate before it is discarded (default 25).
+# RATE_SUSPICIOUS_PCT=25
+# Optional: receipt OCR model and reads per user and day (defaults shown).
+# OCR_MODEL=@cf/meta/llama-4-scout-17b-16e-instruct
+# OCR_DAILY_LIMIT_PER_USER=15
 # Only used by scripts/set-webhook.ts
 PUBLIC_URL=https://gastos.cztech.app

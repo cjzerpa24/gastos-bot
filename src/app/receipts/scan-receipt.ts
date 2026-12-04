@@ -1,9 +1,38 @@
-import { todayCaracas } from "../../domain/dates";
+import { addDays, todayCaracas } from "../../domain/dates";
 import { usdFromVes } from "../../domain/money";
 import { parseFiscalReceipt } from "../../domain/receipt";
 import { err, ok, type Result } from "../../domain/result";
-import type { MarketRatesRepo, RatesRepo } from "../ports";
+import type { MarketRatesRepo, RatesRepo, UsageCountersRepo } from "../ports";
 import { resolveRate, type ResolvedRate } from "../rates/resolve-rate";
+
+/** The OCR provider cannot read now: its daily quota is used up or the model is restricted. */
+export class OcrUnavailableError extends Error {
+  constructor(readonly kind: "quota" | "restricted") {
+    super(`ocr_${kind}`);
+    this.name = "OcrUnavailableError";
+  }
+}
+
+export const OCR_USAGE_KIND = "ocr";
+
+/**
+ * Counts one receipt read for the user today (Caracas). False when the daily limit is reached
+ * (PLAN 8.6.3); one query.
+ */
+export function reserveReceiptRead(
+  deps: { usage: UsageCountersRepo; now: () => Date },
+  userId: number,
+  dailyLimit: number,
+): Promise<boolean> {
+  return deps.usage.tryIncrement(userId, OCR_USAGE_KIND, todayCaracas(deps.now()), dailyLimit);
+}
+
+/** Receipt dates older than this are confirmed before use (a misread year is common). */
+export const OLD_RECEIPT_DAYS = 90;
+
+export function isOldReceiptDate(date: string, today: string): boolean {
+  return date < addDays(today, -OLD_RECEIPT_DAYS);
+}
 
 /** Turns a receipt image into its text (Workers AI in production, a fake in tests). */
 export interface ReceiptOcr {

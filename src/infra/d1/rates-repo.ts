@@ -1,13 +1,13 @@
 import type { RateRecord, RatesRepo } from "../../app/ports";
 
-interface RateRow {
+export interface RateRow {
   user_id: number;
   rate_date: string;
   rate_milli: number;
   source: string;
 }
 
-const toRecord = (r: RateRow): RateRecord => ({
+export const toRecord = (r: RateRow): RateRecord => ({
   userId: r.user_id,
   rateDate: r.rate_date,
   rateMilli: r.rate_milli,

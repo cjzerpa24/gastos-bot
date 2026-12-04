@@ -1,25 +1,74 @@
-import { marketSnapshot } from "../rates/market-rates";
-import { addMonths, currentMonth, todayCaracas } from "../../domain/dates";
+import { MARKET_LOOKBACK_DAYS } from "../rates/market-rates";
+import {
+  addDays,
+  addMonths,
+  currentMonth,
+  monthRange,
+  todayCaracas,
+  type Month,
+} from "../../domain/dates";
 import type { AppDeps } from "../deps";
-import { monthlySummary, type MonthlySummaryResult } from "../expenses/monthly-summary";
+import { buildMonthlySummary, type MonthlySummaryResult } from "../expenses/monthly-summary";
 
 export const ATTEMPTS_RETENTION_MS = 7 * 86_400_000;
 
-/** Previous month's summary for every user with an active session (cron day 1). */
-export async function monthlyReports(
-  deps: Pick<AppDeps, "sessions" | "expenses" | "budgets" | "now">,
-): Promise<{ telegramUserId: number; report: MonthlySummaryResult }[]> {
+/** Most messages a cron job sends per invocation (each one is a subrequest; the cap is 50). */
+export const MAX_SENDS_PER_JOB = 40;
+
+export const MONTHLY_REPORT_JOB = "monthly_report";
+
+export interface MonthlyReportBatch {
+  month: Month;
+  reports: { telegramUserId: number; report: MonthlySummaryResult }[];
+  /** More users are still waiting for this month's report. */
+  more: boolean;
+}
+
+/**
+ * The previous month's summary for up to `limit` active users that have not received it yet.
+ * Fixed number of queries whatever the number of users (PLAN 8.3.1). Each user is marked
+ * before sending, so a rerun never sends a report twice.
+ */
+export async function monthlyReportBatch(
+  deps: Pick<AppDeps, "scheduledReads" | "jobRuns" | "now">,
+  limit: number = MAX_SENDS_PER_JOB,
+): Promise<MonthlyReportBatch> {
   const now = deps.now();
   const month = addMonths(currentMonth(now), -1);
-  const active = await deps.sessions.listActive(now);
-  const out = [];
-  for (const a of active) {
-    out.push({
-      telegramUserId: a.telegramUserId,
-      report: await monthlySummary(deps, a.userId, month),
-    });
-  }
-  return out;
+  if (limit <= 0) return { month, reports: [], more: true };
+  const pending = await deps.scheduledReads.pendingMonthlyReports(month, now, limit + 1);
+  const batch = pending.slice(0, limit);
+  const more = pending.length > limit;
+  if (batch.length === 0) return { month, reports: [], more };
+
+  const claimed = new Set(
+    await deps.jobRuns.markMany(
+      MONTHLY_REPORT_JOB,
+      batch.map((u) => `${month}:${String(u.userId)}`),
+      now,
+    ),
+  );
+  const mine = batch.filter((u) => claimed.has(`${month}:${String(u.userId)}`));
+  const ids = mine.map((u) => u.userId);
+  const prev = monthRange(addMonths(month, -1));
+  const cur = monthRange(month);
+  const [rows, budgets] = await Promise.all([
+    deps.scheduledReads.expensesForUsers(ids, prev.start, cur.end),
+    deps.scheduledReads.budgetsForUsers(ids),
+  ]);
+  const reports = mine.map((u) => {
+    const own = rows.filter((r) => r.userId === u.userId);
+    return {
+      telegramUserId: u.telegramUserId,
+      report: buildMonthlySummary(
+        month,
+        own.filter((r) => r.spentOn >= cur.start),
+        own.filter((r) => r.spentOn < cur.start),
+        budgets.filter((b) => b.userId === u.userId),
+      ),
+    };
+  });
+  return { month, reports, more };
 }
 
 /** Daily cleanup of expired sessions, old auth attempts and expired flows. */
@@ -32,11 +81,13 @@ export async function cleanup(
     | "webLoginLinks"
     | "attempts"
     | "conversations"
+    | "usage"
     | "now"
   >,
 ) {
   const now = deps.now();
   return {
+    usageCounters: await deps.usage.deleteBefore(addDays(todayCaracas(now), -7)),
     sessions: await deps.sessions.deleteExpired(now),
     webSessions: await deps.webSessions.deleteExpired(now),
     passwordResets: await deps.passwordResets.deleteExpired(now),
@@ -46,23 +97,25 @@ export async function cleanup(
   };
 }
 
-/** Telegram ids of active users with the reminder on and no rate for today (Caracas). */
+/**
+ * Telegram ids of active users with the reminder on and no rate for today (Caracas), at most
+ * `limit`. Two queries whatever the number of users (PLAN 8.3.3).
+ */
 export async function rateReminderTargets(
-  deps: Pick<AppDeps, "sessions" | "users" | "rates" | "now"> &
-    Partial<Pick<AppDeps, "marketRates">>,
+  deps: Pick<AppDeps, "scheduledReads" | "marketRates" | "now">,
+  limit: number = MAX_SENDS_PER_JOB,
 ): Promise<number[]> {
   const now = deps.now();
   const today = todayCaracas(now);
   // With the BCV rate in force today, expenses already get a rate: no need to ask for one.
-  if (deps.marketRates && (await marketSnapshot(deps.marketRates, today)).bcvUsd) return [];
-  const targets: number[] = [];
-  for (const a of await deps.sessions.listActive(now)) {
-    const user = await deps.users.findById(a.userId);
-    if (!user?.rateReminder) continue;
-    if (await deps.rates.get(a.userId, today)) continue;
-    targets.push(a.telegramUserId);
-  }
-  return targets;
+  const bcv = await deps.marketRates.latestBetween(
+    "bcv",
+    "USD/VES",
+    addDays(today, -MARKET_LOOKBACK_DAYS),
+    today,
+  );
+  if (bcv || limit <= 0) return [];
+  return deps.scheduledReads.reminderTargets(today, now, limit);
 }
 
 export async function setRateReminder(

@@ -25,7 +25,12 @@ export interface AuthDeps {
   hasher: PasswordHasher;
   config: Pick<
     Config,
-    "pbkdf2Iterations" | "sessionTtlDays" | "registrationMode" | "registrationCode"
+    | "pbkdf2Iterations"
+    | "sessionTtlDays"
+    | "registrationMode"
+    | "registrationCode"
+    | "adminTelegramId"
+    | "ocrDailyLimitPerUser"
   >;
   now: () => Date;
 }

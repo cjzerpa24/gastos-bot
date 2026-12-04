@@ -1,7 +1,7 @@
 import { addMonths, monthRange, type Month } from "../../domain/dates";
 import { percentChange, summarize, type MonthSummary } from "../../domain/summary";
 import { budgetLines, type BudgetLine } from "../../domain/budget";
-import type { BudgetsRepo, ExpensesRepo } from "../ports";
+import type { BudgetRecord, BudgetsRepo, ExpenseRecord, ExpensesRepo } from "../ports";
 
 export interface MonthlySummaryResult {
   month: Month;
@@ -26,12 +26,22 @@ export async function monthlySummary(
     deps.expenses.listBetween(userId, prev.start, prev.end),
     deps.budgets ? deps.budgets.list(userId) : Promise.resolve([]),
   ]);
+  return buildMonthlySummary(month, rows, prevRows, budgets);
+}
+
+/** The summary of `month` from its rows, the previous month's rows and the budgets. */
+export function buildMonthlySummary(
+  month: Month,
+  rows: ExpenseRecord[],
+  prevRows: ExpenseRecord[],
+  budgets: BudgetRecord[],
+): MonthlySummaryResult {
   const summary = summarize(rows);
   const prevSummary = summarize(prevRows);
   return {
     month,
     summary,
-    previousMonth,
+    previousMonth: addMonths(month, -1),
     changePct: summary.count
       ? percentChange(summary.totalUsdCents, prevSummary.totalUsdCents)
       : null,

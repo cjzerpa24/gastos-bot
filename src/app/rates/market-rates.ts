@@ -1,5 +1,9 @@
 import { addDays } from "../../domain/dates";
-import type { MarketQuote } from "../../domain/market-rates";
+import {
+  DEFAULT_RATE_SUSPICIOUS_PCT,
+  isSuspiciousRate,
+  type MarketQuote,
+} from "../../domain/market-rates";
 import type { MarketRatesRepo } from "../ports";
 
 /** Where the daily market rates come from (MontosVE in production, a fake in tests). */
@@ -13,14 +17,53 @@ export interface MarketRateSource {
  */
 export const MARKET_LOOKBACK_DAYS = 4;
 
-/** Fetches the latest rates and stores them. Returns how many were saved. */
+/** How far back the sanity check looks for the previous rate of a market and pair. */
+export const SANITY_LOOKBACK_DAYS = 30;
+
+export interface DiscardedQuote {
+  quote: MarketQuote;
+  previousMilli: number;
+}
+
+/**
+ * Fetches the latest rates and stores them. A rate that moved more than `suspiciousPct` % from
+ * the previous one of the same market and pair is not stored (PLAN 8.5); the first one is.
+ */
 export async function refreshMarketRates(
   repo: MarketRatesRepo,
   source: MarketRateSource,
-): Promise<number> {
-  const quotes = await source.fetchLatest();
-  for (const q of quotes) await repo.upsert(q);
-  return quotes.length;
+  suspiciousPct: number = DEFAULT_RATE_SUSPICIOUS_PCT,
+): Promise<{ saved: number; discarded: DiscardedQuote[] }> {
+  const quotes = [...(await source.fetchLatest())].sort((a, b) =>
+    a.rateDate.localeCompare(b.rateDate),
+  );
+  if (quotes.length === 0) return { saved: 0, discarded: [] };
+  const first = quotes[0]?.rateDate ?? "";
+  const last = quotes[quotes.length - 1]?.rateDate ?? "";
+  // One query for the history; then the latest known rate per market/pair, kept up to date.
+  const latest = new Map<string, MarketQuote>();
+  const key = (q: MarketQuote) => `${q.market}|${q.pair}`;
+  const history = await repo.listBetween(addDays(first, -SANITY_LOOKBACK_DAYS), last);
+  for (const h of [...history].reverse()) latest.set(key(h), h); // oldest → newest
+
+  let saved = 0;
+  const discarded: DiscardedQuote[] = [];
+  for (const q of quotes) {
+    const prev = latest.get(key(q));
+    // Compare with the latest rate up to that date (a stored rate of a later day is ignored).
+    if (
+      prev &&
+      prev.rateDate <= q.rateDate &&
+      isSuspiciousRate(prev.rateMilli, q.rateMilli, suspiciousPct)
+    ) {
+      discarded.push({ quote: q, previousMilli: prev.rateMilli });
+      continue;
+    }
+    await repo.upsert(q);
+    saved++;
+    if (!prev || prev.rateDate <= q.rateDate) latest.set(key(q), q);
+  }
+  return { saved, discarded };
 }
 
 export interface MarketSnapshot {

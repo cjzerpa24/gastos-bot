@@ -819,6 +819,14 @@
           el("td", {
             className: "num",
             textContent: e.amountUsdCents === null ? "—" : fmtUsd(e.amountUsdCents),
+            // Where the rate came from (PLAN 8.9), on hover.
+            title:
+              e.rateMilli === null
+                ? ""
+                : t("rate.tip", {
+                    rate: fmtRate(e.rateMilli),
+                    source: t(`rate.src.${e.rateSource ?? "old"}`),
+                  }),
           }),
         ]),
       ),

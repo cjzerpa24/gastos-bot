@@ -4,8 +4,11 @@ import type {
   CatalogRepo,
   ConversationsRepo,
   ExpensesRepo,
+  JobRunsRepo,
   MarketRatesRepo,
   RatesRepo,
+  ScheduledReadsRepo,
+  UsageCountersRepo,
 } from "./ports";
 
 /** Everything the bot layer needs. Extended in later phases (expenses, rates). */
@@ -16,4 +19,7 @@ export interface AppDeps extends AuthDeps {
   marketRates: MarketRatesRepo;
   catalog: CatalogRepo;
   budgets: BudgetsRepo;
+  jobRuns: JobRunsRepo;
+  scheduledReads: ScheduledReadsRepo;
+  usage: UsageCountersRepo;
 }

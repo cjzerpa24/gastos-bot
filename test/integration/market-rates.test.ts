@@ -85,7 +85,7 @@ describe("refreshMarketRates / snapshot / history", () => {
         }),
       ]),
     );
-    expect(saved).toBe(3);
+    expect(saved).toEqual({ saved: 3, discarded: [] });
     // A Saturday with no BCV publication still sees the latest BCV within 4 days.
     const snap = await marketSnapshot(market, "2033-06-11");
     expect(snap).toEqual({
@@ -195,5 +195,47 @@ describe("marketSourceFromEnv", () => {
   it("is null without the secret, so the job does nothing", () => {
     expect(marketSourceFromEnv({ ...env, MONTOSVE_API_KEY: undefined })).toBeNull();
     expect(marketSourceFromEnv({ ...env, MONTOSVE_API_KEY: "k" })).not.toBeNull();
+  });
+});
+
+describe("rate sanity check (PLAN 8.5)", () => {
+  it("stores the first rate and normal moves; discards a ×10 jump", async () => {
+    const first = await refreshMarketRates(
+      market,
+      source([q({ rateDate: "2035-03-02", rateMilli: 934_295 })]),
+    );
+    expect(first).toEqual({ saved: 1, discarded: [] });
+
+    const normal = await refreshMarketRates(
+      market,
+      source([q({ rateDate: "2035-03-03", rateMilli: 950_000 })]),
+    );
+    expect(normal.saved).toBe(1);
+
+    const jump = await refreshMarketRates(
+      market,
+      source([
+        q({ rateDate: "2035-03-04", rateMilli: 9_500_000 }),
+        q({ rateDate: "2035-03-04", pair: "EUR/VES", rateMilli: 1_030_000 }), // no history: saved
+      ]),
+    );
+    expect(jump.saved).toBe(1);
+    expect(jump.discarded).toEqual([
+      { quote: expect.objectContaining({ rateMilli: 9_500_000 }), previousMilli: 950_000 },
+    ]);
+    expect(await market.latestBetween("bcv", "USD/VES", "2035-03-01", "2035-03-10")).toMatchObject({
+      rateDate: "2035-03-03",
+      rateMilli: 950_000,
+    });
+  });
+
+  it("the threshold is configurable", async () => {
+    await refreshMarketRates(market, source([q({ rateDate: "2036-04-01", rateMilli: 1_000_000 })]));
+    const r = await refreshMarketRates(
+      market,
+      source([q({ rateDate: "2036-04-02", rateMilli: 1_100_000 })]),
+      5,
+    );
+    expect(r.discarded).toHaveLength(1);
   });
 });

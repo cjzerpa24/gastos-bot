@@ -31,6 +31,7 @@ export async function saveRate(
     if (
       await deps.expenses.fillRate(userId, e.id, {
         rateMilli,
+        rateSource: "exact",
         amountUsdCents: usd,
         amountVesCents: ves,
       })

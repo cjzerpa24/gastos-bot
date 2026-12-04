@@ -64,3 +64,19 @@ describe("percentChange", () => {
     expect(percentChange(10, 0)).toBeNull();
   });
 });
+
+describe("summarize: rate sources", () => {
+  it("counts BCV and own rates, never voided or unknown ones", () => {
+    const s = summarize([
+      row({ rateSource: "bcv" }),
+      row({ rateSource: "bcv" }),
+      row({ rateSource: "exact" }),
+      row({ rateSource: "recent" }),
+      row({ rateSource: "explicit" }),
+      row({ rateSource: "bcv", status: "Anulado" }),
+      row({ rateSource: null }),
+      row({}),
+    ]);
+    expect(s.rateSources).toEqual({ bcv: 2, own: 3 });
+  });
+});

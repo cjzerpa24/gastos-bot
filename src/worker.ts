@@ -2,7 +2,7 @@ import { webhookCallback, type Bot } from "grammy";
 import type { AppDeps } from "./app/deps";
 import type { MarketRateSource } from "./app/rates/market-rates";
 import type { BotContext } from "./bot/context";
-import type { Env } from "./env";
+import { readConfig, type Env } from "./env";
 import { marketSourceFromEnv } from "./infra/montosve";
 import { log } from "./log";
 import { handleApi } from "./miniapp/api";
@@ -116,7 +116,12 @@ export function createWorker(
     },
 
     async scheduled(controller: { cron: string }, env: Env): Promise<void> {
-      await runScheduled(controller.cron, makeDeps(env), getBot(env).api, makeMarketSource(env));
+      const config = readConfig(env);
+      await runScheduled(controller.cron, makeDeps(env), getBot(env).api, {
+        market: makeMarketSource(env),
+        adminTelegramId: config.adminTelegramId,
+        rateSuspiciousPct: config.rateSuspiciousPct,
+      });
     },
   };
 }

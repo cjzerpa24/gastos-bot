@@ -1,3 +1,4 @@
+import type { RateSource } from "./rates/resolve-rate";
 import type { Market, MarketPair, MarketQuote } from "../domain/market-rates";
 import type { CatalogKind, CustomItem } from "../domain/catalog";
 import type { ExpenseFilter } from "../domain/expense-filter";
@@ -136,10 +137,13 @@ export interface ExpenseRecord {
   status: "Pagado" | "Pendiente" | "Parcial" | "Anulado";
   note: string | null;
   createdAt: string;
+  /** Where the rate came from (PLAN 8.9); null without a rate or for older expenses. */
+  rateSource: RateSource | null;
 }
 
-export type NewExpense = Omit<ExpenseRecord, "id" | "number" | "createdAt"> & {
+export type NewExpense = Omit<ExpenseRecord, "id" | "number" | "createdAt" | "rateSource"> & {
   createdAt?: Date;
+  rateSource?: RateSource | null;
 };
 
 export interface ExpensesRepo {
@@ -168,6 +172,7 @@ export interface ExpensesRepo {
 
 export interface RateFill {
   rateMilli: number;
+  rateSource?: RateSource;
   amountUsdCents: number;
   amountVesCents: number;
 }
@@ -226,4 +231,50 @@ export interface BudgetsRepo {
   get(userId: number, category: string): Promise<BudgetRecord | null>;
   upsert(b: BudgetRecord): Promise<void>;
   delete(userId: number, category: string): Promise<boolean>;
+}
+
+export type JobStatus = "running" | "ok" | "error";
+
+export interface JobRunsRepo {
+  /**
+   * Marks a run as `running` unless it already finished `ok`.
+   * Returns false when it is already `ok` (the caller skips it).
+   */
+  start(job: string, runKey: string, now: Date): Promise<boolean>;
+  finish(job: string, runKey: string, status: JobStatus, now: Date, detail?: string): Promise<void>;
+  /** Marks an existing, unfinished-or-failed run as `running` again; false if absent or `ok`. */
+  resume(job: string, runKey: string, now: Date): Promise<boolean>;
+  /** Inserts an `ok` mark; false if it already existed (used for per-user marks and alerts). */
+  mark(job: string, runKey: string, now: Date): Promise<boolean>;
+  /** Inserts `ok` marks for these keys; returns the keys that were new (claimed by this call). */
+  markMany(job: string, runKeys: string[], now: Date): Promise<string[]>;
+  /** Statuses of the latest finished runs of these jobs, newest first. */
+  recentStatuses(jobs: string[], limit: number): Promise<JobStatus[]>;
+}
+
+/** Bulk reads for the crons: one query for all users instead of one per user (PLAN 8.3). */
+export interface ScheduledReadsRepo {
+  /** Users with an active session and no `monthly_report` mark for `month`, by user id. */
+  pendingMonthlyReports(
+    month: string,
+    now: Date,
+    limit: number,
+  ): Promise<{ userId: number; telegramUserId: number }[]>;
+  expensesForUsers(userIds: number[], start: string, end: string): Promise<ExpenseRecord[]>;
+  budgetsForUsers(userIds: number[]): Promise<BudgetRecord[]>;
+  /** Expenses without a rate with `from <= spent_on <= to`, oldest first, any user. */
+  missingRates(from: string, to: string, limit: number): Promise<ExpenseRecord[]>;
+  /** Own rates of these users with `from <= rate_date <= to`. */
+  ownRatesForUsers(userIds: number[], from: string, to: string): Promise<RateRecord[]>;
+  /** Fills the rate of expenses that still have none, in one statement; returns how many. */
+  fillRates(fills: (RateFill & { userId: number; id: number })[]): Promise<number>;
+  /** Telegram ids with an active session, the reminder on and no own rate for `today`. */
+  reminderTargets(today: string, now: Date, limit: number): Promise<number[]>;
+}
+
+export interface UsageCountersRepo {
+  /** Adds 1 to the user's counter of `kind` for `day` unless it reached `limit`; false then. */
+  tryIncrement(userId: number, kind: string, day: string, limit: number): Promise<boolean>;
+  /** Deletes counters of days before `day`. */
+  deleteBefore(day: string): Promise<number>;
 }

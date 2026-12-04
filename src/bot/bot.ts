@@ -25,6 +25,7 @@ import { menuCommand, menuText, registerMenuCallbacks } from "./commands/menu";
 import { handleNewExpenseStep, NEW_EXPENSE_FLOW } from "./flows/new-expense";
 import { handleRateInputStep, RATE_INPUT_FLOW } from "./flows/rate-input";
 import { registerCallbacks } from "./callbacks";
+import { registerWebLoginCallbacks } from "./web-login-notice";
 import { looksLikeExpense } from "../domain/parse-expense";
 import { categoriesCommand, methodsCommand } from "./commands/catalog";
 import { DRAFT_FLOW, handleDraftStep } from "./flows/expense-draft";
@@ -96,6 +97,8 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
     if (background) ctx.app.background = background;
     await next();
   });
+  // "🚫 No fui yo" on a web login notice: only removes access, so it needs no session.
+  registerWebLoginCallbacks(bot);
   bot.use(requireSession);
   // Taps on the reply-keyboard menu (they arrive as text) win over any flow in progress.
   bot.on("message:text", menuText);

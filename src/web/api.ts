@@ -6,6 +6,7 @@ import { completePasswordReset, requestPasswordReset } from "../app/auth/recover
 import { logoutEverywhere } from "../app/auth/session";
 import { redeemWebLoginLink } from "../app/auth/web-link";
 import { getWebSession, webLogin, webLogout } from "../app/auth/web-session";
+import { webLoginNotice } from "../bot/web-login-notice";
 import { budgetStatus, removeBudget, setBudget } from "../app/budgets/budgets";
 import { loadCatalog } from "../app/catalog/user-catalog";
 import type { AppDeps } from "../app/deps";
@@ -111,7 +112,24 @@ async function saveBudget(request: Request, deps: AppDeps, userId: number): Prom
   return json({ saved: name, amountCents: amount.value });
 }
 
-async function login(request: Request, deps: AppDeps): Promise<Response> {
+/** Tells the account owner on Telegram about a new web login (PLAN 8.8.1). Never throws. */
+async function noticeWebLogin(
+  request: Request,
+  deps: AppDeps,
+  notifier: Notifier,
+  userId: number,
+): Promise<void> {
+  try {
+    const user = await deps.users.findById(userId);
+    if (!user) return;
+    const n = webLoginNotice(deps.now(), request.headers.get("user-agent"));
+    await notifier.sendMessage(user.telegramUserId, n.text, { reply_markup: n.keyboard });
+  } catch (e) {
+    log.warn("web_login_notice_failed", { error: e });
+  }
+}
+
+async function login(request: Request, deps: AppDeps, notifier: Notifier): Promise<Response> {
   const body = await readJson(request);
   const rawId = typeof body?.identifier === "string" ? body.identifier : "";
   const password = typeof body?.password === "string" ? body.password : "";
@@ -126,6 +144,7 @@ async function login(request: Request, deps: AppDeps): Promise<Response> {
       ? fail(429, "Demasiados intentos, espera 15 minutos.")
       : fail(401, "Email/teléfono o clave incorrectos.");
   }
+  await noticeWebLogin(request, deps, notifier, r.value.userId);
   const maxAge = Math.floor((r.value.expiresAt.getTime() - deps.now().getTime()) / 1000);
   const res = json({ ok: true });
   res.headers.set("set-cookie", sessionCookie(r.value.token, maxAge));
@@ -136,7 +155,7 @@ async function login(request: Request, deps: AppDeps): Promise<Response> {
  * `POST /api/web/link-login` `{ token }`: the one-time dashboard link from the bot.
  * Replaces (and revokes) any session this browser already had.
  */
-async function linkLogin(request: Request, deps: AppDeps): Promise<Response> {
+async function linkLogin(request: Request, deps: AppDeps, notifier: Notifier): Promise<Response> {
   const body = await readJson(request);
   const token = typeof body?.token === "string" ? body.token : "";
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
@@ -147,6 +166,7 @@ async function linkLogin(request: Request, deps: AppDeps): Promise<Response> {
       : fail(401, LINK_EXPIRED);
   }
   await webLogout(deps, readCookie(request, SESSION_COOKIE));
+  await noticeWebLogin(request, deps, notifier, r.value.userId);
   const maxAge = Math.floor((r.value.expiresAt.getTime() - deps.now().getTime()) / 1000);
   const res = json({ ok: true });
   res.headers.set("set-cookie", sessionCookie(r.value.token, maxAge));
@@ -274,10 +294,10 @@ export async function handleWebApi(
         return fail(415, "Se espera JSON.");
       }
     }
-    if (route === "POST /api/web/login") return await login(request, deps);
+    if (route === "POST /api/web/login") return await login(request, deps, notifier);
     if (route === "POST /api/web/forgot") return await forgot(request, deps, notifier);
     if (route === "POST /api/web/reset") return await reset(request, deps, notifier);
-    if (route === "POST /api/web/link-login") return await linkLogin(request, deps);
+    if (route === "POST /api/web/link-login") return await linkLogin(request, deps, notifier);
 
     const token = readCookie(request, SESSION_COOKIE);
     if (route === "POST /api/web/logout") {

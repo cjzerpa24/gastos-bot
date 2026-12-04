@@ -3,7 +3,7 @@ import { err, ok, type Result } from "../../domain/result";
 import type { AuthDeps } from "./deps";
 import type { LoginError } from "./login";
 import { DUMMY_PASSWORD } from "./login";
-import { checkLock, idKey, recordAttempt } from "./rate-limit";
+import { checkLock, ipHourKey, ipHourlyLock, recordAttempt, webIdKey } from "./rate-limit";
 import { sessionExpiry } from "./session";
 
 /** Web dashboard sessions (PLAN Fase 7): cookie token, SHA-256 stored, independent from the bot. */
@@ -39,8 +39,11 @@ export async function webLogin(
   input: { identifier: Identifier; password: string; ip: string },
 ): Promise<Result<WebLogin, LoginError>> {
   const now = deps.now();
-  const keys = [ipKey(input.ip), idKey(input.identifier)];
-  const lock = await checkLock(deps.attempts, keys, now);
+  // Web-only keys: a web failure never locks the bot's /login (it checks `tg:` and `id:`).
+  const keys = [ipKey(input.ip), webIdKey(input.identifier)];
+  const lock =
+    (await checkLock(deps.attempts, keys, now)) ??
+    (await ipHourlyLock(deps.attempts, input.ip, now));
   if (lock) return err({ kind: "locked", until: lock });
 
   const user =
@@ -52,8 +55,10 @@ export async function webLogin(
     user?.password ?? { ...DUMMY_PASSWORD, iterations: deps.config.pbkdf2Iterations },
   );
   if (!user || !valid) {
-    await recordAttempt(deps.attempts, keys, false, now);
-    const lockedNow = await checkLock(deps.attempts, keys, now);
+    await recordAttempt(deps.attempts, [...keys, ipHourKey(input.ip)], false, now);
+    const lockedNow =
+      (await checkLock(deps.attempts, keys, now)) ??
+      (await ipHourlyLock(deps.attempts, input.ip, now));
     return err(lockedNow ? { kind: "locked", until: lockedNow } : { kind: "invalid_credentials" });
   }
 

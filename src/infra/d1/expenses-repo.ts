@@ -1,8 +1,9 @@
 import type { ExpenseRecord, ExpensesRepo, NewExpense, RateFill } from "../../app/ports";
+import type { RateSource } from "../../app/rates/resolve-rate";
 import type { ExpenseFilter } from "../../domain/expense-filter";
 import { toSqlTime } from "./sql-time";
 
-interface ExpenseRow {
+export interface ExpenseRow {
   id: number;
   user_seq: number;
   user_id: number;
@@ -18,9 +19,10 @@ interface ExpenseRow {
   status: ExpenseRecord["status"];
   note: string | null;
   created_at: string;
+  rate_source: RateSource | null;
 }
 
-const toRecord = (r: ExpenseRow): ExpenseRecord => ({
+export const toRecord = (r: ExpenseRow): ExpenseRecord => ({
   id: r.id,
   number: r.user_seq,
   userId: r.user_id,
@@ -36,6 +38,7 @@ const toRecord = (r: ExpenseRow): ExpenseRecord => ({
   status: r.status,
   note: r.note,
   createdAt: r.created_at,
+  rateSource: r.rate_source ?? null,
 });
 
 export class D1ExpensesRepo implements ExpensesRepo {
@@ -50,9 +53,9 @@ export class D1ExpensesRepo implements ExpensesRepo {
       .prepare(
         `INSERT INTO expenses (user_id, spent_on, description, category, currency, amount_cents,
            rate_milli, amount_usd_cents, amount_ves_cents, payment_method, status, note, created_at,
-           user_seq)
+           user_seq, rate_source)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, COALESCE(?13, datetime('now')),
-           (SELECT expense_seq FROM users WHERE id = ?1))
+           (SELECT expense_seq FROM users WHERE id = ?1), ?14)
          RETURNING *`,
       )
       .bind(
@@ -69,6 +72,7 @@ export class D1ExpensesRepo implements ExpensesRepo {
         e.status,
         e.note,
         e.createdAt ? toSqlTime(e.createdAt) : null,
+        e.rateMilli === null ? null : (e.rateSource ?? null),
       );
     const [, inserted] = await this.db.batch<ExpenseRow>([bump, insert]);
     const row = inserted?.results[0];
@@ -183,10 +187,18 @@ export class D1ExpensesRepo implements ExpensesRepo {
   async fillRate(userId: number, id: number, fill: RateFill): Promise<boolean> {
     const res = await this.db
       .prepare(
-        `UPDATE expenses SET rate_milli = ?3, amount_usd_cents = ?4, amount_ves_cents = ?5
+        `UPDATE expenses SET rate_milli = ?3, amount_usd_cents = ?4, amount_ves_cents = ?5,
+           rate_source = ?6
          WHERE user_id = ?1 AND id = ?2 AND rate_milli IS NULL`,
       )
-      .bind(userId, id, fill.rateMilli, fill.amountUsdCents, fill.amountVesCents)
+      .bind(
+        userId,
+        id,
+        fill.rateMilli,
+        fill.amountUsdCents,
+        fill.amountVesCents,
+        fill.rateSource ?? null,
+      )
       .run();
     return res.meta.changes > 0;
   }

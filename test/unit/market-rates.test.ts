@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatEurUsd, parseMontosveRates, type MarketQuote } from "../../src/domain/market-rates";
+import {
+  formatEurUsd,
+  isSuspiciousRate,
+  parseMontosveRates,
+  type MarketQuote,
+} from "../../src/domain/market-rates";
 import sample from "../fixtures/montosve-rates.json";
 
 describe("parseMontosveRates", () => {
@@ -76,5 +81,15 @@ describe("formatEurUsd", () => {
     expect(formatEurUsd(1014664, 934295)).toBe("1,0860");
     expect(formatEurUsd(1000000, 1000000)).toBe("1,0000");
     expect(formatEurUsd(500000, 1000000)).toBe("0,5000");
+  });
+});
+
+describe("isSuspiciousRate", () => {
+  it("flags moves larger than the threshold, either way", () => {
+    expect(isSuspiciousRate(1_000_000, 1_250_000, 25)).toBe(false);
+    expect(isSuspiciousRate(1_000_000, 1_250_001, 25)).toBe(true);
+    expect(isSuspiciousRate(1_000_000, 750_000, 25)).toBe(false);
+    expect(isSuspiciousRate(1_000_000, 100_000, 25)).toBe(true);
+    expect(isSuspiciousRate(934_295, 9_342_950, 25)).toBe(true);
   });
 });

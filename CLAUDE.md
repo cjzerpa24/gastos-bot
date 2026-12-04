@@ -117,6 +117,16 @@ no de D1 directamente. `bot` solo traduce Telegram <-> casos de uso.
 8. **Mini App (Fase 5):** validar la firma HMAC de `initData` y `auth_date` < 24 h, y además exigir
    sesión activa del `telegram_user_id`.
 
+## Reglas de operación
+
+1. Todo trabajo de cron es **idempotente** y queda registrado en `job_runs`: correrlo dos veces
+   no duplica envíos ni datos.
+2. Ninguna invocación (request o cron) puede depender de una consulta o un `fetch` **por usuario sin
+   cota**: se agrega por SQL, se procesa por lotes y se respetan **50 consultas D1 y 50 subrequests**
+   por invocación (y 10 ms de CPU en el plan gratis).
+3. Las fechas de recurrencia se calculan en `America/Caracas`, con tests de fin de mes y de años
+   bisiestos.
+
 ## Flujo de trabajo
 
 1. Lee `docs/PLAN.md`. Toma la primera tarea `[ ]` de la fase en curso.
