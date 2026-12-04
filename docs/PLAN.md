@@ -669,16 +669,16 @@ ALTER TABLE expenses ADD COLUMN recurring_id INTEGER;  -- sin FK: el gasto sobre
 
 **9.2 Tareas**
 
-- [ ] 9.2.1 Migración del 9.1.
-- [ ] 9.2.2 `src/domain/recurrence.ts` (puro): `occurrencesBetween(rule, from, to)` y `nextOccurrence(rule, after)`. Tests: días 29, 30 y 31; febrero en año bisiesto y no bisiesto; quincenal con "último"; semanal; anual del 29/02; `start_date` y `end_date`; pausadas; alcance de 31 días.
-- [ ] 9.2.3 Repos D1 y casos de uso (`src/app/recurring/`): crear, editar, pausar, reanudar, eliminar (los gastos ya generados se conservan), listar, pagar, cambiar el monto, elegir otra fecha y omitir una ocurrencia. Tests de aislamiento entre usuarios y del límite por usuario.
+- [x] 9.2.1 Migración del 9.1.
+- [x] 9.2.2 `src/domain/recurrence.ts` (puro): `occurrencesBetween(rule, from, to)` y `nextOccurrence(rule, after)`. Tests: días 29, 30 y 31; febrero en año bisiesto y no bisiesto; quincenal con "último"; semanal; anual del 29/02; `start_date` y `end_date`; pausadas; alcance de 31 días.
+- [x] 9.2.3 Repos D1 y casos de uso (`src/app/recurring/`): crear, editar, pausar, reanudar, eliminar (los gastos ya generados se conservan), listar, pagar, cambiar el monto, elegir otra fecha y omitir una ocurrencia. Tests de aislamiento entre usuarios y del límite por usuario.
 - [ ] 9.2.4 Trabajo `recurring` en el despachador de las 09:00 (8.2.2), después de tasas y backfill:
   1. una consulta con las plantillas activas que tienen fechas por generar;
   2. `INSERT … ON CONFLICT DO NOTHING` por lotes con `DB.batch`;
   3. ocurrencias `auto` → `registerExpense` + aviso;
   4. avisos de `confirm`, avisos previos y recordatorio a los 3 días.
   Respeta el presupuesto de 8.3 (≤ 45 consultas, ≤ 40 envíos); lo que no alcance queda para la siguiente ejecución. Idempotente con `job_runs`.
-- [ ] 9.2.5 `/borrar` de un gasto con ocurrencia → la ocurrencia vuelve a `pending`. Con test.
+- [x] 9.2.5 `/borrar` de un gasto con ocurrencia → la ocurrencia vuelve a `pending`. Con test.
 - [ ] 9.2.6 Bot:
   - `/recurrente`: asistente con botones: descripción → monto y moneda, o "Variable" → categoría → método → frecuencia (Mensual · Quincenal · Semanal · Anual) → día(s) → modo (Pedir confirmación · Registrar solo) → aviso previo → resumen y ✅ Guardar.
   - Versión de una línea, que reutiliza el parser de `/g` (monto, moneda, categoría y método sin `#`/`@`) con estos tokens extra: `mensual | quincenal | semanal | anual`, `dia=5`, `dias=15,ultimo`, `dia=lunes`, `fecha=15/01`, `auto`, `aviso=1`, `desde=`, `hasta=`. Ejemplo: `/recurrente 20 usd internet zelle mensual dia=5`.
