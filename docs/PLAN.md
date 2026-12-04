@@ -553,9 +553,9 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 **8.7 Respaldos (H8)**
 
 - [ ] 8.7.1 👤 Generar un par de claves con `age-keygen`, guardar la privada fuera del repo y cargar la pública como secreto de GitHub `BACKUP_AGE_PUBLIC_KEY`.
-- [ ] 8.7.2 Workflow `backup.yml`: semanal (domingo 06:00 UTC) y manual (`workflow_dispatch`). `wrangler d1 export gastos --remote --output backup.sql` → `gzip` → cifrado con `age` → artifact con retención de 90 días. **Nunca subir el SQL sin cifrar.**
-- [ ] 8.7.3 `deploy.yml`: antes de "Apply D1 migrations", el mismo respaldo cifrado (solo si hay migraciones nuevas: comparar con `wrangler d1 migrations list --remote`).
-- [ ] 8.7.4 `docs/RUNBOOK.md`: descargar el artifact, descifrar, restaurar en una D1 local y en una base remota nueva, y apuntar `wrangler.jsonc` a ella.
+- [x] 8.7.2 Workflow `backup.yml`: semanal (domingo 06:00 UTC) y manual (`workflow_dispatch`). `wrangler d1 export gastos --remote --output backup.sql` → `gzip` → cifrado con `age` → artifact con retención de 90 días. **Nunca subir el SQL sin cifrar.**
+- [x] 8.7.3 `deploy.yml`: antes de "Apply D1 migrations", el mismo respaldo cifrado (solo si hay migraciones nuevas: comparar con `wrangler d1 migrations list --remote`).
+- [x] 8.7.4 `docs/RUNBOOK.md`: descargar el artifact, descifrar, restaurar en una D1 local y en una base remota nueva, y apuntar `wrangler.jsonc` a ella.
 - [ ] 8.7.5 ⚠️ Prueba de restauración en local con un respaldo real y comparación de conteos por tabla. Anotar la fecha en el RUNBOOK.
 
 **8.8 Avisos de cuenta y cabeceras (H6, H7)**

@@ -29,6 +29,32 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Encrypted backup before applying new migrations (PLAN 8.7.3).
+      - name: Check for pending migrations
+        id: pending
+        run: |
+          out="$(npx wrangler d1 migrations list gastos --remote)"
+          echo "$out"
+          if grep -q "No migrations to apply" <<<"$out"; then
+            echo "pending=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Backup before migrating
+        if: steps.pending.outputs.pending == 'true'
+        env:
+          BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y age
+          scripts/backup-d1.sh
+      - name: Upload backup
+        if: steps.pending.outputs.pending == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: d1-backup-pre-migration-${{ github.run_id }}
+          path: backup/*.age
+          if-no-files-found: error
+          retention-days: 90
       - name: Apply D1 migrations
         run: npx wrangler d1 migrations apply gastos --remote
       - name: Deploy Worker
