@@ -102,6 +102,7 @@
         .forEach((p) => (p.hidden = p.id !== `tab-${btn.dataset.tab}`));
       showBanner("");
       if (btn.dataset.tab === "summary") loadSummary();
+      if (btn.dataset.tab === "recurring") loadRecurring();
       if (btn.dataset.tab === "list") loadList();
     });
   });
@@ -224,6 +225,7 @@
       if (!s.count)
         return box.replaceChildren(
           el("p", { className: "muted", textContent: `Sin gastos en ${r.label}.` }),
+          ...recurringLines(r),
         );
       const change =
         r.changePct === null
@@ -248,6 +250,7 @@
         );
       }
       nodes.push(el("p", { className: "muted", textContent: "Anulados excluidos." }));
+      nodes.push(...recurringLines(r));
       box.replaceChildren(...nodes);
     } catch (e) {
       box.replaceChildren();
@@ -278,6 +281,109 @@
       );
     } catch (e) {
       ul.replaceChildren();
+      showBanner(`❌ ${e.message}`, true);
+    }
+  }
+
+  // ---------- recurring (PLAN 9.2.7 and 9.2.9)
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  /** "🔁 Recurrentes del mes: …" and the projection, as in the bot's /resumen. */
+  function recurringLines(r) {
+    const m = r.recurring;
+    if (!m) return [];
+    const ap = m.approx ? "≈" : "";
+    const parts = [
+      m.paid ? plural(m.paid, "pagado", "pagados") : "",
+      m.pending ? plural(m.pending, "pendiente", "pendientes") : "",
+      m.skipped ? plural(m.skipped, "omitido", "omitidos") : "",
+    ].filter(Boolean);
+    const out = [
+      el("p", {
+        className: "muted",
+        textContent: `🔁 Recurrentes del mes: ${m.count} · ${ap}${fmtUsd(m.totalUsdCents)} — ${parts.join(" · ")}`,
+      }),
+    ];
+    const p = r.projection;
+    if (p) {
+      out.push(
+        el("p", {
+          textContent: `📈 Gastado ${fmtUsd(p.spentUsdCents)} + por pagar ${ap}${fmtUsd(p.toPayUsdCents)} = proyectado ${ap}${fmtUsd(p.projectedUsdCents)}`,
+        }),
+      );
+    }
+    return out;
+  }
+
+  const amountText = (t) =>
+    t.amountCents === null ? "monto variable" : fmtMoney(t.amountCents, t.currency);
+  function dueText(date, today) {
+    if (date === today) return "vence hoy";
+    return date > today ? `vence el ${fmtDate(date)}` : `venció el ${fmtDate(date)}`;
+  }
+
+  function pendingItem(occ, today) {
+    const t = occ.template;
+    const variable = t.amountCents === null;
+    const input = variable
+      ? el("input", { inputMode: "decimal", placeholder: "Monto", className: "rec-amount" })
+      : null;
+    const pay = el("button", { type: "button", className: "rec-pay", textContent: "✅ Pagado" });
+    pay.addEventListener("click", async () => {
+      const body = { occurrenceId: occ.id };
+      if (input) {
+        if (!input.value.trim()) return input.focus();
+        body.amount = input.value;
+      }
+      pay.disabled = true;
+      try {
+        const r = await api("/api/recurring/pay", { method: "POST", body: JSON.stringify(body) });
+        const e = r.expense;
+        showBanner(
+          `✅ Gasto #${e.number} registrado: ${e.description} · ${fmtMoney(e.amountCents, e.currency)}` +
+            (r.budgetAlert ? `\n${r.budgetAlert}` : ""),
+        );
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
+        await loadRecurring(true);
+      } catch (err) {
+        pay.disabled = false;
+        showBanner(`❌ ${err.message}`, true);
+      }
+    });
+    return el("li", {}, [
+      el("span", { textContent: t.description }),
+      el("span", { className: "amount", textContent: amountText(t) }),
+      el("span", { className: "meta", textContent: dueText(occ.dueDate, today) }),
+      el("span", { className: "rec-actions" }, input ? [input, pay] : [pay]),
+    ]);
+  }
+
+  async function loadRecurring(keepBanner) {
+    const pending = $("#rec-pending");
+    const upcoming = $("#rec-upcoming");
+    if (!keepBanner) showBanner("");
+    pending.replaceChildren(el("li", { className: "muted", textContent: "Cargando…" }));
+    upcoming.replaceChildren();
+    try {
+      const r = await api("/api/recurring");
+      pending.replaceChildren(
+        ...(r.pending.length
+          ? r.pending.map((o) => pendingItem(o, r.today))
+          : [el("li", { className: "muted", textContent: "Nada pendiente. 🎉" })]),
+      );
+      upcoming.replaceChildren(
+        ...(r.upcoming.length
+          ? r.upcoming.map((u) =>
+              el("li", {}, [
+                el("span", { textContent: u.description }),
+                el("span", { className: "amount", textContent: amountText(u) }),
+                el("span", { className: "meta", textContent: dueText(u.dueDate, r.today) }),
+              ]),
+            )
+          : [el("li", { className: "muted", textContent: "Nada en los próximos 7 días." })]),
+      );
+    } catch (e) {
+      pending.replaceChildren();
       showBanner(`❌ ${e.message}`, true);
     }
   }

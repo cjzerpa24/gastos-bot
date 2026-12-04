@@ -691,7 +691,7 @@ ALTER TABLE expenses ADD COLUMN recurring_id INTEGER;  -- sin FK: el gasto sobre
   - Entrada 🔁 Recurrentes en ⚙️ Más. `callback_data` corto.
 - [x] 9.2.7 Resumen (`/resumen`, el mensual automático y la web): sección "🔁 Recurrentes del mes: 5 · $120.00 — 3 pagados · 1 pendiente · 1 omitido" y **proyección**: "Gastado $800 + por pagar $150 = proyectado $950". Los montos variables usan el último pago de esa plantilla, marcados "≈".
 - [x] 9.2.8 Web: sección "Recurrentes" en la pestaña Gastos (tabla, crear, editar, pausar, eliminar) y tarjeta "Próximos pagos (7 días) / Pendientes de confirmar" en el Dashboard, con acción ✅ Pagado. Endpoints `/api/web/recurring*` con la protección CSRF existente. Textos en ES y EN (`public/web/i18n.js`).
-- [ ] 9.2.9 Mini App: lista de próximos pagos con ✅ Pagado (sin edición).
+- [x] 9.2.9 Mini App: lista de próximos pagos con ✅ Pagado (sin edición).
 - [ ] 9.2.10 CSV: columna `Recurrente` (descripción de la plantilla, o vacío) al final, después de `Fuente tasa`.
 - [x] 9.2.11 Aviso al crear una plantilla cuyo monto mensual equivalente supere por sí solo el 80 % del presupuesto de su categoría.
 - [ ] 9.2.12 Actualizar `docs/USE_CASES.md` (nueva sección "Gastos recurrentes"), README y la ayuda del bot (`/ayuda`).

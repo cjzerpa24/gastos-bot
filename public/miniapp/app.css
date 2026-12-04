@@ -230,3 +230,34 @@ select:focus {
   align-items: center;
   gap: 8px;
 }
+
+/* ---------- recurring (PLAN 9.2.9) */
+#tab-recurring h3 {
+  margin: 16px 0 8px;
+  font-size: 15px;
+}
+
+.rec-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.rec-actions input {
+  flex: 1;
+  min-width: 0;
+}
+
+.rec-pay {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--button);
+  color: var(--button-text);
+  font: inherit;
+}
+
+.rec-pay:disabled {
+  opacity: 0.6;
+}
