@@ -25,7 +25,7 @@ async function runModel(ai: Ai, model: string, input: unknown): Promise<{ respon
   try {
     // The model comes from config, so the binding's per-model typing cannot apply.
     const run = ai.run.bind(ai) as unknown as (m: string, i: unknown) => Promise<unknown>;
-    return ((await run(model, input)) ?? {});
+    return (await run(model, input)) ?? {};
   } catch (e) {
     const kind = classifyOcrError(e instanceof Error ? e.message : String(e));
     if (kind !== "other") throw new OcrUnavailableError(kind);

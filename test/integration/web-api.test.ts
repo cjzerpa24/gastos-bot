@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { msgWebLink } from "../../src/bot/commands/app";
 import { MN } from "../../src/bot/menu";
+import { msgWebLogin, WEB_LOGIN_NOT_ME } from "../../src/bot/web-login-notice";
 import { makeHarness, registerViaBot, type ApiCall, type Harness } from "../bot-harness";
 import { nextTgId } from "../helpers";
 
@@ -597,5 +598,78 @@ describe("dashboard link from the bot (/web)", () => {
       (await c.call("/api/web/link-login", { body: { token: "A".repeat(43) }, origin: null }))
         .status,
     ).toBe(403);
+  });
+});
+
+describe("web login notice (PLAN 8.8.1)", () => {
+  const noticesTo = (calls: ApiCall[], tg: number) =>
+    calls.filter(
+      (c) =>
+        c.method === "sendMessage" &&
+        c.payload.chat_id === tg &&
+        String(c.payload.text).startsWith("🖥 Nuevo inicio de sesión en la web"),
+    );
+
+  it("tells the owner on Telegram, with the time and the browser", async () => {
+    const { h, tg, email } = await setup();
+    const start = h.calls.length;
+    const res = await h.worker.fetch(
+      new Request(`${ORIGIN}/api/web/login`, {
+        method: "POST",
+        headers: {
+          origin: ORIGIN,
+          "content-type": "application/json",
+          "cf-connecting-ip": "203.0.113.70",
+          "user-agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+        },
+        body: JSON.stringify({ identifier: email, password: "Gastos2026" }),
+      }),
+      env,
+    );
+    expect(res.status).toBe(200);
+    const [notice] = noticesTo(h.calls.slice(start), tg);
+    expect(notice?.payload.text).toBe(
+      "🖥 Nuevo inicio de sesión en la web (15/12 11:00, Chrome en Windows).\nSi no fuiste tú, toca el botón.",
+    );
+    const kb = notice?.payload.reply_markup as { inline_keyboard: { callback_data?: string }[][] };
+    expect(kb.inline_keyboard.flat().map((b) => b.callback_data)).toEqual([WEB_LOGIN_NOT_ME]);
+  });
+
+  it("failed logins send nothing; the bot link login also notifies", async () => {
+    const { h, tg, email } = await setup();
+    const start = h.calls.length;
+    await client(h, "203.0.113.71").call("/api/web/login", {
+      body: { identifier: email, password: "Wrong12345" },
+    });
+    expect(noticesTo(h.calls.slice(start), tg)).toHaveLength(0);
+
+    const token = /#login=(.+)$/.exec(dashboardUrl((await h.text(tg, "/web")).calls))?.[1] ?? "";
+    const mid = h.calls.length;
+    expect((await client(h).call("/api/web/link-login", { body: { token } })).status).toBe(200);
+    expect(noticesTo(h.calls.slice(mid), tg)).toHaveLength(1);
+  });
+
+  it("“No fui yo” closes every web session, keeps the bot session and works when logged out", async () => {
+    const { h, tg, c } = await loggedIn();
+    const second = client(h, "203.0.113.72");
+    await second.call("/api/web/login", {
+      body: { identifier: `user${String(tg)}@example.com`, password: "Gastos2026" },
+    });
+    const r = await h.callback(tg, WEB_LOGIN_NOT_ME);
+    expect(r.replies[0]).toBe(msgWebLogin.notMe);
+    expect((await c.call("/api/web/me")).status).toBe(401);
+    expect((await second.call("/api/web/me")).status).toBe(401);
+    expect((await h.text(tg, "/tasa")).replies[0]).not.toContain("Inicia sesión");
+
+    // Logged out of the bot: the button still works.
+    const again = await loggedIn();
+    await again.h.text(again.tg, "/logout");
+    const r2 = await again.h.callback(again.tg, WEB_LOGIN_NOT_ME);
+    expect(r2.replies[0]).toBe(msgWebLogin.notMe);
+    expect((await again.c.call("/api/web/me")).status).toBe(401);
+
+    // A Telegram user without an account.
+    expect((await h.callback(nextTgId(), WEB_LOGIN_NOT_ME)).replies[0]).toBe(msgWebLogin.noAccount);
   });
 });

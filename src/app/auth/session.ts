@@ -64,3 +64,19 @@ export async function logoutEverywhere(
   await deps.webSessions.revokeAllForUser(user.id, now);
   await deps.webLoginLinks.revokeAllForUser(user.id, now);
 }
+
+/**
+ * "🚫 No fui yo" on a web login notice (PLAN 8.8.1): closes every web session and dashboard
+ * link of the account linked to this Telegram user. Bot sessions are kept. False without account.
+ */
+export async function revokeWebAccess(
+  deps: Pick<AuthDeps, "users" | "webSessions" | "webLoginLinks" | "now">,
+  telegramUserId: number,
+): Promise<boolean> {
+  const user = await deps.users.findByTelegramId(telegramUserId);
+  if (!user) return false;
+  const now = deps.now();
+  await deps.webSessions.revokeAllForUser(user.id, now);
+  await deps.webLoginLinks.revokeAllForUser(user.id, now);
+  return true;
+}

@@ -60,6 +60,7 @@
 - 2026-12-04 — Resumen mensual por lotes (8.3). La marca `monthly_report/YYYY-MM:<user_id>` se escribe **antes** de enviar, en una sola consulta para todo el lote (en lugar de una por envío, que gastaría 40 consultas). Así, una invocación que se corte a mitad nunca repite un resumen; a cambio, en ese caso raro algún usuario se queda sin él (preferible a duplicar). Los envíos de una invocación se comparten entre trabajos (`SENDS_PER_INVOCATION = 44`, dejando lugar a MontosVE y a los avisos): el día 2 con muchos usuarios, los resúmenes pendientes pueden dejar menos de 40 recordatorios.
 - 2026-12-04 — Backfill tras la descarga (8.4): en lugar de `DB.batch` con 20 `UPDATE`, un solo `UPDATE … CASE id …` (4 valores por gasto, ≤ 100 parámetros), porque cada sentencia de un lote cuenta para el tope de 50 consultas. Lectura: los gastos sin tasa de los últimos `MARKET_LOOKBACK_DAYS` días (de todos los usuarios, los más viejos primero), las tasas propias de sus dueños y la BCV del período: 4 consultas en total. La precedencia es la de `resolveRate` (`pickRate`): tasa propia del día > BCV vigente > tasa propia de los 3 días previos.
 - 2026-12-04 — OCR (8.6). El límite por usuario (`usage_counters`, migración `0012`) se descuenta **antes** de leer, así que una lectura fallida también cuenta (evita reintentos en bucle que gasten Neurons). Los errores de Workers AI se clasifican por el texto del error (`src/domain/ocr-error.ts`): cuota diaria (código 3036 o "neurons") y modelo restringido (403, 5035 o 5016); un límite por minuto no cuenta como cuota diaria. El aviso al admin usa la misma marca diaria de `job_runs` que el despachador (`alert:ocr_quota`, `alert:ocr_restricted`). La limpieza diaria borra contadores de más de 7 días.
+- 2026-12-04 — Aviso de inicio de sesión web (8.8.1): se envía tras cada login web exitoso (con clave o con el enlace del bot), no tras un cambio de clave. El botón «🚫 No fui yo» (`wl:no`) se atiende **antes** del middleware de sesión: funciona aunque el dueño no tenga sesión en el bot, porque solo quita acceso (revoca las sesiones web y los enlaces al dashboard de la cuenta de ese Telegram; la sesión del bot se mantiene) y sugiere `/clave` o `/recuperar`. El navegador se describe a partir del `User-Agent` ("Chrome en Windows"); no se guarda ni se muestra la IP.
 
 ---
 
@@ -560,9 +561,9 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 **8.8 Avisos de cuenta y cabeceras (H6, H7)**
 
-- [ ] 8.8.1 Aviso por Telegram en cada inicio de sesión web (con clave o con enlace del bot): "🖥 Nuevo inicio de sesión en la web (dd/mm hh:mm, navegador aproximado)", con el botón "🚫 No fui yo", que revoca todas las sesiones web y sugiere `/clave`.
-- [ ] 8.8.2 `public/_headers` para `/miniapp/*`: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` y una CSP que permita el script de `https://telegram.org` y `frame-ancestors https://web.telegram.org`. ⚠️ 👤 Probar la Mini App en el móvil, en Telegram Desktop y en Telegram Web antes de cerrar la tarea; si algo falla, revertir la CSP y dejar solo las otras dos cabeceras.
-- [ ] 8.8.3 Tests del aviso y del botón "No fui yo".
+- [x] 8.8.1 Aviso por Telegram en cada inicio de sesión web (con clave o con enlace del bot): "🖥 Nuevo inicio de sesión en la web (dd/mm hh:mm, navegador aproximado)", con el botón "🚫 No fui yo", que revoca todas las sesiones web y sugiere `/clave`.
+- [ ] 8.8.2 `public/_headers` para `/miniapp/*`: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` y una CSP que permita el script de `https://telegram.org` y `frame-ancestors https://web.telegram.org`. ⚠️ 👤 Probar la Mini App en el móvil, en Telegram Desktop y en Telegram Web antes de cerrar la tarea; si algo falla, revertir la CSP y dejar solo las otras dos cabeceras. _(Cabeceras agregadas en `public/_headers` y verificadas con `wrangler dev`; falta la prueba manual en los tres clientes.)_
+- [x] 8.8.3 Tests del aviso y del botón "No fui yo".
 
 **8.9 Trazabilidad de la tasa (S3)**
 
