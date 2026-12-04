@@ -304,6 +304,98 @@ export class D1RecurringRepo implements RecurringRepo {
     return results.reduce((n, r) => n + r.meta.changes, 0);
   }
 
+  async deletePendingAfter(userId: number, id: number, date: string): Promise<number> {
+    const res = await this.db
+      .prepare(
+        `DELETE FROM recurring_occurrences
+         WHERE user_id = ?1 AND recurring_id = ?2 AND status = 'pending' AND due_date > ?3`,
+      )
+      .bind(userId, id, date)
+      .run();
+    return res.meta.changes;
+  }
+
+  async templatesToGenerate(from: string, horizon: string, limit: number) {
+    const { results } = await this.db
+      .prepare(
+        `SELECT r.* FROM recurring_expenses r
+         WHERE r.paused = 0 AND r.start_date <= ?2 AND (r.end_date IS NULL OR r.end_date >= ?1)
+           AND COALESCE((SELECT MAX(o.due_date) FROM recurring_occurrences o
+                         WHERE o.recurring_id = r.id), '') < ?2
+         ORDER BY r.id LIMIT ?3`,
+      )
+      .bind(from, horizon, limit)
+      .all<RecurringRow>();
+    return results.map(toRecurring);
+  }
+
+  async dueAutoOccurrences(today: string, limit: number) {
+    const { results } = await this.db
+      .prepare(
+        `SELECT ${OCC_JOIN_COLUMNS}, u.telegram_user_id AS tg FROM recurring_occurrences o
+         JOIN recurring_expenses r ON r.id = o.recurring_id
+         JOIN users u ON u.id = o.user_id
+         WHERE o.status = 'pending' AND r.mode = 'auto' AND o.due_date <= ?1
+           AND o.followup_at IS NULL
+         ORDER BY o.due_date, o.id LIMIT ?2`,
+      )
+      .bind(today, limit)
+      .all<JoinedRow & { tg: number }>();
+    return results.map((r) => ({ ...fromJoined(r), telegramUserId: r.tg }));
+  }
+
+  async noticeCandidates(today: string, followupBefore: string, now: Date, limit: number) {
+    const { results } = await this.db
+      .prepare(
+        `SELECT ${OCC_JOIN_COLUMNS}, u.telegram_user_id AS tg,
+           CASE WHEN o.reminded_at IS NULL THEN 'notice' ELSE 'followup' END AS kind
+         FROM recurring_occurrences o
+         JOIN recurring_expenses r ON r.id = o.recurring_id
+         JOIN users u ON u.id = o.user_id
+         WHERE o.status = 'pending'
+           AND EXISTS (SELECT 1 FROM sessions s WHERE s.user_id = o.user_id
+                         AND s.revoked_at IS NULL AND s.expires_at > ?3)
+           AND (
+             (o.reminded_at IS NULL AND date(o.due_date, '-' || r.remind_days_before || ' days') <= ?1
+               AND (r.mode = 'confirm' OR o.due_date > ?1))
+             OR (o.reminded_at IS NOT NULL AND o.followup_at IS NULL AND r.mode = 'confirm'
+               AND o.due_date <= ?2)
+           )
+         ORDER BY o.due_date, o.id LIMIT ?4`,
+      )
+      .bind(today, followupBefore, toSqlTime(now), limit)
+      .all<JoinedRow & { tg: number; kind: "notice" | "followup" }>();
+    return results.map((r) => ({ ...fromJoined(r), kind: r.kind, telegramUserId: r.tg }));
+  }
+
+  async markNotified(ids: number[], now: Date): Promise<void> {
+    if (ids.length === 0) return;
+    const marks = ids
+      .slice(0, 95)
+      .map((_, i) => `?${String(i + 2)}`)
+      .join(", ");
+    // SET expressions see the old row: a first notice sets reminded_at, a second the follow-up.
+    await this.db
+      .prepare(
+        `UPDATE recurring_occurrences SET
+           followup_at = CASE WHEN reminded_at IS NULL THEN followup_at ELSE ?1 END,
+           reminded_at = COALESCE(reminded_at, ?1)
+         WHERE id IN (${marks})`,
+      )
+      .bind(toSqlTime(now), ...ids.slice(0, 95))
+      .run();
+  }
+
+  async markAutoFailed(id: number, now: Date): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE recurring_occurrences SET reminded_at = COALESCE(reminded_at, ?2), followup_at = ?2
+         WHERE id = ?1`,
+      )
+      .bind(id, toSqlTime(now))
+      .run();
+  }
+
   async lastPaidAmounts(userId: number, recurringIds: number[]): Promise<Map<number, number>> {
     const out = new Map<number, number>();
     if (recurringIds.length === 0) return out;

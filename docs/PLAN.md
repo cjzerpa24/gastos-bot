@@ -69,6 +69,7 @@
 - 2026-12-04 — Fuente de la tasa (8.9, migración `0013`). `rate_source` ∈ {`explicit`, `exact`, `bcv`, `recent`}; un gasto sin tasa no guarda fuente. CSV: columna final "Fuente tasa" con "BCV", "Propia del día", "Propia de un día anterior", "Indicada al registrar", "Anterior" (gastos previos a la migración) o vacío (sin tasa). Web: la fuente aparece al pasar el cursor sobre el monto en USD de la tabla. `/resumen` y el resumen mensual muestran "💱 Tasas usadas: N BCV · M propias" solo si el mes mezcla ambas (las de `t=` cuentan como propias).
 
 ---
+- 2026-12-04 — Fase 9, cron de recurrentes: un pago `auto` cuesta ~11 consultas D1, así que el trabajo `recurring` mide las consultas de la invocación (`infra/d1/query-counter.ts`, envuelve `env.DB` en `scheduled`) y paga solo los que caben en el tope de 45 (máx. 2 por corrida); lo demás sigue a las 17:30 y los días siguientes, con `spent_on` = fecha de vencimiento. A las 09:00 corre después de los resúmenes mensuales y antes del recordatorio de tasa (los vencimientos tienen prioridad en los envíos); a las 17:30 corre al final. La limpieza (`cleanup`) pasa a correr solo a las 17:30 para que la corrida de las 09:00 quepa en el presupuesto.
 
 ## 1. Objetivo y alcance
 
@@ -385,8 +386,8 @@ Por método
 
 Cron en `wrangler.jsonc`:
 - `"0 12 1 * *"`: resumen del mes anterior (08:00 en Caracas) a usuarios con sesión activa, por lotes (8.3).
-- `"0 13 * * *"`: tasas del mercado (6.2) → backfill (8.4) → resúmenes mensuales pendientes → recordatorio "¿Tasa de hoy?" si el usuario no la cargó y no hay tasa BCV vigente (desactivable con `/recordatorio off`) → limpieza.
-- `"30 21 * * *"`: tasas del mercado (17:30 en Caracas, después de que el BCV publica la del día hábil siguiente) → backfill → reintento de resúmenes y limpieza que quedaron en error.
+- `"0 13 * * *"`: tasas del mercado (6.2) → backfill (8.4) → resúmenes mensuales pendientes → recordatorio "¿Tasa de hoy?" si el usuario no la cargó y no hay tasa BCV vigente (desactivable con `/recordatorio off`). Con la Fase 9, los recurrentes van antes del recordatorio (Decisiones 2026-12-04).
+- `"30 21 * * *"`: tasas del mercado (17:30 en Caracas, después de que el BCV publica la del día hábil siguiente) → backfill → reintento de resúmenes que quedaron en error → limpieza → continuación de recurrentes.
 - Cada trabajo queda en `job_runs` y no se repite en el mismo día (o mes) (8.2).
 
 ---
@@ -528,8 +529,8 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 - [x] 8.2.1 Migración: `job_runs(job TEXT, run_key TEXT, status TEXT CHECK (status IN ('running','ok','error')), started_at, finished_at, detail TEXT, PRIMARY KEY (job, run_key))`. `run_key` = fecha de Caracas (`YYYY-MM-DD`), o `YYYY-MM:<user_id>` para el resumen de cada usuario.
 - [x] 8.2.2 `runScheduled` pasa a ser un despachador que ejecuta en orden los trabajos de cada cron. Cada trabajo se salta si ya tiene `ok` para su `run_key`; si falla, queda en `error` y el siguiente cron lo reintenta.
-  - 09:00 (`0 13 * * *`): tasas → backfill (8.4) → recurrentes (Fase 9) → resúmenes mensuales pendientes (8.3) → recordatorio → limpieza.
-  - 17:30 (`30 21 * * *`): tasas → backfill.
+  - 09:00 (`0 13 * * *`): tasas → backfill (8.4) → resúmenes mensuales pendientes (8.3) → recurrentes (Fase 9) → recordatorio.
+  - 17:30 (`30 21 * * *`): tasas → backfill → limpieza → recurrentes (ver Decisiones 2026-12-04).
   - Día 1 (`0 12 1 * *`): resúmenes mensuales (8.3).
 - [x] 8.2.3 Variable `ADMIN_TELEGRAM_ID`. Aviso al admin cuando un trabajo termina en `error`, cuando MontosVE falla en dos ejecuciones seguidas y cuando una tasa se descarta por sospechosa (8.5). Máximo un aviso por trabajo y día.
 - [x] 8.2.4 Tests del despachador: orden, salto por idempotencia, reintento tras `error`, aviso al admin sin repetir.
@@ -672,7 +673,7 @@ ALTER TABLE expenses ADD COLUMN recurring_id INTEGER;  -- sin FK: el gasto sobre
 - [x] 9.2.1 Migración del 9.1.
 - [x] 9.2.2 `src/domain/recurrence.ts` (puro): `occurrencesBetween(rule, from, to)` y `nextOccurrence(rule, after)`. Tests: días 29, 30 y 31; febrero en año bisiesto y no bisiesto; quincenal con "último"; semanal; anual del 29/02; `start_date` y `end_date`; pausadas; alcance de 31 días.
 - [x] 9.2.3 Repos D1 y casos de uso (`src/app/recurring/`): crear, editar, pausar, reanudar, eliminar (los gastos ya generados se conservan), listar, pagar, cambiar el monto, elegir otra fecha y omitir una ocurrencia. Tests de aislamiento entre usuarios y del límite por usuario.
-- [ ] 9.2.4 Trabajo `recurring` en el despachador de las 09:00 (8.2.2), después de tasas y backfill:
+- [x] 9.2.4 Trabajo `recurring` en el despachador de las 09:00 (8.2.2), después de tasas y backfill:
   1. una consulta con las plantillas activas que tienen fechas por generar;
   2. `INSERT … ON CONFLICT DO NOTHING` por lotes con `DB.batch`;
   3. ocurrencias `auto` → `registerExpense` + aviso;

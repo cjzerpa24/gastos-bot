@@ -6,6 +6,7 @@ import { readConfig, type Env } from "./env";
 import { marketSourceFromEnv } from "./infra/montosve";
 import { log } from "./log";
 import { handleApi } from "./miniapp/api";
+import { countQueries } from "./infra/d1/query-counter";
 import { runScheduled } from "./scheduled";
 import { handleWebApi } from "./web/api";
 
@@ -117,7 +118,9 @@ export function createWorker(
 
     async scheduled(controller: { cron: string }, env: Env): Promise<void> {
       const config = readConfig(env);
-      await runScheduled(controller.cron, makeDeps(env), getBot(env).api, {
+      const counted = countQueries(env.DB);
+      await runScheduled(controller.cron, makeDeps({ ...env, DB: counted.db }), getBot(env).api, {
+        queriesUsed: counted.count,
         market: makeMarketSource(env),
         adminTelegramId: config.adminTelegramId,
         rateSuspiciousPct: config.rateSuspiciousPct,
