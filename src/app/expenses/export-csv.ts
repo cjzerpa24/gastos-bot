@@ -15,7 +15,22 @@ export const CSV_HEADER = [
   "Método de pago",
   "Estado",
   "Observación",
+  // Added at the end so existing spreadsheets keep their column order (PLAN 8.9.3).
+  "Fuente tasa",
 ] as const;
+
+const RATE_SOURCE_LABEL = {
+  bcv: "BCV",
+  exact: "Propia del día",
+  recent: "Propia de un día anterior",
+  explicit: "Indicada al registrar",
+} as const;
+
+/** "" without a rate; "Anterior" for expenses saved before the source was recorded. */
+export function rateSourceLabel(e: Pick<ExpenseRecord, "rateMilli" | "rateSource">): string {
+  if (e.rateMilli === null) return "";
+  return e.rateSource ? RATE_SOURCE_LABEL[e.rateSource] : "Anterior";
+}
 
 const BOM = "﻿";
 
@@ -39,6 +54,7 @@ export function toCsvRow(e: ExpenseRecord): string {
     e.paymentMethod,
     e.status,
     e.note ?? "",
+    rateSourceLabel(e),
   ]
     .map(csvCell)
     .join(",");

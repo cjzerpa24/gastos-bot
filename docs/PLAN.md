@@ -61,6 +61,7 @@
 - 2026-12-04 — Backfill tras la descarga (8.4): en lugar de `DB.batch` con 20 `UPDATE`, un solo `UPDATE … CASE id …` (4 valores por gasto, ≤ 100 parámetros), porque cada sentencia de un lote cuenta para el tope de 50 consultas. Lectura: los gastos sin tasa de los últimos `MARKET_LOOKBACK_DAYS` días (de todos los usuarios, los más viejos primero), las tasas propias de sus dueños y la BCV del período: 4 consultas en total. La precedencia es la de `resolveRate` (`pickRate`): tasa propia del día > BCV vigente > tasa propia de los 3 días previos.
 - 2026-12-04 — OCR (8.6). El límite por usuario (`usage_counters`, migración `0012`) se descuenta **antes** de leer, así que una lectura fallida también cuenta (evita reintentos en bucle que gasten Neurons). Los errores de Workers AI se clasifican por el texto del error (`src/domain/ocr-error.ts`): cuota diaria (código 3036 o "neurons") y modelo restringido (403, 5035 o 5016); un límite por minuto no cuenta como cuota diaria. El aviso al admin usa la misma marca diaria de `job_runs` que el despachador (`alert:ocr_quota`, `alert:ocr_restricted`). La limpieza diaria borra contadores de más de 7 días.
 - 2026-12-04 — Aviso de inicio de sesión web (8.8.1): se envía tras cada login web exitoso (con clave o con el enlace del bot), no tras un cambio de clave. El botón «🚫 No fui yo» (`wl:no`) se atiende **antes** del middleware de sesión: funciona aunque el dueño no tenga sesión en el bot, porque solo quita acceso (revoca las sesiones web y los enlaces al dashboard de la cuenta de ese Telegram; la sesión del bot se mantiene) y sugiere `/clave` o `/recuperar`. El navegador se describe a partir del `User-Agent` ("Chrome en Windows"); no se guarda ni se muestra la IP.
+- 2026-12-04 — Fuente de la tasa (8.9, migración `0013`). `rate_source` ∈ {`explicit`, `exact`, `bcv`, `recent`}; un gasto sin tasa no guarda fuente. CSV: columna final "Fuente tasa" con "BCV", "Propia del día", "Propia de un día anterior", "Indicada al registrar", "Anterior" (gastos previos a la migración) o vacío (sin tasa). Web: la fuente aparece al pasar el cursor sobre el monto en USD de la tabla. `/resumen` y el resumen mensual muestran "💱 Tasas usadas: N BCV · M propias" solo si el mes mezcla ambas (las de `t=` cuentan como propias).
 
 ---
 
@@ -567,10 +568,10 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 **8.9 Trazabilidad de la tasa (S3)**
 
-- [ ] 8.9.1 Migración: `expenses.rate_source TEXT` (nullable; los gastos existentes quedan en `NULL` = "anterior").
-- [ ] 8.9.2 `registerExpense` guarda `rate.source` (`explicit`, `exact`, `bcv`, `recent`); el backfill de `/tasa` guarda `exact` y el de 8.4 guarda la fuente que devuelva `resolveRate`.
-- [ ] 8.9.3 CSV: columna nueva **al final**, `Fuente tasa` (no cambia el orden actual). Web: la fuente aparece en el detalle o tooltip del gasto.
-- [ ] 8.9.4 `/resumen`: si el mes mezcla BCV con tasas propias, una línea "Tasas usadas: 30 BCV · 2 propias".
+- [x] 8.9.1 Migración: `expenses.rate_source TEXT` (nullable; los gastos existentes quedan en `NULL` = "anterior").
+- [x] 8.9.2 `registerExpense` guarda `rate.source` (`explicit`, `exact`, `bcv`, `recent`); el backfill de `/tasa` guarda `exact` y el de 8.4 guarda la fuente que devuelva `resolveRate`.
+- [x] 8.9.3 CSV: columna nueva **al final**, `Fuente tasa` (no cambia el orden actual). Web: la fuente aparece en el detalle o tooltip del gasto.
+- [x] 8.9.4 `/resumen`: si el mes mezcla BCV con tasas propias, una línea "Tasas usadas: 30 BCV · 2 propias".
 
 **8.10 (Opcional — requiere decisión del humano) Preferencia BCV/USDT**
 

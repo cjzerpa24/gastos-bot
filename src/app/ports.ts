@@ -1,3 +1,4 @@
+import type { RateSource } from "./rates/resolve-rate";
 import type { Market, MarketPair, MarketQuote } from "../domain/market-rates";
 import type { CatalogKind, CustomItem } from "../domain/catalog";
 import type { ExpenseFilter } from "../domain/expense-filter";
@@ -136,10 +137,13 @@ export interface ExpenseRecord {
   status: "Pagado" | "Pendiente" | "Parcial" | "Anulado";
   note: string | null;
   createdAt: string;
+  /** Where the rate came from (PLAN 8.9); null without a rate or for older expenses. */
+  rateSource: RateSource | null;
 }
 
-export type NewExpense = Omit<ExpenseRecord, "id" | "number" | "createdAt"> & {
+export type NewExpense = Omit<ExpenseRecord, "id" | "number" | "createdAt" | "rateSource"> & {
   createdAt?: Date;
+  rateSource?: RateSource | null;
 };
 
 export interface ExpensesRepo {
@@ -168,6 +172,7 @@ export interface ExpensesRepo {
 
 export interface RateFill {
   rateMilli: number;
+  rateSource?: RateSource;
   amountUsdCents: number;
   amountVesCents: number;
 }

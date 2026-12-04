@@ -57,6 +57,7 @@ export async function backfillMissingRates(
       userId: e.userId,
       id: e.id,
       rateMilli: rate.rateMilli,
+      rateSource: rate.source,
       amountUsdCents: usd,
       amountVesCents: ves,
     });

@@ -90,18 +90,26 @@ export class D1ScheduledReadsRepo implements ScheduledReadsRepo {
 
   async fillRates(fills: (RateFill & { userId: number; id: number })[]): Promise<number> {
     if (fills.length === 0) return 0;
-    if (fills.length > 20) throw new Error("too_many_fills"); // 4 bound values each, ≤ 100
+    if (fills.length > 20) throw new Error("too_many_fills"); // 5 bound values each, ≤ 100
+    const N = 5;
     const cases = (col: number) =>
-      fills.map((_, i) => `WHEN ?${String(i * 4 + 1)} THEN ?${String(i * 4 + col)}`).join(" ");
-    const params = fills.flatMap((f) => [f.id, f.rateMilli, f.amountUsdCents, f.amountVesCents]);
-    const ids = fills.map((_, i) => `?${String(i * 4 + 1)}`).join(", ");
+      fills.map((_, i) => `WHEN ?${String(i * N + 1)} THEN ?${String(i * N + col)}`).join(" ");
+    const params = fills.flatMap((f) => [
+      f.id,
+      f.rateMilli,
+      f.amountUsdCents,
+      f.amountVesCents,
+      f.rateSource ?? null,
+    ]);
+    const ids = fills.map((_, i) => `?${String(i * N + 1)}`).join(", ");
     // The owner check is implicit: each id belongs to exactly one user, read in the same run.
     const res = await this.db
       .prepare(
         `UPDATE expenses SET
            rate_milli = CASE id ${cases(2)} END,
            amount_usd_cents = CASE id ${cases(3)} END,
-           amount_ves_cents = CASE id ${cases(4)} END
+           amount_ves_cents = CASE id ${cases(4)} END,
+           rate_source = CASE id ${cases(5)} END
          WHERE id IN (${ids}) AND rate_milli IS NULL`,
       )
       .bind(...params)

@@ -6,6 +6,8 @@ export interface SummaryInputRow {
   status: "Pagado" | "Pendiente" | "Parcial" | "Anulado";
   amountUsdCents: number | null;
   amountVesCents: number | null;
+  /** Where the rate came from (PLAN 8.9); null/absent when unknown. */
+  rateSource?: "explicit" | "exact" | "bcv" | "recent" | null;
 }
 
 export interface Bucket {
@@ -26,6 +28,8 @@ export interface MonthSummary {
   /** Non-voided rows without a VES amount (USD saved without a rate). */
   withoutVes: number;
   voided: number;
+  /** Non-voided expenses by rate origin: BCV, or the user's own (same day, earlier day, t=). */
+  rateSources: { bcv: number; own: number };
 }
 
 function bucketize(rows: SummaryInputRow[], key: (r: SummaryInputRow) => string, total: number) {
@@ -62,6 +66,10 @@ export function summarize(all: SummaryInputRow[]): MonthSummary {
     },
     withoutVes: rows.filter((r) => r.amountVesCents === null).length,
     voided: all.length - rows.length,
+    rateSources: {
+      bcv: rows.filter((r) => r.rateSource === "bcv").length,
+      own: rows.filter((r) => r.rateSource && r.rateSource !== "bcv").length,
+    },
   };
 }
 

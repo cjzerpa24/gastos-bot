@@ -214,6 +214,12 @@ export function summaryMessage(r: MonthlySummaryResult): string {
   if (s.pending.count) {
     lines.push(`⏳ Pendientes/parciales: ${s.pending.count} · ${formatUsd(s.pending.usdCents)}`);
   }
+  const src = s.rateSources;
+  if (src.bcv > 0 && src.own > 0) {
+    lines.push(
+      `💱 Tasas usadas: ${src.bcv} BCV · ${src.own} ${src.own === 1 ? "propia" : "propias"}`,
+    );
+  }
   const notes: string[] = [];
   notes.push("Anulados excluidos.");
   if (s.withoutVes) {
