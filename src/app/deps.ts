@@ -4,6 +4,7 @@ import type {
   CatalogRepo,
   ConversationsRepo,
   ExpensesRepo,
+  JobRunsRepo,
   MarketRatesRepo,
   RatesRepo,
 } from "./ports";
@@ -16,4 +17,5 @@ export interface AppDeps extends AuthDeps {
   marketRates: MarketRatesRepo;
   catalog: CatalogRepo;
   budgets: BudgetsRepo;
+  jobRuns: JobRunsRepo;
 }

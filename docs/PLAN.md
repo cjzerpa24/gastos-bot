@@ -509,13 +509,13 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 **8.2 Cron: despachador, idempotencia y alertas (S5, H2)**
 
-- [ ] 8.2.1 Migración: `job_runs(job TEXT, run_key TEXT, status TEXT CHECK (status IN ('running','ok','error')), started_at, finished_at, detail TEXT, PRIMARY KEY (job, run_key))`. `run_key` = fecha de Caracas (`YYYY-MM-DD`), o `YYYY-MM:<user_id>` para el resumen de cada usuario.
-- [ ] 8.2.2 `runScheduled` pasa a ser un despachador que ejecuta en orden los trabajos de cada cron. Cada trabajo se salta si ya tiene `ok` para su `run_key`; si falla, queda en `error` y el siguiente cron lo reintenta.
+- [x] 8.2.1 Migración: `job_runs(job TEXT, run_key TEXT, status TEXT CHECK (status IN ('running','ok','error')), started_at, finished_at, detail TEXT, PRIMARY KEY (job, run_key))`. `run_key` = fecha de Caracas (`YYYY-MM-DD`), o `YYYY-MM:<user_id>` para el resumen de cada usuario.
+- [x] 8.2.2 `runScheduled` pasa a ser un despachador que ejecuta en orden los trabajos de cada cron. Cada trabajo se salta si ya tiene `ok` para su `run_key`; si falla, queda en `error` y el siguiente cron lo reintenta.
   - 09:00 (`0 13 * * *`): tasas → backfill (8.4) → recurrentes (Fase 9) → resúmenes mensuales pendientes (8.3) → recordatorio → limpieza.
   - 17:30 (`30 21 * * *`): tasas → backfill.
   - Día 1 (`0 12 1 * *`): resúmenes mensuales (8.3).
-- [ ] 8.2.3 Variable `ADMIN_TELEGRAM_ID`. Aviso al admin cuando un trabajo termina en `error`, cuando MontosVE falla en dos ejecuciones seguidas y cuando una tasa se descarta por sospechosa (8.5). Máximo un aviso por trabajo y día.
-- [ ] 8.2.4 Tests del despachador: orden, salto por idempotencia, reintento tras `error`, aviso al admin sin repetir.
+- [x] 8.2.3 Variable `ADMIN_TELEGRAM_ID`. Aviso al admin cuando un trabajo termina en `error`, cuando MontosVE falla en dos ejecuciones seguidas y cuando una tasa se descarta por sospechosa (8.5). Máximo un aviso por trabajo y día.
+- [x] 8.2.4 Tests del despachador: orden, salto por idempotencia, reintento tras `error`, aviso al admin sin repetir.
 
 **8.3 Cron dentro de los límites del plan gratis (H2)**
 

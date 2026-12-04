@@ -227,3 +227,20 @@ export interface BudgetsRepo {
   upsert(b: BudgetRecord): Promise<void>;
   delete(userId: number, category: string): Promise<boolean>;
 }
+
+export type JobStatus = "running" | "ok" | "error";
+
+export interface JobRunsRepo {
+  /**
+   * Marks a run as `running` unless it already finished `ok`.
+   * Returns false when it is already `ok` (the caller skips it).
+   */
+  start(job: string, runKey: string, now: Date): Promise<boolean>;
+  finish(job: string, runKey: string, status: JobStatus, now: Date, detail?: string): Promise<void>;
+  /** Marks an existing, unfinished-or-failed run as `running` again; false if absent or `ok`. */
+  resume(job: string, runKey: string, now: Date): Promise<boolean>;
+  /** Inserts an `ok` mark; false if it already existed (used for per-user marks and alerts). */
+  mark(job: string, runKey: string, now: Date): Promise<boolean>;
+  /** Statuses of the latest finished runs of these jobs, newest first. */
+  recentStatuses(jobs: string[], limit: number): Promise<JobStatus[]>;
+}

@@ -4,5 +4,8 @@ WEBHOOK_SECRET=replace-with-openssl-rand-hex-32
 REGISTRATION_CODE=replace-with-invite-code
 # Optional: MontosVE API key (https://montosve.com) for the daily BCV/USDT rates.
 MONTOSVE_API_KEY=replace-with-montosve-key
+# Optional: your Telegram user id, to receive cron/OCR alerts (PLAN 8.2.3).
+# In production set it as a var in the Cloudflare dashboard or with `wrangler secret put`.
+ADMIN_TELEGRAM_ID=
 # Only used by scripts/set-webhook.ts
 PUBLIC_URL=https://gastos.cztech.app

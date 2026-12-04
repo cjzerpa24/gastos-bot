@@ -11,6 +11,8 @@ export interface Env {
   /** MontosVE API key for the daily market rates (PLAN 6.2). Optional: without it, no fetch. */
   MONTOSVE_API_KEY?: string;
   // vars
+  /** Telegram user id that receives operational alerts (PLAN 8.2.3). Optional. */
+  ADMIN_TELEGRAM_ID?: string;
   REGISTRATION_MODE: string;
   PBKDF2_ITERATIONS: string;
   SESSION_TTL_DAYS: string;
@@ -22,6 +24,7 @@ export interface Config {
   registrationCode: string | undefined;
   pbkdf2Iterations: number;
   sessionTtlDays: number;
+  adminTelegramId: number | null;
 }
 
 const MAX_PBKDF2_ITERATIONS = 100_000;
@@ -40,5 +43,6 @@ export function readConfig(env: Env): Config {
       MAX_PBKDF2_ITERATIONS,
     ),
     sessionTtlDays: positiveInt(env.SESSION_TTL_DAYS, 30),
+    adminTelegramId: env.ADMIN_TELEGRAM_ID ? positiveInt(env.ADMIN_TELEGRAM_ID, 0) || null : null,
   };
 }
