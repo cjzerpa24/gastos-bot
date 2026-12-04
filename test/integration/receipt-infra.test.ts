@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { MAX_RECEIPT_BYTES, telegramFileDownloader } from "../../src/infra/telegram-file";
-import { OCR_MODEL, ocrFromEnv, toBase64, workersAiOcr } from "../../src/infra/workers-ai-ocr";
+import { OcrUnavailableError } from "../../src/app/receipts/scan-receipt";
+import {
+  DEFAULT_OCR_MODEL,
+  ocrFromEnv,
+  toBase64,
+  workersAiOcr,
+} from "../../src/infra/workers-ai-ocr";
 
 describe("workersAiOcr", () => {
   it("sends the image as a base64 data URL to the vision model and returns its text", async () => {
@@ -13,7 +19,7 @@ describe("workersAiOcr", () => {
     } as unknown as Ai;
     const text = await workersAiOcr(ai).transcribe(new Uint8Array([1, 2, 3]), "image/png");
     expect(text).toBe("SENIAT\nTOTAL 1,00");
-    expect(runs[0]?.model).toBe(OCR_MODEL);
+    expect(runs[0]?.model).toBe(DEFAULT_OCR_MODEL);
     const input = runs[0]?.input as {
       messages: { role: string; content: unknown }[];
       temperature: number;
@@ -33,6 +39,37 @@ describe("workersAiOcr", () => {
   it("base64-encodes large buffers in chunks", () => {
     const big = new Uint8Array(100_000).fill(65);
     expect(atob(toBase64(big))).toBe("A".repeat(100_000));
+  });
+
+  it("uses OCR_MODEL from env when set", async () => {
+    const models: string[] = [];
+    const ai = {
+      run: (model: string) => {
+        models.push(model);
+        return Promise.resolve({ response: "ok" });
+      },
+    } as unknown as Ai;
+    await ocrFromEnv({ AI: ai, OCR_MODEL: "@cf/test/other" })?.transcribe(
+      new Uint8Array(),
+      "image/png",
+    );
+    await ocrFromEnv({ AI: ai, OCR_MODEL: " " })?.transcribe(new Uint8Array(), "image/png");
+    expect(models).toEqual(["@cf/test/other", DEFAULT_OCR_MODEL]);
+  });
+
+  it("turns quota and permission errors into OcrUnavailableError", async () => {
+    const failing = (message: string) =>
+      workersAiOcr({ run: () => Promise.reject(new Error(message)) } as unknown as Ai)
+        .transcribe(new Uint8Array(), "image/png")
+        .catch((e: unknown) => e);
+    const quota = await failing(
+      "3036: you have used up your daily free allocation of 10,000 neurons",
+    );
+    expect(quota).toBeInstanceOf(OcrUnavailableError);
+    expect((quota as OcrUnavailableError).kind).toBe("quota");
+    expect(((await failing("5035: Forbidden")) as OcrUnavailableError).kind).toBe("restricted");
+    const other = await failing("network down");
+    expect(other).not.toBeInstanceOf(OcrUnavailableError);
   });
 
   it("is off without the AI binding", () => {

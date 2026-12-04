@@ -59,6 +59,7 @@
 - 2026-12-04 — Despachador de cron (8.2). Cada trabajo tiene su nombre fijo (`rates.am`, `rates.pm`, `monthly_reports`, `rate_reminder`, `cleanup`) y su `run_key` (fecha de Caracas; el mes para `monthly_reports`). Como los cron diarios cambian de fecha, "el siguiente cron lo reintenta" se cumple así: el de las 17:30 reintenta (`retryOnly`) la limpieza y los resúmenes de ese día que quedaron en `error`; el recordatorio no se reintenta (a las 17:30 ya no sirve). Un trabajo que no terminó (`done: false`, p. ej. quedan resúmenes por enviar) queda en `running` y el próximo cron lo continúa. `ADMIN_TELEGRAM_ID` es opcional: sin él no hay avisos.
 - 2026-12-04 — Resumen mensual por lotes (8.3). La marca `monthly_report/YYYY-MM:<user_id>` se escribe **antes** de enviar, en una sola consulta para todo el lote (en lugar de una por envío, que gastaría 40 consultas). Así, una invocación que se corte a mitad nunca repite un resumen; a cambio, en ese caso raro algún usuario se queda sin él (preferible a duplicar). Los envíos de una invocación se comparten entre trabajos (`SENDS_PER_INVOCATION = 44`, dejando lugar a MontosVE y a los avisos): el día 2 con muchos usuarios, los resúmenes pendientes pueden dejar menos de 40 recordatorios.
 - 2026-12-04 — Backfill tras la descarga (8.4): en lugar de `DB.batch` con 20 `UPDATE`, un solo `UPDATE … CASE id …` (4 valores por gasto, ≤ 100 parámetros), porque cada sentencia de un lote cuenta para el tope de 50 consultas. Lectura: los gastos sin tasa de los últimos `MARKET_LOOKBACK_DAYS` días (de todos los usuarios, los más viejos primero), las tasas propias de sus dueños y la BCV del período: 4 consultas en total. La precedencia es la de `resolveRate` (`pickRate`): tasa propia del día > BCV vigente > tasa propia de los 3 días previos.
+- 2026-12-04 — OCR (8.6). El límite por usuario (`usage_counters`, migración `0012`) se descuenta **antes** de leer, así que una lectura fallida también cuenta (evita reintentos en bucle que gasten Neurons). Los errores de Workers AI se clasifican por el texto del error (`src/domain/ocr-error.ts`): cuota diaria (código 3036 o "neurons") y modelo restringido (403, 5035 o 5016); un límite por minuto no cuenta como cuota diaria. El aviso al admin usa la misma marca diaria de `job_runs` que el despachador (`alert:ocr_quota`, `alert:ocr_restricted`). La limpieza diaria borra contadores de más de 7 días.
 
 ---
 
@@ -539,15 +540,15 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 **8.6 OCR (H5)**
 
-- [ ] 8.6.1 Variable `OCR_MODEL` (por defecto el actual, `@cf/meta/llama-4-scout-17b-16e-instruct`) leída desde `env`.
-- [ ] 8.6.2 Distinguir errores de Workers AI:
+- [x] 8.6.1 Variable `OCR_MODEL` (por defecto el actual, `@cf/meta/llama-4-scout-17b-16e-instruct`) leída desde `env`.
+- [x] 8.6.2 Distinguir errores de Workers AI:
   - cuota diaria agotada → "📷 La lectura de facturas llegó a su límite de hoy; vuelve a estar disponible a las 8:00 p. m. (hora de Caracas). Mientras tanto, regístrala con ➕ Nuevo gasto." y aviso al admin;
   - modelo restringido (403 / 5035) → mensaje de no disponible y aviso al admin;
   - otros → el mensaje actual.
-- [ ] 8.6.3 Límite por usuario `OCR_DAILY_LIMIT_PER_USER` (por defecto 15) con un contador diario en D1 (tabla `usage_counters(user_id, kind, day, count)` o equivalente). Al llegar al límite, el mismo mensaje con ➕ Nuevo gasto.
-- [ ] 8.6.4 Fecha de la factura con más de 90 días de antigüedad → se muestra con los botones "✅ Es correcta" / "📅 Usar hoy" antes de seguir (posible error de lectura del año).
+- [x] 8.6.3 Límite por usuario `OCR_DAILY_LIMIT_PER_USER` (por defecto 15) con un contador diario en D1 (tabla `usage_counters(user_id, kind, day, count)` o equivalente). Al llegar al límite, el mismo mensaje con ➕ Nuevo gasto.
+- [x] 8.6.4 Fecha de la factura con más de 90 días de antigüedad → se muestra con los botones "✅ Es correcta" / "📅 Usar hoy" antes de seguir (posible error de lectura del año).
 - [ ] 8.6.5 ⚠️ Medir en producción, con 3 facturas reales, las Neurons por lectura (dashboard de Workers AI) y el CPU (`wrangler tail`) con la foto más grande y con la de ~1280 px. Anotar en `docs/AUDIT.md` y proponer el tamaño. **No cambiar la selección de foto sin esa medición**, porque las facturas largas pueden necesitar más resolución.
-- [ ] 8.6.6 Tests con el binding simulado: cuota agotada, 403, límite por usuario, fecha vieja.
+- [x] 8.6.6 Tests con el binding simulado: cuota agotada, 403, límite por usuario, fecha vieja.
 
 **8.7 Respaldos (H8)**
 

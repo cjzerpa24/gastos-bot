@@ -17,6 +17,8 @@ export default defineConfig(async (): Promise<ViteUserConfig> => {
             REGISTRATION_CODE: "INVITE123",
             // Keep unit tests fast; production uses wrangler.jsonc (100000).
             PBKDF2_ITERATIONS: "1000",
+            // Operational alerts go to this (fake) chat in tests.
+            ADMIN_TELEGRAM_ID: "990000001",
           },
         },
       }),

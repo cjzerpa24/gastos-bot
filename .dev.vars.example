@@ -9,5 +9,8 @@ MONTOSVE_API_KEY=replace-with-montosve-key
 ADMIN_TELEGRAM_ID=
 # Optional: max daily move (%) of a downloaded rate before it is discarded (default 25).
 # RATE_SUSPICIOUS_PCT=25
+# Optional: receipt OCR model and reads per user and day (defaults shown).
+# OCR_MODEL=@cf/meta/llama-4-scout-17b-16e-instruct
+# OCR_DAILY_LIMIT_PER_USER=15
 # Only used by scripts/set-webhook.ts
 PUBLIC_URL=https://gastos.cztech.app

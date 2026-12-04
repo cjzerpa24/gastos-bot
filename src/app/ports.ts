@@ -266,3 +266,10 @@ export interface ScheduledReadsRepo {
   /** Telegram ids with an active session, the reminder on and no own rate for `today`. */
   reminderTargets(today: string, now: Date, limit: number): Promise<number[]>;
 }
+
+export interface UsageCountersRepo {
+  /** Adds 1 to the user's counter of `kind` for `day` unless it reached `limit`; false then. */
+  tryIncrement(userId: number, kind: string, day: string, limit: number): Promise<boolean>;
+  /** Deletes counters of days before `day`. */
+  deleteBefore(day: string): Promise<number>;
+}

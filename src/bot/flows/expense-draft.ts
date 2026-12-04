@@ -1,4 +1,4 @@
-import type { InlineKeyboard } from "grammy";
+import { InlineKeyboard } from "grammy";
 import { registerExpense } from "../../app/expenses/register-expense";
 import { budgetAlertMessage } from "../../domain/budget";
 import {
@@ -19,6 +19,16 @@ import { expenseConfirmation, noRateMessage } from "../format-expenses";
 import { categoryKeyboard, confirmationKeyboard, methodKeyboard } from "../keyboards";
 
 export const DRAFT_FLOW = "expense_draft";
+
+/** Draft step while the user confirms an old receipt date with the buttons (PLAN 8.6.4). */
+export const RECEIPT_DATE_STEP = "receipt_date";
+
+export const receiptDateKeyboard = () =>
+  new InlineKeyboard()
+    .text("✅ Es correcta", "rd:ok")
+    .text("📅 Usar hoy", "rd:today")
+    .row()
+    .text("❌ Cancelar", "dx");
 
 /** What is stored in `conversations.data` while the user picks category/method. */
 export interface DraftData {
@@ -173,6 +183,12 @@ export async function handleDraftStep(
   if (!d || looksLikeExpense(text)) {
     await clearFlow(ctx);
     if (looksLikeExpense(text)) await startExpense(ctx, text);
+    return;
+  }
+  if (step === RECEIPT_DATE_STEP) {
+    await ctx.reply("Elige una opción con los botones o escribe /cancelar.", {
+      reply_markup: receiptDateKeyboard(),
+    });
     return;
   }
   const raw = text.replace(/^[#@]/, "");

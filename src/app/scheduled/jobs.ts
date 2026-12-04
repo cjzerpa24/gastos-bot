@@ -81,11 +81,13 @@ export async function cleanup(
     | "webLoginLinks"
     | "attempts"
     | "conversations"
+    | "usage"
     | "now"
   >,
 ) {
   const now = deps.now();
   return {
+    usageCounters: await deps.usage.deleteBefore(addDays(todayCaracas(now), -7)),
     sessions: await deps.sessions.deleteExpired(now),
     webSessions: await deps.webSessions.deleteExpired(now),
     passwordResets: await deps.passwordResets.deleteExpired(now),

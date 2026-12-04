@@ -1,6 +1,7 @@
 import type { Bot } from "grammy";
 import { changeStatus, undoExpense } from "../app/expenses/manage-expenses";
 import { byCode } from "../domain/catalog";
+import { todayCaracas } from "../domain/dates";
 import { confirmDelete } from "./commands/manage";
 import { clearFlow, userCatalog, type BotContext } from "./context";
 import {
@@ -66,6 +67,14 @@ export function registerCallbacks(bot: Bot<BotContext>): void {
         ? categoryKeyboard(catalog.categories, false)
         : methodKeyboard(catalog.methods, false);
     await ctx.editMessageReplyMarkup({ reply_markup: kb });
+  });
+
+  // Old receipt date (PLAN 8.6.4): keep it, or use today's date.
+  bot.callbackQuery(["rd:ok", "rd:today"], async (ctx) => {
+    const d = await currentDraft(ctx);
+    if (!d) return;
+    if (ctx.callbackQuery.data === "rd:today") d.spentOn = todayCaracas(ctx.app.deps.now());
+    await advance(ctx, d);
   });
 
   bot.callbackQuery("dx", async (ctx) => {

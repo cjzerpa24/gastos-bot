@@ -17,6 +17,10 @@ export interface Env {
   ADMIN_TELEGRAM_ID?: string;
   /** Max daily move (%) of a downloaded rate before it is discarded (PLAN 8.5). Default 25. */
   RATE_SUSPICIOUS_PCT?: string;
+  /** Workers AI model for receipt OCR (PLAN 8.6.1). Default: the one in src/infra/workers-ai-ocr.ts. */
+  OCR_MODEL?: string;
+  /** Receipt reads per user and day (PLAN 8.6.3). Default 15. */
+  OCR_DAILY_LIMIT_PER_USER?: string;
   REGISTRATION_MODE: string;
   PBKDF2_ITERATIONS: string;
   SESSION_TTL_DAYS: string;
@@ -30,6 +34,7 @@ export interface Config {
   sessionTtlDays: number;
   adminTelegramId: number | null;
   rateSuspiciousPct: number;
+  ocrDailyLimitPerUser: number;
 }
 
 const MAX_PBKDF2_ITERATIONS = 100_000;
@@ -48,6 +53,7 @@ export function readConfig(env: Env): Config {
       MAX_PBKDF2_ITERATIONS,
     ),
     sessionTtlDays: positiveInt(env.SESSION_TTL_DAYS, 30),
+    ocrDailyLimitPerUser: positiveInt(env.OCR_DAILY_LIMIT_PER_USER, 15),
     rateSuspiciousPct: positiveInt(env.RATE_SUSPICIOUS_PCT, DEFAULT_RATE_SUSPICIOUS_PCT),
     adminTelegramId: env.ADMIN_TELEGRAM_ID ? positiveInt(env.ADMIN_TELEGRAM_ID, 0) || null : null,
   };

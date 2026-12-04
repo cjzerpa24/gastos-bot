@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import type { ReceiptOcr } from "../../src/app/receipts/scan-receipt";
+import { OcrUnavailableError, type ReceiptOcr } from "../../src/app/receipts/scan-receipt";
 import { msgReceipt } from "../../src/bot/flows/receipt";
 import { D1MarketRatesRepo } from "../../src/infra/d1/market-rates-repo";
 import { makeHarness, registerViaBot, type ApiCall } from "../bot-harness";
@@ -110,6 +110,76 @@ describe("receipt photos", () => {
     expect((await h.photo(tg, "boom")).replies[1]).toBe(msgReceipt.failed);
     // Nothing was left half-done: no draft is waiting.
     expect((await h.text(tg, "hola")).replies[0]).toContain("No entendí");
+  });
+
+  it("says when the daily Workers AI quota is used up or the model is restricted, and alerts the admin once", async () => {
+    const ocr = fakeOcr({
+      q1: new OcrUnavailableError("quota"),
+      q2: new OcrUnavailableError("quota"),
+      denied: new OcrUnavailableError("restricted"),
+    });
+    const h = makeHarness({ now: () => new Date("2026-12-16T19:00:00Z"), ocr });
+    const tg = await registerViaBot(h, nextTgId());
+    const start = h.calls.length;
+    expect((await h.photo(tg, "q1")).replies[1]).toBe(msgReceipt.quota);
+    expect((await h.photo(tg, "q2")).replies[1]).toBe(msgReceipt.quota);
+    expect((await h.photo(tg, "denied")).replies[1]).toBe(msgReceipt.restricted);
+    const toAdmin = h.calls
+      .slice(start)
+      .filter(
+        (c) => c.method === "sendMessage" && c.payload.chat_id === Number(env.ADMIN_TELEGRAM_ID),
+      )
+      .map((c) => String(c.payload.text));
+    expect(toAdmin).toHaveLength(2);
+    expect(toAdmin[0]).toContain("cuota diaria");
+    expect(toAdmin[1]).toContain("rechazó el modelo");
+  });
+
+  it("limits receipt reads per user and day", async () => {
+    const ocr = fakeOcr({});
+    let clock = new Date("2026-12-17T15:00:00Z");
+    const h = makeHarness({ now: () => clock, ocr });
+    const tg = await registerViaBot(h, nextTgId());
+    const limit = 15;
+    for (let i = 0; i < limit; i++) {
+      expect((await h.photo(tg, `p${String(i)}`)).replies[1]).toBe(msgReceipt.noTotal);
+    }
+    expect((await h.photo(tg, "one-more")).replies).toEqual([msgReceipt.userLimit(limit)]);
+    expect(ocr.seen).toHaveLength(limit);
+    // Another user is not affected, and the counter resets the next Caracas day.
+    const other = await registerViaBot(h, nextTgId());
+    expect((await h.photo(other, "x")).replies[0]).toBe(msgReceipt.reading);
+    clock = new Date("2026-12-18T04:30:00Z"); // 00:30 Caracas
+    expect((await h.photo(tg, "next-day")).replies[0]).toBe(msgReceipt.reading);
+  });
+
+  it("asks to confirm a receipt date older than 90 days", async () => {
+    const old = RECEIPT.replace("03-12-2026", "03-12-2025");
+    const ocr = fakeOcr({ a: old, b: old });
+    const h = makeHarness({ now: () => now, ocr });
+    const tg = await registerViaBot(h, nextTgId());
+    await h.text(tg, "/tasa 300 d=2025-12-03");
+    await h.text(tg, "/tasa 400");
+
+    const r = await h.photo(tg, "a");
+    expect(r.replies[1]).toContain("📅 03/12/2025");
+    expect(r.replies[1]).toContain(msgReceipt.oldDate("2025-12-03"));
+    expect(callbacksOf(r.calls)).toEqual(["rd:ok", "rd:today", "dx"]);
+    // Typing instead of tapping keeps the question.
+    expect((await h.text(tg, "hola")).replies[0]).toContain("Elige una opción con los botones");
+
+    // Keep the date: category/method buttons, then the expense uses that day's rate.
+    const ok = await h.callback(tg, "rd:ok");
+    expect(ok.replies[0]).toContain("03/12/2025");
+    await h.callback(tg, "dc:c5");
+    expect((await h.callback(tg, "dm:m4")).replies[0]).toContain("tasa 300,00");
+
+    // Use today: the expense gets today's date and rate.
+    await h.photo(tg, "b");
+    const today = await h.callback(tg, "rd:today");
+    expect(today.replies[0]).toContain("15/12/2026");
+    await h.callback(tg, "dc:c5");
+    expect((await h.callback(tg, "dm:m4")).replies[0]).toContain("tasa 400,00");
   });
 
   it("rejects non-images and files that are too large", async () => {

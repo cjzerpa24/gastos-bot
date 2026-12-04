@@ -1,11 +1,27 @@
 import type { Message } from "grammy/types";
-import { scanReceipt, type ReceiptOcr, type ScannedReceipt } from "../../app/receipts/scan-receipt";
-import { formatDate, formatDayMonth } from "../../domain/dates";
+import {
+  isOldReceiptDate,
+  OcrUnavailableError,
+  OLD_RECEIPT_DAYS,
+  reserveReceiptRead,
+  scanReceipt,
+  type ReceiptOcr,
+  type ScannedReceipt,
+} from "../../app/receipts/scan-receipt";
+import { alertAdmin } from "../../app/scheduled/dispatcher";
+import { formatDate, formatDayMonth, todayCaracas } from "../../domain/dates";
 import { formatRate, formatUsd, formatVes } from "../../domain/money";
 import { MAX_RECEIPT_BYTES } from "../../infra/telegram-file";
 import { log } from "../../log";
-import { userCatalog, type BotContext } from "../context";
-import { draftPrompt, saveDraft, type DraftData } from "./expense-draft";
+import { setFlow, userCatalog, type BotContext } from "../context";
+import {
+  DRAFT_FLOW,
+  draftPrompt,
+  RECEIPT_DATE_STEP,
+  receiptDateKeyboard,
+  saveDraft,
+  type DraftData,
+} from "./expense-draft";
 
 /**
  * Photo of a SENIAT receipt → OCR → draft expense in Bs. (TOTAL, business name, FECHA and the
@@ -25,6 +41,17 @@ export const msgReceipt = {
     `Cárgala con /tasa 305,50 d=${date} y vuelve a enviar la foto.`,
   failed:
     "😕 No pude leer la factura en este momento. Intenta de nuevo en un rato o regístrala con ➕ Nuevo gasto.",
+  quota:
+    "📷 La lectura de facturas llegó a su límite de hoy; vuelve a estar disponible a las 8:00 p. m. " +
+    "(hora de Caracas). Mientras tanto, regístrala con ➕ Nuevo gasto.",
+  restricted:
+    "📷 La lectura de facturas no está disponible por ahora. Mientras tanto, regístrala con ➕ Nuevo gasto.",
+  userLimit: (n: number) =>
+    `📷 Ya leí ${String(n)} facturas tuyas hoy, el máximo por día. Mañana puedes enviar más. ` +
+    "Mientras tanto, regístrala con ➕ Nuevo gasto.",
+  oldDate: (date: string) =>
+    `⚠️ La fecha de la factura (${formatDate(date)}) tiene más de ${String(OLD_RECEIPT_DAYS)} días. ` +
+    "¿Es correcta? A veces el año se lee mal.",
   fallbackDescription: "Factura",
   fixHint: "Si algo está mal, toca ❌ Cancelar y regístralo con ➕ Nuevo gasto.",
 } as const;
@@ -95,12 +122,39 @@ async function readReceipt(
   };
   const prompt = draftPrompt(draft, await userCatalog(ctx));
   if (!prompt) return;
+  if (s.dateFound && isOldReceiptDate(s.date, todayCaracas(ctx.app.deps.now()))) {
+    // Possible misread year: confirm the date before asking for the category (PLAN 8.6.4).
+    await setFlow(ctx, DRAFT_FLOW, RECEIPT_DATE_STEP, { ...draft });
+    await ctx.reply(`${receiptSummary(s)}\n\n${msgReceipt.oldDate(s.date)}`, {
+      reply_markup: receiptDateKeyboard(),
+    });
+    return;
+  }
   await saveDraft(ctx, draft);
   // The draft header repeats amount/description/date: show the receipt summary instead.
   const question = prompt.text.split("\n").slice(1).join("\n");
   await ctx.reply(`${receiptSummary(s)}\n\n${msgReceipt.fixHint}\n\n${question}`, {
     reply_markup: prompt.keyboard,
   });
+}
+
+/** One alert per kind and day to ADMIN_TELEGRAM_ID, if set. Never throws. */
+async function notifyAdmin(ctx: BotContext, kind: "quota" | "restricted"): Promise<void> {
+  const { deps } = ctx.app;
+  const adminId = deps.config.adminTelegramId;
+  if (!adminId) return;
+  const text =
+    kind === "quota"
+      ? "⚠️ Gastos Bot: Workers AI agotó la cuota diaria; la lectura de facturas vuelve a las 8:00 p. m. (Caracas)."
+      : "⚠️ Gastos Bot: Workers AI rechazó el modelo de OCR (403/5035). Revisa OCR_MODEL o la licencia del modelo.";
+  await alertAdmin(
+    deps,
+    async (t) => {
+      await ctx.api.sendMessage(adminId, t);
+    },
+    `ocr_${kind}`,
+    text,
+  );
 }
 
 const errorCode = (e: unknown) =>
@@ -122,9 +176,21 @@ export function makeReceiptHandler(opts: {
       await ctx.reply(picked.error);
       return;
     }
+    const { deps } = ctx.app;
+    const limit = deps.config.ocrDailyLimitPerUser;
+    if (!(await reserveReceiptRead(deps, ctx.app.session.userId, limit))) {
+      await ctx.reply(msgReceipt.userLimit(limit));
+      return;
+    }
     await ctx.reply(msgReceipt.reading);
     // OCR can take several seconds: run it after answering the webhook when possible.
     const task = readReceipt(ctx, ocr, opts.download, picked).catch(async (e: unknown) => {
+      if (e instanceof OcrUnavailableError) {
+        log.warn("receipt_ocr_unavailable", { update_id: ctx.update.update_id, kind: e.kind });
+        await ctx.reply(msgReceipt[e.kind]).catch(() => undefined);
+        await notifyAdmin(ctx, e.kind);
+        return;
+      }
       log.error("receipt_error", { update_id: ctx.update.update_id, error: errorCode(e) });
       await ctx.reply(msgReceipt.failed).catch(() => undefined);
     });
