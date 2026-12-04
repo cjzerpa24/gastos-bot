@@ -19,8 +19,9 @@ import { byCode, byName } from "../domain/catalog";
 import { currentMonth, todayCaracas } from "../domain/dates";
 import { parseExpenseFilter, type FilterError } from "../domain/expense-filter";
 import { MAX_FULL_NAME } from "../domain/full-name";
-import { catalogPayload, createExpense, fail, json, MAX_BODY_BYTES } from "../http/common";
+import { catalogPayload, createExpense, fail, json, readJson } from "../http/common";
 import { log } from "../log";
+import { handleRecurringApi } from "./recurring-api";
 
 /**
  * Web dashboard JSON API (PLAN Fase 7), under /api/web/*. Auth is a `__Host-` cookie holding a
@@ -48,17 +49,6 @@ const FILTER_ERRORS: Record<FilterError, string> = {
   amount: "Monto inválido. Ejemplo: 25,50",
   text: "Filtro demasiado largo.",
 };
-
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return null;
-  try {
-    const v: unknown = JSON.parse(text);
-    return v && typeof v === "object" ? (v as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -350,6 +340,11 @@ export async function handleWebApi(
         return await listBudgets(url, deps, userId);
       case "POST /api/web/budgets":
         return await saveBudget(request, deps, userId);
+    }
+
+    if (url.pathname.startsWith("/api/web/recurring")) {
+      const r = await handleRecurringApi(route, request, deps, userId);
+      if (r) return r;
     }
 
     const filter = parseExpenseFilter(url.searchParams, today);

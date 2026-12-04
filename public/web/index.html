@@ -192,6 +192,28 @@
           </div>
         </div>
 
+        <div class="card recurring-card" id="recurring-card" hidden>
+          <h2 data-i18n="rec.dashTitle">🔁 Pagos recurrentes</h2>
+          <p id="rec-month" class="muted small"></p>
+          <p id="rec-projection" class="small" hidden></p>
+          <div class="rec-columns">
+            <div>
+              <h3 data-i18n="rec.pendingTitle">Pendientes de confirmar</h3>
+              <ul id="rec-pending" class="rec-list"></ul>
+              <p id="rec-pending-empty" class="muted small" data-i18n="rec.pendingEmpty">
+                Nada pendiente. 🎉
+              </p>
+            </div>
+            <div>
+              <h3 data-i18n="rec.upcomingTitle">Próximos pagos (7 días)</h3>
+              <ul id="rec-upcoming" class="rec-list"></ul>
+              <p id="rec-upcoming-empty" class="muted small" data-i18n="rec.upcomingEmpty">
+                Nada en los próximos 7 días.
+              </p>
+            </div>
+          </div>
+        </div>
+
         <div class="card budgets-card">
           <h2 id="budgets-title" data-i18n="budget.title">Presupuestos</h2>
           <ul id="budget-list" class="budget-list"></ul>
@@ -303,6 +325,112 @@
             /></label>
             <p id="preview" class="muted small span2" aria-live="polite"></p>
             <button type="submit" class="primary" data-i18n="exp.submit">Registrar gasto</button>
+          </form>
+        </details>
+
+        <details class="card" id="recurring-section">
+          <summary><strong data-i18n="rec.title">🔁 Gastos recurrentes</strong></summary>
+          <p id="rec-empty" class="muted" data-i18n="rec.empty">
+            Aún no tienes gastos recurrentes (alquiler, internet, suscripciones…). Créalos aquí y el
+            bot te avisa en cada fecha.
+          </p>
+          <div class="table-wrap" id="rec-table-wrap" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="list.description">Descripción</th>
+                  <th class="num" data-i18n="list.amount">Monto</th>
+                  <th data-i18n="rec.frequency">Frecuencia</th>
+                  <th data-i18n="rec.next">Próximo</th>
+                  <th data-i18n="rec.mode">Modo</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="rec-rows"></tbody>
+            </table>
+          </div>
+          <form id="recurring-form" class="grid-form rec-form" novalidate>
+            <h3 id="rec-form-title" class="span-all" data-i18n="rec.newTitle">Nuevo recurrente</h3>
+            <label class="span2">
+              <span data-i18n="exp.description">Descripción</span>
+              <input
+                name="description"
+                maxlength="80"
+                placeholder="Internet"
+                data-i18n-placeholder="rec.descriptionPh"
+                required
+              />
+            </label>
+            <label>
+              <span data-i18n="exp.amount">Monto</span>
+              <input
+                name="amount"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="20"
+                required
+              />
+            </label>
+            <label>
+              <span data-i18n="exp.currency">Moneda</span>
+              <select name="currency">
+                <option value="USD">USD</option>
+                <option value="VES">Bs.</option>
+              </select>
+            </label>
+            <label class="check">
+              <input type="checkbox" name="variable" />
+              <span data-i18n="rec.variable">Monto variable (te lo pido cada vez)</span>
+            </label>
+            <label
+              ><span data-i18n="exp.category">Categoría</span>
+              <select name="category" required></select
+            ></label>
+            <label
+              ><span data-i18n="exp.method">Método</span>
+              <select name="paymentMethod" required></select
+            ></label>
+            <label
+              ><span data-i18n="rec.frequency">Frecuencia</span>
+              <select name="frequency"></select
+            ></label>
+            <label data-freq="monthly semimonthly yearly"
+              ><span data-i18n="rec.day">Día</span>
+              <select name="dayOfMonth"></select
+            ></label>
+            <label data-freq="semimonthly"
+              ><span data-i18n="rec.secondDay">Segundo día</span>
+              <select name="secondDayOfMonth"></select
+            ></label>
+            <label data-freq="weekly"
+              ><span data-i18n="rec.weekday">Día de la semana</span>
+              <select name="weekday"></select
+            ></label>
+            <label data-freq="yearly"
+              ><span data-i18n="rec.month">Mes</span>
+              <select name="monthOfYear"></select
+            ></label>
+            <label
+              ><span data-i18n="rec.mode">Modo</span>
+              <select name="mode"></select
+            ></label>
+            <label
+              ><span data-i18n="rec.remind">Aviso</span>
+              <select name="remindDaysBefore"></select
+            ></label>
+            <label
+              ><span data-i18n="rec.start">Desde</span>
+              <input type="date" name="startDate" required
+            /></label>
+            <label
+              ><span data-i18n="rec.end">Hasta (opcional)</span> <input type="date" name="endDate"
+            /></label>
+            <div class="form-actions span-all">
+              <button type="submit" class="primary" data-i18n="rec.save">Guardar recurrente</button>
+              <button type="button" class="ghost" id="rec-cancel" hidden data-i18n="rec.cancelEdit">
+                Cancelar edición
+              </button>
+            </div>
           </form>
         </details>
 
