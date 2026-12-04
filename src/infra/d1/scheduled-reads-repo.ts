@@ -64,6 +64,39 @@ export class D1ScheduledReadsRepo implements ScheduledReadsRepo {
     return results.map(toBudget);
   }
 
+  async recurringOccurrencesForUsers(userIds: number[], start: string, end: string) {
+    if (userIds.length === 0) return [];
+    checkIds(userIds);
+    const n = userIds.length;
+    const { results } = await this.db
+      .prepare(
+        `SELECT o.user_id, o.recurring_id, o.due_date, o.status, o.expense_id,
+                r.amount_cents, r.currency
+         FROM recurring_occurrences o JOIN recurring_expenses r ON r.id = o.recurring_id
+         WHERE o.user_id IN (${placeholders(n, 1)})
+           AND o.due_date BETWEEN ?${String(n + 1)} AND ?${String(n + 2)}`,
+      )
+      .bind(...userIds, start, end)
+      .all<{
+        user_id: number;
+        recurring_id: number;
+        due_date: string;
+        status: "pending" | "paid" | "skipped";
+        expense_id: number | null;
+        amount_cents: number | null;
+        currency: "USD" | "VES";
+      }>();
+    return results.map((r) => ({
+      userId: r.user_id,
+      recurringId: r.recurring_id,
+      dueDate: r.due_date,
+      status: r.status,
+      expenseId: r.expense_id,
+      amountCents: r.amount_cents,
+      currency: r.currency,
+    }));
+  }
+
   async missingRates(from: string, to: string, limit: number): Promise<ExpenseRecord[]> {
     const { results } = await this.db
       .prepare(

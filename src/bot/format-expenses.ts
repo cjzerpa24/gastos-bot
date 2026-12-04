@@ -187,12 +187,38 @@ export function rateErrorMessage(e: AmountError | "invalid_date" | "missing"): s
   return `❌ ${amountErrorText(e).replace("El monto", "La tasa").replace("2 decimales (ej.: 25,50)", "3 decimales (ej.: 305,50)")} Ejemplo: /tasa 305,50`;
 }
 
+const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
+
+/** PLAN 9.2.7: "🔁 Recurrentes del mes: 5 · $120.00 — 3 pagados · 1 pendiente · 1 omitido". */
+export function recurringSummaryLines(r: MonthlySummaryResult): string[] {
+  const rec = r.recurring;
+  if (!rec) return [];
+  const ap = rec.approx ? "≈" : "";
+  const parts = [
+    rec.paid ? plural(rec.paid, "pagado", "pagados") : "",
+    rec.pending ? plural(rec.pending, "pendiente", "pendientes") : "",
+    rec.skipped ? plural(rec.skipped, "omitido", "omitidos") : "",
+  ].filter(Boolean);
+  const lines = [
+    `🔁 Recurrentes del mes: ${String(rec.count)} · ${ap}${formatUsd(rec.totalUsdCents)} — ${parts.join(" · ")}`,
+  ];
+  const p = r.projection;
+  if (p) {
+    lines.push(
+      `📈 Gastado ${formatUsd(p.spentUsdCents)} + por pagar ${ap}${formatUsd(p.toPayUsdCents)} = proyectado ${ap}${formatUsd(p.projectedUsdCents)}`,
+    );
+  }
+  return lines;
+}
+
 export function summaryMessage(r: MonthlySummaryResult): string {
   const s = r.summary;
   const title = `📊 Resumen de ${monthLabel(r.month)}`;
-  const budgets = r.budgets.length
-    ? ["", "🎯 Presupuestos", ...r.budgets.map(budgetSummaryLine)]
-    : [];
+  const recurring = recurringSummaryLines(r);
+  const budgets = [
+    ...(recurring.length ? ["", ...recurring] : []),
+    ...(r.budgets.length ? ["", "🎯 Presupuestos", ...r.budgets.map(budgetSummaryLine)] : []),
+  ];
   if (s.count === 0) {
     return [
       `${title}\nNo hay gastos registrados en ese mes.${s.voided ? ` (${s.voided} anulados)` : ""}`,

@@ -9,6 +9,7 @@ import {
 } from "../../domain/dates";
 import type { AppDeps } from "../deps";
 import { buildMonthlySummary, type MonthlySummaryResult } from "../expenses/monthly-summary";
+import { recurringMonth } from "../../domain/recurring-summary";
 
 export const ATTEMPTS_RETENTION_MS = 7 * 86_400_000;
 
@@ -52,19 +53,33 @@ export async function monthlyReportBatch(
   const ids = mine.map((u) => u.userId);
   const prev = monthRange(addMonths(month, -1));
   const cur = monthRange(month);
-  const [rows, budgets] = await Promise.all([
+  const [rows, budgets, occurrences] = await Promise.all([
     deps.scheduledReads.expensesForUsers(ids, prev.start, cur.end),
     deps.scheduledReads.budgetsForUsers(ids),
+    deps.scheduledReads.recurringOccurrencesForUsers(ids, cur.start, cur.end),
   ]);
+  const today = todayCaracas(now);
   const reports = mine.map((u) => {
     const own = rows.filter((r) => r.userId === u.userId);
+    const monthRows = own.filter((r) => r.spentOn >= cur.start);
+    // A closed month: only what was stored counts (no dates ahead, no estimates of the future).
+    const recurring = recurringMonth({
+      range: cur,
+      today,
+      templates: [],
+      occurrences: occurrences.filter((o) => o.userId === u.userId),
+      expenses: monthRows,
+      lastPaid: new Map(),
+      rateMilli: null,
+    });
     return {
       telegramUserId: u.telegramUserId,
       report: buildMonthlySummary(
         month,
-        own.filter((r) => r.spentOn >= cur.start),
+        monthRows,
         own.filter((r) => r.spentOn < cur.start),
         budgets.filter((b) => b.userId === u.userId),
+        recurring,
       ),
     };
   });

@@ -3,11 +3,15 @@ import type { Api } from "grammy";
 import { describe, expect, it } from "vitest";
 import { hashNewPassword } from "../../src/app/auth/change-password";
 import { registerUser } from "../../src/app/auth/register";
-import { createRecurring, type RecurringInput } from "../../src/app/recurring/recurring";
+import {
+  createRecurring,
+  payOccurrence,
+  type RecurringInput,
+} from "../../src/app/recurring/recurring";
 import type { Env } from "../../src/env";
 import { buildDeps } from "../../src/infra/d1/deps";
 import { countQueries } from "../../src/infra/d1/query-counter";
-import { CRON_DAILY, CRON_MARKET, runScheduled } from "../../src/scheduled";
+import { CRON_DAILY, CRON_MARKET, CRON_MONTHLY, runScheduled } from "../../src/scheduled";
 import { nextTgId } from "../helpers";
 
 // Each test uses its own years: the cron scans every user's templates.
@@ -221,5 +225,32 @@ describe("recurring cron job", () => {
     const internet = sent.filter((s) => tgs.has(s.chatId) && s.text.includes("Internet"));
     expect(new Set(internet.map((s) => s.chatId)).size).toBe(25);
     expect(internet).toHaveLength(25);
+  });
+
+  it("the day-1 monthly report has the closed month's recurring expenses (9.2.7)", async () => {
+    const u = await user("2098-03-20");
+    const a = await template(u.userId, "2098-03-20", { startDate: "2098-03-01", dayOfMonth: 5 });
+    const b = await template(u.userId, "2098-03-20", {
+      description: "Netflix",
+      amountCents: 1500,
+      startDate: "2098-03-01",
+      dayOfMonth: 25,
+    });
+    const d = daily("2098-03-26");
+    await d.recurring.insertOccurrences([
+      { recurringId: a.id, userId: u.userId, dueDate: "2098-03-05" },
+      { recurringId: b.id, userId: u.userId, dueDate: "2098-03-25" },
+    ]);
+    const [first] = await d.recurring.pendingOccurrences(u.userId, "2098-03-05");
+    expect((await payOccurrence(d, u.userId, first?.id ?? 0)).ok).toBe(true);
+    const { api, all } = fakeApi();
+    await runScheduled(
+      CRON_MONTHLY,
+      buildDeps(env, () => new Date("2098-04-01T12:00:00Z")),
+      api,
+    );
+    const report = all.find((m) => m.chatId === u.tg && m.text.startsWith("📊"))?.text ?? "";
+    expect(report).toContain("🔁 Recurrentes del mes: 2 · $35.00 — 1 pagado · 1 pendiente");
+    expect(report).not.toContain("📈");
   });
 });

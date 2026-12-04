@@ -41,7 +41,7 @@ async function setup() {
   return { h, tg, userId: user.id };
 }
 
-const internet: RecurringInput = {
+const internet_: RecurringInput = {
   description: "Internet",
   category: "Servicios (luz, agua, internet)",
   paymentMethod: "Zelle",
@@ -60,7 +60,7 @@ const internet: RecurringInput = {
 
 /** A template with a pending occurrence due today. Returns both ids. */
 async function withOccurrence(userId: number, over: Partial<RecurringInput> = {}) {
-  const r = await createRecurring(deps, userId, { ...internet, ...over });
+  const r = await createRecurring(deps, userId, { ...internet_, ...over });
   if (!r.ok) throw new Error(r.error);
   const t = r.value.recurring;
   await deps.recurring.insertOccurrences([{ recurringId: t.id, userId, dueDate: "2026-12-15" }]);
@@ -299,5 +299,28 @@ describe("occurrence buttons", () => {
     expect((await other.h.callback(other.tg, "rl")).replies).toEqual([
       "✅ No tienes pagos recurrentes pendientes.",
     ]);
+  });
+
+  it("/resumen shows the month's recurring expenses and the projection (9.2.7)", async () => {
+    const { h, tg, userId } = await setup();
+    const internet = await withOccurrence(userId);
+    const gym = await withOccurrence(userId, { description: "Gym", amountCents: 3000 });
+    const netflix = await createRecurring(deps, userId, {
+      ...internet_,
+      description: "Netflix",
+      amountCents: 1500,
+      dayOfMonth: 20,
+    });
+    expect(netflix.ok).toBe(true);
+    await h.callback(tg, `rp:${internet.occId}`);
+    await h.callback(tg, `rs:${gym.occId}`);
+    await h.text(tg, "/g 100 usd mercado comida efectivo");
+    const text = (await h.text(tg, "/resumen")).replies[0] ?? "";
+    expect(text).toContain(
+      "\n\n🔁 Recurrentes del mes: 3 · $35.00 — 1 pagado · 1 pendiente · 1 omitido\n" +
+        "📈 Gastado $120.00 + por pagar $15.00 = proyectado $135.00",
+    );
+    // A past month has no projection.
+    expect((await h.text(tg, "/resumen anterior")).replies[0]).not.toContain("📈");
   });
 });

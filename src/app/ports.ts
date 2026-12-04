@@ -1,3 +1,4 @@
+import type { OccurrenceLike } from "../domain/recurring-summary";
 import type { RecurrenceRule } from "../domain/recurrence";
 import type { RateSource } from "./rates/resolve-rate";
 import type { Market, MarketPair, MarketQuote } from "../domain/market-rates";
@@ -269,6 +270,12 @@ export interface ScheduledReadsRepo {
   ): Promise<{ userId: number; telegramUserId: number }[]>;
   expensesForUsers(userIds: number[], start: string, end: string): Promise<ExpenseRecord[]>;
   budgetsForUsers(userIds: number[]): Promise<BudgetRecord[]>;
+  /** Recurring occurrences of these users due in `[start, end]`, with the template's amount. */
+  recurringOccurrencesForUsers(
+    userIds: number[],
+    start: string,
+    end: string,
+  ): Promise<(OccurrenceLike & { userId: number })[]>;
   /** Expenses without a rate with `from <= spent_on <= to`, oldest first, any user. */
   missingRates(from: string, to: string, limit: number): Promise<ExpenseRecord[]>;
   /** Own rates of these users with `from <= rate_date <= to`. */
