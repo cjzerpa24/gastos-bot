@@ -7,6 +7,7 @@ import type {
   JobRunsRepo,
   MarketRatesRepo,
   RatesRepo,
+  RecurringRepo,
   ScheduledReadsRepo,
   UsageCountersRepo,
 } from "./ports";
@@ -22,4 +23,5 @@ export interface AppDeps extends AuthDeps {
   jobRuns: JobRunsRepo;
   scheduledReads: ScheduledReadsRepo;
   usage: UsageCountersRepo;
+  recurring: RecurringRepo;
 }

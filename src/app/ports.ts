@@ -1,3 +1,5 @@
+import type { OccurrenceLike } from "../domain/recurring-summary";
+import type { RecurrenceRule } from "../domain/recurrence";
 import type { RateSource } from "./rates/resolve-rate";
 import type { Market, MarketPair, MarketQuote } from "../domain/market-rates";
 import type { CatalogKind, CustomItem } from "../domain/catalog";
@@ -139,11 +141,17 @@ export interface ExpenseRecord {
   createdAt: string;
   /** Where the rate came from (PLAN 8.9); null without a rate or for older expenses. */
   rateSource: RateSource | null;
+  /** Template that generated it (PLAN 9.1); no FK, it outlives the template. */
+  recurringId: number | null;
 }
 
-export type NewExpense = Omit<ExpenseRecord, "id" | "number" | "createdAt" | "rateSource"> & {
+export type NewExpense = Omit<
+  ExpenseRecord,
+  "id" | "number" | "createdAt" | "rateSource" | "recurringId"
+> & {
   createdAt?: Date;
   rateSource?: RateSource | null;
+  recurringId?: number | null;
 };
 
 export interface ExpensesRepo {
@@ -262,6 +270,12 @@ export interface ScheduledReadsRepo {
   ): Promise<{ userId: number; telegramUserId: number }[]>;
   expensesForUsers(userIds: number[], start: string, end: string): Promise<ExpenseRecord[]>;
   budgetsForUsers(userIds: number[]): Promise<BudgetRecord[]>;
+  /** Recurring occurrences of these users due in `[start, end]`, with the template's amount. */
+  recurringOccurrencesForUsers(
+    userIds: number[],
+    start: string,
+    end: string,
+  ): Promise<(OccurrenceLike & { userId: number })[]>;
   /** Expenses without a rate with `from <= spent_on <= to`, oldest first, any user. */
   missingRates(from: string, to: string, limit: number): Promise<ExpenseRecord[]>;
   /** Own rates of these users with `from <= rate_date <= to`. */
@@ -277,4 +291,102 @@ export interface UsageCountersRepo {
   tryIncrement(userId: number, kind: string, day: string, limit: number): Promise<boolean>;
   /** Deletes counters of days before `day`. */
   deleteBefore(day: string): Promise<number>;
+}
+
+export type RecurringMode = "confirm" | "auto";
+
+export interface RecurringRecord extends RecurrenceRule {
+  id: number;
+  userId: number;
+  description: string;
+  /** Category and method by name, like expenses. */
+  category: string;
+  paymentMethod: string;
+  currency: "USD" | "VES";
+  /** null = variable amount (asked on each occurrence). */
+  amountCents: number | null;
+  mode: RecurringMode;
+  remindDaysBefore: number;
+  createdAt: string;
+}
+
+export type NewRecurring = Omit<RecurringRecord, "id" | "createdAt">;
+
+export type OccurrenceStatus = "pending" | "paid" | "skipped";
+
+export interface OccurrenceRecord {
+  id: number;
+  recurringId: number;
+  userId: number;
+  dueDate: string;
+  status: OccurrenceStatus;
+  expenseId: number | null;
+  remindedAt: string | null;
+  followupAt: string | null;
+  resolvedAt: string | null;
+}
+
+export interface OccurrenceWithTemplate extends OccurrenceRecord {
+  template: RecurringRecord;
+}
+
+export interface RecurringRepo {
+  create(r: NewRecurring): Promise<RecurringRecord>;
+  get(userId: number, id: number): Promise<RecurringRecord | null>;
+  list(userId: number): Promise<RecurringRecord[]>;
+  countActive(userId: number): Promise<number>;
+  /** Replaces the editable fields. */
+  update(userId: number, id: number, r: NewRecurring): Promise<boolean>;
+  setPaused(userId: number, id: number, paused: boolean): Promise<boolean>;
+  /** Deletes the template and its occurrences; generated expenses are kept. */
+  delete(userId: number, id: number): Promise<boolean>;
+
+  getOccurrence(userId: number, id: number): Promise<OccurrenceWithTemplate | null>;
+  /** Occurrences with `from <= due_date <= to`, oldest first. */
+  occurrencesBetween(userId: number, from: string, to: string): Promise<OccurrenceWithTemplate[]>;
+  pendingOccurrences(userId: number, until: string): Promise<OccurrenceWithTemplate[]>;
+  /** pending → `status`, atomically; false when it was not pending. */
+  claimOccurrence(
+    userId: number,
+    id: number,
+    status: "paid" | "skipped",
+    now: Date,
+  ): Promise<boolean>;
+  attachExpense(userId: number, id: number, expenseId: number): Promise<void>;
+  /** Back to pending (a payment that could not be registered). */
+  releaseOccurrence(userId: number, id: number): Promise<void>;
+  /** The occurrence paid with this expense goes back to pending; false if none. */
+  reopenByExpense(userId: number, expenseId: number): Promise<boolean>;
+  /** Inserts occurrences, ignoring ones that already exist; returns how many were new. */
+  insertOccurrences(
+    rows: { recurringId: number; userId: number; dueDate: string }[],
+  ): Promise<number>;
+  /** Removes pending occurrences after `date` (the template changed or was paused). */
+  deletePendingAfter(userId: number, id: number, date: string): Promise<number>;
+
+  // Cron only (all users, bounded by `limit`; PLAN 9.2.4).
+  /** Active templates in their validity window whose latest occurrence is before `horizon`. */
+  templatesToGenerate(from: string, horizon: string, limit: number): Promise<RecurringRecord[]>;
+  /** Pending `auto` occurrences due by `today` that were not attempted yet. */
+  dueAutoOccurrences(
+    today: string,
+    limit: number,
+  ): Promise<(OccurrenceWithTemplate & { telegramUserId: number })[]>;
+  /**
+   * Occurrences that need a message, for users with an active bot session: the notice (by
+   * due date − remind days; `auto` ones only before their date) and the follow-up of a
+   * `confirm` one still pending FOLLOWUP_DAYS after its date.
+   */
+  noticeCandidates(
+    today: string,
+    followupBefore: string,
+    now: Date,
+    limit: number,
+  ): Promise<(OccurrenceWithTemplate & { kind: "notice" | "followup"; telegramUserId: number })[]>;
+  /** Marks a first notice (reminded_at) or the follow-up (followup_at), in one statement. */
+  markNotified(ids: number[], now: Date): Promise<void>;
+  /** Auto payment failed: notify instead, and never retry it automatically. */
+  markAutoFailed(id: number, now: Date): Promise<void>;
+  /** Amount of the latest expense generated by each template (for "≈" projections). */
+  lastPaidAmounts(userId: number, recurringIds: number[]): Promise<Map<number, number>>;
 }

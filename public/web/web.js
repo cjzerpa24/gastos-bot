@@ -149,7 +149,11 @@
     const data = await res.json().catch(() => ({}));
     const error = prefs.serverText(data.error) || t("error.unexpected");
     if (res.status === 401 && path !== "/api/web/login") throw new AuthError(error);
-    if (!res.ok) throw new Error(error);
+    if (!res.ok) {
+      const err = new Error(error);
+      err.code = data.code;
+      throw err;
+    }
     return data;
   }
 
@@ -395,7 +399,8 @@
       $$(".panel").forEach((p) => (p.hidden = p.id !== `tab-${btn.dataset.tab}`));
       showBanner("");
       if (btn.dataset.tab === "dashboard") loadDashboard().catch(handleError);
-      else if (btn.dataset.tab === "expenses") loadList(1).catch(handleError);
+      else if (btn.dataset.tab === "expenses")
+        Promise.all([loadList(1), loadRecurring()]).catch(handleError);
     });
   });
 
@@ -555,7 +560,7 @@
     drawDonut("chart-category", s.byCategory);
     drawDonut("chart-method", s.byMethod);
     drawSeries(d.series);
-    await loadBudgets();
+    await Promise.all([loadBudgets(), loadRecurring()]);
   }
 
   // ---------- budgets (PLAN 6.3)
@@ -653,6 +658,361 @@
     }
   });
 
+  // ---------- recurring expenses (PLAN 9.2.8)
+  const recForm = $("#recurring-form");
+  const WEEKDAYS = {
+    es: ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
+    en: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+  };
+  const FREQUENCIES = ["monthly", "semimonthly", "weekly", "yearly"];
+  let overview = null;
+  let editingId = null;
+
+  function recError(e) {
+    if (e instanceof AuthError) return handleError(e);
+    showBanner(`❌ ${e.code ? t(`rec.err.${e.code}`) : e.message}`, "error");
+  }
+
+  const dayText = (d) => (d === 0 ? t("rec.lastDay") : String(d));
+  function frequencyText(r) {
+    switch (r.frequency) {
+      case "monthly":
+        return t("rec.every.monthly", { day: dayText(r.dayOfMonth) });
+      case "semimonthly":
+        return t("rec.every.semimonthly", {
+          day: dayText(r.dayOfMonth),
+          second: dayText(r.secondDayOfMonth),
+        });
+      case "weekly":
+        return t("rec.every.weekly", { weekday: WEEKDAYS[prefs.lang][(r.weekday || 1) - 1] });
+      default:
+        return t("rec.every.yearly", {
+          day: r.dayOfMonth,
+          month: MONTHS[prefs.lang][(r.monthOfYear || 1) - 1],
+        });
+    }
+  }
+  const amountText = (r) =>
+    r.amountCents === null ? t("rec.variableAmount") : fmtMoney(r.amountCents, r.currency);
+  function dueText(date) {
+    if (date === today) return t("rec.dueToday");
+    return t(date > today ? "rec.dueOn" : "rec.dueWas", { date: fmtDate(date) });
+  }
+
+  async function loadRecurring() {
+    overview = await api("/api/web/recurring");
+    renderRecurring();
+  }
+
+  function renderRecurring() {
+    if (!overview) return;
+    const o = overview;
+    $("#recurring-card").hidden = o.templates.length === 0 && o.pending.length === 0;
+    const m = o.month;
+    const ap = m && m.approx ? "≈" : "";
+    $("#rec-month").textContent = m
+      ? t("rec.monthLine", {
+          count: m.count,
+          total: ap + fmtUsd(m.totalUsdCents),
+          parts: [
+            m.paid ? t("rec.monthPaid", { n: m.paid }) : "",
+            m.pending ? t("rec.monthPending", { n: m.pending }) : "",
+            m.skipped ? t("rec.monthSkipped", { n: m.skipped }) : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        })
+      : "";
+    const p = o.projection;
+    $("#rec-projection").hidden = !p;
+    if (p) {
+      $("#rec-projection").textContent = t("rec.projection", {
+        spent: fmtUsd(p.spentUsdCents),
+        toPay: ap + fmtUsd(p.toPayUsdCents),
+        projected: ap + fmtUsd(p.projectedUsdCents),
+      });
+    }
+    $("#rec-pending").replaceChildren(...o.pending.map(pendingItem));
+    $("#rec-pending-empty").hidden = o.pending.length > 0;
+    $("#rec-upcoming").replaceChildren(
+      ...o.upcoming.map((u) =>
+        el("li", { className: "rec-item" }, [
+          el("span", {
+            textContent: `${u.description} · ${amountText(u)} · ${dueText(u.dueDate)}`,
+          }),
+        ]),
+      ),
+    );
+    $("#rec-upcoming-empty").hidden = o.upcoming.length > 0;
+    $("#rec-empty").hidden = o.templates.length > 0;
+    $("#rec-table-wrap").hidden = o.templates.length === 0;
+    $("#rec-rows").replaceChildren(...o.templates.map(templateRow));
+  }
+
+  function button(text, cls, onClick) {
+    const b = el("button", { type: "button", className: cls, textContent: text });
+    b.addEventListener("click", () => onClick(b));
+    return b;
+  }
+
+  function pendingItem(occ) {
+    const tpl = occ.template;
+    return el("li", { className: "rec-item" }, [
+      el("span", {
+        textContent: `${tpl.description} · ${amountText(tpl)} · ${dueText(occ.dueDate)}`,
+      }),
+      el("span", { className: "actions" }, [
+        button(t("rec.pay"), "secondary", (b) => payOccurrence(occ, b)),
+        button(t("rec.skip"), "ghost", (b) => skipOccurrence(occ, b)),
+      ]),
+    ]);
+  }
+
+  async function payOccurrence(occ, btn) {
+    const body = { occurrenceId: occ.id };
+    if (occ.template.amountCents === null) {
+      const amount = window.prompt(t("rec.askAmount", { description: occ.template.description }));
+      if (!amount) return;
+      body.amount = amount;
+    }
+    btn.disabled = true;
+    try {
+      const r = await api("/api/web/recurring/pay", { body });
+      const e = r.expense;
+      const alert = r.budgetAlertInfo ? budgetAlertText(r.budgetAlertInfo) : "";
+      showBanner(
+        t("rec.paid", {
+          number: e.number,
+          description: e.description,
+          amount: fmtMoney(e.amountCents, e.currency),
+        }) + (alert ? `\n${alert}` : ""),
+        alert ? "warn" : "ok",
+      );
+      await loadDashboard();
+    } catch (e) {
+      btn.disabled = false;
+      recError(e);
+    }
+  }
+
+  async function skipOccurrence(occ, btn) {
+    btn.disabled = true;
+    try {
+      await api("/api/web/recurring/skip", { body: { occurrenceId: occ.id } });
+      showBanner(
+        t("rec.skipped", { description: occ.template.description, date: fmtDate(occ.dueDate) }),
+        "ok",
+      );
+      await loadRecurring();
+    } catch (e) {
+      btn.disabled = false;
+      recError(e);
+    }
+  }
+
+  function templateRow(r) {
+    const next = r.paused ? t("rec.paused") : r.next ? fmtDate(r.next) : t("rec.ended");
+    return el("tr", { className: r.paused ? "paused" : "" }, [
+      el("td", { className: "desc", textContent: r.description }),
+      el("td", { className: "num", textContent: amountText(r) }),
+      el("td", { textContent: frequencyText(r) }),
+      el("td", { textContent: next }),
+      el("td", { textContent: t(`rec.mode.${r.mode}`) }),
+      el("td", {}, [
+        el("span", { className: "rec-actions" }, [
+          button(t("rec.edit"), "ghost", () => editTemplate(r)),
+          button(t(r.paused ? "rec.resume" : "rec.pause"), "ghost", (b) => togglePause(r, b)),
+          button(t("rec.delete"), "ghost", (b) => removeTemplate(r, b)),
+        ]),
+      ]),
+    ]);
+  }
+
+  async function togglePause(r, btn) {
+    btn.disabled = true;
+    try {
+      await api("/api/web/recurring/pause", { body: { id: r.id, paused: !r.paused } });
+      showBanner(
+        t(r.paused ? "rec.resumedMsg" : "rec.pausedMsg", { description: r.description }),
+        "ok",
+      );
+      await loadRecurring();
+    } catch (e) {
+      btn.disabled = false;
+      recError(e);
+    }
+  }
+
+  async function removeTemplate(r, btn) {
+    if (!confirm(t("rec.confirmDelete", { description: r.description }))) return;
+    btn.disabled = true;
+    try {
+      await api("/api/web/recurring/delete", { body: { id: r.id } });
+      showBanner(t("rec.deleted", { description: r.description }), "ok");
+      if (editingId === r.id) resetRecForm();
+      await loadRecurring();
+    } catch (e) {
+      btn.disabled = false;
+      recError(e);
+    }
+  }
+
+  /** Language-dependent options of the form (rebuilt keeping the values). */
+  function localizeRecForm() {
+    const opts = { value: "value", label: "label" };
+    const days = [
+      ...Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })),
+      { value: "0", label: t("rec.lastDayOption") },
+    ];
+    refill(
+      recForm.frequency,
+      FREQUENCIES.map((f) => ({ value: f, label: t(`rec.freq.${f}`) })),
+      opts,
+    );
+    refill(recForm.dayOfMonth, days, opts);
+    refill(recForm.secondDayOfMonth, days, opts);
+    refill(
+      recForm.weekday,
+      WEEKDAYS[prefs.lang].map((w, i) => ({ value: String(i + 1), label: w })),
+      opts,
+    );
+    refill(
+      recForm.monthOfYear,
+      MONTHS_LONG[prefs.lang].map((m, i) => ({ value: String(i + 1), label: m })),
+      opts,
+    );
+    refill(
+      recForm.mode,
+      ["confirm", "auto"].map((m) => ({ value: m, label: t(`rec.mode.${m}`) })),
+      opts,
+    );
+    refill(
+      recForm.remindDaysBefore,
+      Array.from({ length: 8 }, (_, n) => ({
+        value: String(n),
+        label: n === 0 ? t("rec.remind.0") : t("rec.remind.n", { n }),
+      })),
+      opts,
+    );
+    const catOpts = { value: "code", label: "name", placeholder: t("exp.choose"), required: true };
+    refill(recForm.category, catalog.categories, catOpts);
+    refill(recForm.paymentMethod, catalog.methods, catOpts);
+    $("#rec-form-title").textContent =
+      editingId === null
+        ? t("rec.newTitle")
+        : t("rec.editTitle", { description: recForm.description.value });
+    syncRecForm();
+  }
+
+  /** Shows the day fields of the chosen frequency; a variable amount is always confirmed. */
+  function syncRecForm() {
+    const f = recForm.frequency.value;
+    $$("[data-freq]", recForm).forEach((n) => (n.hidden = !n.dataset.freq.split(" ").includes(f)));
+    const variable = recForm.variable.checked;
+    recForm.amount.disabled = variable;
+    const auto = [...recForm.mode.options].find((o) => o.value === "auto");
+    if (auto) auto.disabled = variable;
+    if (variable) recForm.mode.value = "confirm";
+  }
+  recForm.addEventListener("change", syncRecForm);
+
+  function resetRecForm() {
+    editingId = null;
+    recForm.description.value = "";
+    recForm.amount.value = "";
+    recForm.variable.checked = false;
+    recForm.currency.value = "USD";
+    recForm.category.value = "";
+    recForm.paymentMethod.value = "";
+    recForm.frequency.value = "monthly";
+    recForm.dayOfMonth.value = String(Number(today.slice(8, 10)));
+    recForm.secondDayOfMonth.value = "0";
+    recForm.weekday.value = "1";
+    recForm.monthOfYear.value = String(Number(today.slice(5, 7)));
+    recForm.mode.value = "confirm";
+    recForm.remindDaysBefore.value = "0";
+    recForm.startDate.value = today;
+    recForm.endDate.value = "";
+    $("#rec-cancel").hidden = true;
+    localizeRecForm();
+  }
+  $("#rec-cancel").addEventListener("click", resetRecForm);
+
+  const codeOf = (entries, name) => (entries.find((e) => e.name === name) || {}).code || "";
+
+  function editTemplate(r) {
+    editingId = r.id;
+    recForm.description.value = r.description;
+    const fixed = r.amountCents === null ? "" : (r.amountCents / 100).toFixed(2);
+    recForm.amount.value = en() ? fixed : fixed.replace(".", ",");
+    recForm.variable.checked = r.amountCents === null;
+    recForm.currency.value = r.currency;
+    recForm.category.value = codeOf(catalog.categories, r.category);
+    recForm.paymentMethod.value = codeOf(catalog.methods, r.paymentMethod);
+    recForm.frequency.value = r.frequency;
+    if (r.dayOfMonth !== null) recForm.dayOfMonth.value = String(r.dayOfMonth);
+    if (r.secondDayOfMonth !== null) recForm.secondDayOfMonth.value = String(r.secondDayOfMonth);
+    if (r.weekday !== null) recForm.weekday.value = String(r.weekday);
+    if (r.monthOfYear !== null) recForm.monthOfYear.value = String(r.monthOfYear);
+    recForm.mode.value = r.mode;
+    recForm.remindDaysBefore.value = String(r.remindDaysBefore);
+    recForm.startDate.value = r.startDate;
+    recForm.endDate.value = r.endDate || "";
+    $("#rec-cancel").hidden = false;
+    localizeRecForm();
+    $("#recurring-section").open = true;
+    recForm.scrollIntoView({ behavior: "smooth", block: "start" });
+    recForm.description.focus();
+  }
+
+  recForm.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const f = recForm.frequency.value;
+    const num = (sel, uses) => (uses.includes(f) ? Number(sel.value) : null);
+    const body = {
+      description: recForm.description.value.trim(),
+      amount: recForm.amount.value,
+      variable: recForm.variable.checked,
+      currency: recForm.currency.value,
+      category: recForm.category.value,
+      paymentMethod: recForm.paymentMethod.value,
+      frequency: f,
+      dayOfMonth: num(recForm.dayOfMonth, ["monthly", "semimonthly", "yearly"]),
+      secondDayOfMonth: num(recForm.secondDayOfMonth, ["semimonthly"]),
+      weekday: num(recForm.weekday, ["weekly"]),
+      monthOfYear: num(recForm.monthOfYear, ["yearly"]),
+      mode: recForm.mode.value,
+      remindDaysBefore: Number(recForm.remindDaysBefore.value),
+      startDate: recForm.startDate.value,
+      endDate: recForm.endDate.value || null,
+    };
+    if (editingId !== null) body.id = editingId;
+    const btn = $("button[type=submit]", recForm);
+    btn.disabled = true;
+    try {
+      const r = await api("/api/web/recurring", { body });
+      const w = r.warning;
+      showBanner(
+        t("rec.saved", { description: r.recurring.description }) +
+          (w
+            ? `\n${t("rec.warning", {
+                description: r.recurring.description,
+                monthly: fmtUsd(w.monthlyUsdCents),
+                category: w.category,
+                budget: fmtUsd(w.budgetUsdCents),
+              })}`
+            : ""),
+        w ? "warn" : "ok",
+      );
+      resetRecForm();
+      await loadRecurring();
+    } catch (e) {
+      recError(e);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   // ---------- expenses: form
   const form = $("#expense-form");
   const filterForm = $("#filter-form");
@@ -691,6 +1051,7 @@
       if (!i.dataset.esPlaceholder) i.dataset.esPlaceholder = i.placeholder;
       i.placeholder = en() ? i.dataset.numPlaceholder : i.dataset.esPlaceholder;
     });
+    localizeRecForm();
     if (catalog.rate) {
       const date = fmtDate(catalog.rate.rateDate);
       $("#rate-hint").textContent = t(
@@ -713,6 +1074,7 @@
       sel.replaceChildren();
     localizeForms();
     resetFilters();
+    resetRecForm();
   }
 
   function updatePreview() {
@@ -905,6 +1267,7 @@
       $$(".error, .ok-text").forEach((n) => (n.hidden = true));
       localizeForms();
       updatePreview();
+      renderRecurring();
     }
     const tab = activeTab();
     if (tab === "dashboard") loadDashboard().catch(handleError);

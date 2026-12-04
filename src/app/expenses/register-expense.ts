@@ -50,6 +50,8 @@ export async function registerExpense(
   },
   userId: number,
   input: ExpenseInput,
+  /** Template that generated this expense (PLAN 9). */
+  recurringId: number | null = null,
 ): Promise<
   Result<
     { expense: ExpenseRecord; rate: ResolvedRate | null; budgetAlert: BudgetAlert | null },
@@ -79,6 +81,7 @@ export async function registerExpense(
     paymentMethod: input.method.name,
     status: input.status,
     note: input.note,
+    recurringId,
     ...(deps.now ? { createdAt: deps.now() } : {}),
   });
   const budgetAlert = deps.budgets

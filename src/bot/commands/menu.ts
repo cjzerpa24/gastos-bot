@@ -33,6 +33,7 @@ import { categoriesCommand, methodsCommand } from "./catalog";
 import { marketCommand, rateCommand } from "./expenses";
 import { exportCommand } from "./export";
 import { latestCommand } from "./manage";
+import { recurringListCommand } from "./recurring";
 
 type Handler = (ctx: BotContext) => Promise<void>;
 
@@ -143,6 +144,7 @@ export function registerMenuCallbacks(
     [MN.rateYesterday]: (ctx) => pickRateDate(ctx, 1),
     [MN.rateOther]: (ctx) => pickRateDate(ctx, null),
     [MN.budgets]: answered(budgetCommand),
+    [MN.recurring]: answered(recurringListCommand),
     [MN.budgetAdd]: answered(startBudgetInput),
     [MN.previousSummary]: answered((ctx) => showSummary(ctx, 1)),
     [MN.currencyUsd]: (ctx) => pickCurrency(ctx, "USD"),

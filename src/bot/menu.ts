@@ -85,6 +85,7 @@ export const MN = {
   currencyUsd: "mn:cur:USD",
   currencyVes: "mn:cur:VES",
   web: "mn:web",
+  recurring: "mn:rec",
 } as const;
 
 export const moreKeyboard = () =>
@@ -96,6 +97,7 @@ export const moreKeyboard = () =>
     .text("🔔 Recordatorio", MN.reminder)
     .row()
     .text("🎯 Presupuestos", MN.budgets)
+    .text("🔁 Recurrentes", MN.recurring)
     .row()
     .text("👤 Perfil", MN.profile)
     .text("🔐 Cambiar clave", MN.password)

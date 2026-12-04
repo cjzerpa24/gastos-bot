@@ -7,7 +7,7 @@
 - Última actualización: 2026-12-04
 - Fase 8 (2026-12-04): código de 8.0–8.9 y 8.12.1 hecho (527 tests), en el PR de `feat/phase-8`.
   Pendiente del humano: 8.6.5 (medir OCR), 8.7.1 (clave `age`; sin ella el deploy con migraciones
-  nuevas se detiene), 8.7.5 (restaurar un respaldo), 8.8.2 (probar la Mini App), 8.10 (decidir),
+  nuevas se detiene), 8.7.5 (restaurar un respaldo), 8.8.2 (probar la Mini App),
   8.11 (métricas de CPU) y 8.12.2 (merge y prueba manual).
 - Resumen (hasta la Fase 7): todo el código está hecho, probado (477 tests) y desplegado en
   https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). Pruebas manuales 2.12 (bot,
@@ -60,6 +60,7 @@
 - 2026-12-04 — **Ingresos fuera de alcance** por ahora (decisión del humano). No crear tablas ni comandos de ingresos.
 - 2026-12-04 — Gastos recurrentes (pedido del humano): Fase 9. Modos `confirm` (por defecto) y `auto`; monto fijo o variable; frecuencias mensual, quincenal, semanal y anual. Cada pago crea un gasto normal con `registerExpense` (número `#n`, tasa, aviso de presupuesto).
 - 2026-12-04 — La fuente de conversión sigue siendo BCV (precedencia actual de `resolveRate`). Una preferencia BCV/USDT por usuario queda como tarea opcional 8.10, pendiente de decisión del humano.
+- 2026-12-04 — 8.10 descartada (decisión del humano): la conversión automática sigue siendo siempre BCV; no hay preferencia BCV/USDT por usuario.
 - 2026-12-04 — Despachador de cron (8.2). Cada trabajo tiene su nombre fijo (`rates.am`, `rates.pm`, `monthly_reports`, `rate_reminder`, `cleanup`) y su `run_key` (fecha de Caracas; el mes para `monthly_reports`). Como los cron diarios cambian de fecha, "el siguiente cron lo reintenta" se cumple así: el de las 17:30 reintenta (`retryOnly`) la limpieza y los resúmenes de ese día que quedaron en `error`; el recordatorio no se reintenta (a las 17:30 ya no sirve). Un trabajo que no terminó (`done: false`, p. ej. quedan resúmenes por enviar) queda en `running` y el próximo cron lo continúa. `ADMIN_TELEGRAM_ID` es opcional: sin él no hay avisos.
 - 2026-12-04 — Resumen mensual por lotes (8.3). La marca `monthly_report/YYYY-MM:<user_id>` se escribe **antes** de enviar, en una sola consulta para todo el lote (en lugar de una por envío, que gastaría 40 consultas). Así, una invocación que se corte a mitad nunca repite un resumen; a cambio, en ese caso raro algún usuario se queda sin él (preferible a duplicar). Los envíos de una invocación se comparten entre trabajos (`SENDS_PER_INVOCATION = 44`, dejando lugar a MontosVE y a los avisos): el día 2 con muchos usuarios, los resúmenes pendientes pueden dejar menos de 40 recordatorios.
 - 2026-12-04 — Backfill tras la descarga (8.4): en lugar de `DB.batch` con 20 `UPDATE`, un solo `UPDATE … CASE id …` (4 valores por gasto, ≤ 100 parámetros), porque cada sentencia de un lote cuenta para el tope de 50 consultas. Lectura: los gastos sin tasa de los últimos `MARKET_LOOKBACK_DAYS` días (de todos los usuarios, los más viejos primero), las tasas propias de sus dueños y la BCV del período: 4 consultas en total. La precedencia es la de `resolveRate` (`pickRate`): tasa propia del día > BCV vigente > tasa propia de los 3 días previos.
@@ -68,6 +69,11 @@
 - 2026-12-04 — Fuente de la tasa (8.9, migración `0013`). `rate_source` ∈ {`explicit`, `exact`, `bcv`, `recent`}; un gasto sin tasa no guarda fuente. CSV: columna final "Fuente tasa" con "BCV", "Propia del día", "Propia de un día anterior", "Indicada al registrar", "Anterior" (gastos previos a la migración) o vacío (sin tasa). Web: la fuente aparece al pasar el cursor sobre el monto en USD de la tabla. `/resumen` y el resumen mensual muestran "💱 Tasas usadas: N BCV · M propias" solo si el mes mezcla ambas (las de `t=` cuentan como propias).
 
 ---
+- 2026-12-04 — Fase 9, cron de recurrentes: un pago `auto` cuesta ~11 consultas D1, así que el trabajo `recurring` mide las consultas de la invocación (`infra/d1/query-counter.ts`, envuelve `env.DB` en `scheduled`) y paga solo los que caben en el tope de 45 (máx. 2 por corrida); lo demás sigue a las 17:30 y los días siguientes, con `spent_on` = fecha de vencimiento. A las 09:00 corre después de los resúmenes mensuales y antes del recordatorio de tasa (los vencimientos tienen prioridad en los envíos); a las 17:30 corre al final. La limpieza (`cleanup`) pasa a correr solo a las 17:30 para que la corrida de las 09:00 quepa en el presupuesto.
+- 2026-12-04 — Fase 9, bot: `/recurrentes` muestra la lista con un botón por plantilla, y el detalle trae ⏸️/▶️ · ✏️ · 🗑️ (cuatro botones por plantilla superarían el límite de 100 botones de Telegram con 50 plantillas). ✏️ Editar envía la plantilla en su forma de una línea (`#alias @alias`) para copiarla, cambiarla y reenviarla. En la línea, sin `dia=` / `dias=` / `fecha=`, el día sale de la fecha de inicio (quincenal: 15 y último); `desde=15/01` sin año es la próxima fecha así (no la pasada, como en `d=`); `variable` en lugar del monto = monto variable; la palabra suelta `auto` siempre es el modo. Se agregó 📋 Por pagar (ocurrencias pendientes con sus botones) por si se pierde un aviso.
+- 2026-12-04 — Fase 9, resumen (9.2.7): el total de "Recurrentes del mes" suma lo pagado (monto real del gasto; si se anuló, 0) más lo pendiente; lo omitido se cuenta pero no suma. "Pendiente" incluye las fechas que faltan en el mes aunque el cron aún no las haya generado. Los montos en Bs. por pagar se estiman con la tasa de hoy y llevan "≈", igual que los variables (último pago). La proyección solo se muestra en el mes en curso. El resumen automático del día 1 (mes cerrado) usa solo las ocurrencias guardadas, leídas en una consulta para todo el lote. En la web y la Mini App se muestra con 9.2.8 y 9.2.9 (la API ya devuelve `recurring` y `projection`).
+- 2026-12-04 — Fase 9, web (9.2.8): la tarjeta del Dashboard muestra siempre el mes en curso (no sigue el rango elegido). "Próximos pagos" son fechas aún no generadas: se ven, pero solo se pagan desde "Pendientes de confirmar" (ocurrencias ya generadas). En la web, ✅ Pagado de un monto variable pide el monto con un cuadro del navegador. Los errores de `/api/web/recurring*` traen un `code` que la página traduce (ES/EN). Pausar elimina las ocurrencias futuras; la que ya venció sigue pendiente.
+- 2026-12-04 — Fase 9, CSV (9.2.10): la columna `Recurrente` lleva la descripción con la que se pagó la ocurrencia (es la de la plantilla en ese momento, copiada al gasto), sin otra consulta; así sigue llena aunque la plantilla se borre o cambie de nombre.
 
 ## 1. Objetivo y alcance
 
@@ -361,7 +367,7 @@ Por método
 ```
 
 **CSV de `/exportar`:** UTF-8 con BOM, separador `,`, fechas ISO, decimales con punto. Columnas
-(como el Excel): `Fecha,Descripción,Categoría,Moneda de pago,Monto pagado,Tasa (VES por USD),Monto USD,Monto VES,Método de pago,Estado,Observación`, más `Fuente tasa` al final (8.9).
+(como el Excel): `Fecha,Descripción,Categoría,Moneda de pago,Monto pagado,Tasa (VES por USD),Monto USD,Monto VES,Método de pago,Estado,Observación`, más `Fuente tasa` (8.9) y `Recurrente` (9.2.10) al final.
 
 ## 7. Variables y secretos
 
@@ -384,8 +390,8 @@ Por método
 
 Cron en `wrangler.jsonc`:
 - `"0 12 1 * *"`: resumen del mes anterior (08:00 en Caracas) a usuarios con sesión activa, por lotes (8.3).
-- `"0 13 * * *"`: tasas del mercado (6.2) → backfill (8.4) → resúmenes mensuales pendientes → recordatorio "¿Tasa de hoy?" si el usuario no la cargó y no hay tasa BCV vigente (desactivable con `/recordatorio off`) → limpieza.
-- `"30 21 * * *"`: tasas del mercado (17:30 en Caracas, después de que el BCV publica la del día hábil siguiente) → backfill → reintento de resúmenes y limpieza que quedaron en error.
+- `"0 13 * * *"`: tasas del mercado (6.2) → backfill (8.4) → resúmenes mensuales pendientes → recordatorio "¿Tasa de hoy?" si el usuario no la cargó y no hay tasa BCV vigente (desactivable con `/recordatorio off`). Con la Fase 9, los recurrentes van antes del recordatorio (Decisiones 2026-12-04).
+- `"30 21 * * *"`: tasas del mercado (17:30 en Caracas, después de que el BCV publica la del día hábil siguiente) → backfill → reintento de resúmenes que quedaron en error → limpieza → continuación de recurrentes.
 - Cada trabajo queda en `job_runs` y no se repite en el mismo día (o mes) (8.2).
 
 ---
@@ -527,8 +533,8 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 - [x] 8.2.1 Migración: `job_runs(job TEXT, run_key TEXT, status TEXT CHECK (status IN ('running','ok','error')), started_at, finished_at, detail TEXT, PRIMARY KEY (job, run_key))`. `run_key` = fecha de Caracas (`YYYY-MM-DD`), o `YYYY-MM:<user_id>` para el resumen de cada usuario.
 - [x] 8.2.2 `runScheduled` pasa a ser un despachador que ejecuta en orden los trabajos de cada cron. Cada trabajo se salta si ya tiene `ok` para su `run_key`; si falla, queda en `error` y el siguiente cron lo reintenta.
-  - 09:00 (`0 13 * * *`): tasas → backfill (8.4) → recurrentes (Fase 9) → resúmenes mensuales pendientes (8.3) → recordatorio → limpieza.
-  - 17:30 (`30 21 * * *`): tasas → backfill.
+  - 09:00 (`0 13 * * *`): tasas → backfill (8.4) → resúmenes mensuales pendientes (8.3) → recurrentes (Fase 9) → recordatorio.
+  - 17:30 (`30 21 * * *`): tasas → backfill → limpieza → recurrentes (ver Decisiones 2026-12-04).
   - Día 1 (`0 12 1 * *`): resúmenes mensuales (8.3).
 - [x] 8.2.3 Variable `ADMIN_TELEGRAM_ID`. Aviso al admin cuando un trabajo termina en `error`, cuando MontosVE falla en dos ejecuciones seguidas y cuando una tasa se descarta por sospechosa (8.5). Máximo un aviso por trabajo y día.
 - [x] 8.2.4 Tests del despachador: orden, salto por idempotencia, reintento tras `error`, aviso al admin sin repetir.
@@ -585,7 +591,7 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 **8.10 (Opcional — requiere decisión del humano) Preferencia BCV/USDT**
 
-- [ ] 8.10.1 ⚠️ Antes de implementar, preguntar. Si se aprueba: `users.preferred_rate_source` ∈ {`bcv`, `usdt`}, `resolveRate` usa el mercado preferido en el nivel "automático", `/tasa fuente bcv|usdt` y selector en web → Cuenta. El euro BCV nunca se usa para convertir.
+- [x] 8.10.1 ~~⚠️ Antes de implementar, preguntar.~~ **Descartada** (decisión del humano, 2026-12-04: se mantiene BCV). Si se aprueba: `users.preferred_rate_source` ∈ {`bcv`, `usdt`}, `resolveRate` usa el mercado preferido en el nivel "automático", `/tasa fuente bcv|usdt` y selector en web → Cuenta. El euro BCV nunca se usa para convertir.
 
 **8.11 PBKDF2 (S10)**
 
@@ -668,28 +674,28 @@ ALTER TABLE expenses ADD COLUMN recurring_id INTEGER;  -- sin FK: el gasto sobre
 
 **9.2 Tareas**
 
-- [ ] 9.2.1 Migración del 9.1.
-- [ ] 9.2.2 `src/domain/recurrence.ts` (puro): `occurrencesBetween(rule, from, to)` y `nextOccurrence(rule, after)`. Tests: días 29, 30 y 31; febrero en año bisiesto y no bisiesto; quincenal con "último"; semanal; anual del 29/02; `start_date` y `end_date`; pausadas; alcance de 31 días.
-- [ ] 9.2.3 Repos D1 y casos de uso (`src/app/recurring/`): crear, editar, pausar, reanudar, eliminar (los gastos ya generados se conservan), listar, pagar, cambiar el monto, elegir otra fecha y omitir una ocurrencia. Tests de aislamiento entre usuarios y del límite por usuario.
-- [ ] 9.2.4 Trabajo `recurring` en el despachador de las 09:00 (8.2.2), después de tasas y backfill:
+- [x] 9.2.1 Migración del 9.1.
+- [x] 9.2.2 `src/domain/recurrence.ts` (puro): `occurrencesBetween(rule, from, to)` y `nextOccurrence(rule, after)`. Tests: días 29, 30 y 31; febrero en año bisiesto y no bisiesto; quincenal con "último"; semanal; anual del 29/02; `start_date` y `end_date`; pausadas; alcance de 31 días.
+- [x] 9.2.3 Repos D1 y casos de uso (`src/app/recurring/`): crear, editar, pausar, reanudar, eliminar (los gastos ya generados se conservan), listar, pagar, cambiar el monto, elegir otra fecha y omitir una ocurrencia. Tests de aislamiento entre usuarios y del límite por usuario.
+- [x] 9.2.4 Trabajo `recurring` en el despachador de las 09:00 (8.2.2), después de tasas y backfill:
   1. una consulta con las plantillas activas que tienen fechas por generar;
   2. `INSERT … ON CONFLICT DO NOTHING` por lotes con `DB.batch`;
   3. ocurrencias `auto` → `registerExpense` + aviso;
   4. avisos de `confirm`, avisos previos y recordatorio a los 3 días.
   Respeta el presupuesto de 8.3 (≤ 45 consultas, ≤ 40 envíos); lo que no alcance queda para la siguiente ejecución. Idempotente con `job_runs`.
-- [ ] 9.2.5 `/borrar` de un gasto con ocurrencia → la ocurrencia vuelve a `pending`. Con test.
-- [ ] 9.2.6 Bot:
+- [x] 9.2.5 `/borrar` de un gasto con ocurrencia → la ocurrencia vuelve a `pending`. Con test.
+- [x] 9.2.6 Bot:
   - `/recurrente`: asistente con botones: descripción → monto y moneda, o "Variable" → categoría → método → frecuencia (Mensual · Quincenal · Semanal · Anual) → día(s) → modo (Pedir confirmación · Registrar solo) → aviso previo → resumen y ✅ Guardar.
   - Versión de una línea, que reutiliza el parser de `/g` (monto, moneda, categoría y método sin `#`/`@`) con estos tokens extra: `mensual | quincenal | semanal | anual`, `dia=5`, `dias=15,ultimo`, `dia=lunes`, `fecha=15/01`, `auto`, `aviso=1`, `desde=`, `hasta=`. Ejemplo: `/recurrente 20 usd internet zelle mensual dia=5`.
   - `/recurrentes`: lista con la próxima fecha y los botones ⏸️ Pausar / ▶️ Reanudar · ✏️ Editar · 🗑️ Eliminar (con confirmación).
   - Aviso de ocurrencia: "🔁 Internet · $20.00 · vence hoy" con los botones ✅ Pagado · ✏️ Otro monto · 📅 Otra fecha · ⏭️ Omitir (si el monto es variable, pide el monto primero).
   - Entrada 🔁 Recurrentes en ⚙️ Más. `callback_data` corto.
-- [ ] 9.2.7 Resumen (`/resumen`, el mensual automático y la web): sección "🔁 Recurrentes del mes: 5 · $120.00 — 3 pagados · 1 pendiente · 1 omitido" y **proyección**: "Gastado $800 + por pagar $150 = proyectado $950". Los montos variables usan el último pago de esa plantilla, marcados "≈".
-- [ ] 9.2.8 Web: sección "Recurrentes" en la pestaña Gastos (tabla, crear, editar, pausar, eliminar) y tarjeta "Próximos pagos (7 días) / Pendientes de confirmar" en el Dashboard, con acción ✅ Pagado. Endpoints `/api/web/recurring*` con la protección CSRF existente. Textos en ES y EN (`public/web/i18n.js`).
-- [ ] 9.2.9 Mini App: lista de próximos pagos con ✅ Pagado (sin edición).
-- [ ] 9.2.10 CSV: columna `Recurrente` (descripción de la plantilla, o vacío) al final, después de `Fuente tasa`.
-- [ ] 9.2.11 Aviso al crear una plantilla cuyo monto mensual equivalente supere por sí solo el 80 % del presupuesto de su categoría.
-- [ ] 9.2.12 Actualizar `docs/USE_CASES.md` (nueva sección "Gastos recurrentes"), README y la ayuda del bot (`/ayuda`).
+- [x] 9.2.7 Resumen (`/resumen`, el mensual automático y la web): sección "🔁 Recurrentes del mes: 5 · $120.00 — 3 pagados · 1 pendiente · 1 omitido" y **proyección**: "Gastado $800 + por pagar $150 = proyectado $950". Los montos variables usan el último pago de esa plantilla, marcados "≈".
+- [x] 9.2.8 Web: sección "Recurrentes" en la pestaña Gastos (tabla, crear, editar, pausar, eliminar) y tarjeta "Próximos pagos (7 días) / Pendientes de confirmar" en el Dashboard, con acción ✅ Pagado. Endpoints `/api/web/recurring*` con la protección CSRF existente. Textos en ES y EN (`public/web/i18n.js`).
+- [x] 9.2.9 Mini App: lista de próximos pagos con ✅ Pagado (sin edición).
+- [x] 9.2.10 CSV: columna `Recurrente` (descripción de la plantilla, o vacío) al final, después de `Fuente tasa`.
+- [x] 9.2.11 Aviso al crear una plantilla cuyo monto mensual equivalente supere por sí solo el 80 % del presupuesto de su categoría.
+- [x] 9.2.12 Actualizar `docs/USE_CASES.md` (nueva sección "Gastos recurrentes"), README y la ayuda del bot (`/ayuda`).
 - [ ] 9.2.13 ⚠️ Merge a `main` y 👤 prueba manual: un mensual fijo con vencimiento hoy, uno variable, uno `auto` y uno quincenal; verificar avisos, pago, omisión, `/borrar` del gasto generado, resumen y dashboard.
 
 **Aceptación de la Fase 9:** correr el cron dos veces no duplica ocurrencias ni gastos; las fechas de fin de mes y de años bisiestos son correctas; toda ocurrencia tiene camino para resolverse (pagar, omitir o volver a pendiente); el resumen y el dashboard muestran los recurrentes y la proyección.

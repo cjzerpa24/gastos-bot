@@ -17,6 +17,8 @@ export const CSV_HEADER = [
   "Observación",
   // Added at the end so existing spreadsheets keep their column order (PLAN 8.9.3).
   "Fuente tasa",
+  // PLAN 9.2.10: the recurring expense it came from (its description when it was paid).
+  "Recurrente",
 ] as const;
 
 const RATE_SOURCE_LABEL = {
@@ -55,6 +57,7 @@ export function toCsvRow(e: ExpenseRecord): string {
     e.status,
     e.note ?? "",
     rateSourceLabel(e),
+    e.recurringId === null ? "" : e.description,
   ]
     .map(csvCell)
     .join(",");

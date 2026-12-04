@@ -15,6 +15,8 @@ const COMMANDS: { command: string; description: string }[] = [
   { command: "estado", description: "Cambiar el estado de un gasto" },
   { command: "exportar", description: "Exportar el mes en CSV" },
   { command: "presupuesto", description: "Presupuestos por categoría con avisos" },
+  { command: "recurrente", description: "Crear un gasto recurrente (alquiler, internet…)" },
+  { command: "recurrentes", description: "Ver y pagar tus gastos recurrentes" },
   { command: "categorias", description: "Ver, agregar u ocultar categorías" },
   { command: "metodos", description: "Ver, agregar u ocultar métodos de pago" },
   { command: "recordatorio", description: "Activar/desactivar el recordatorio de tasa" },

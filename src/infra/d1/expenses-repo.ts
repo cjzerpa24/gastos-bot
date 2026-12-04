@@ -20,6 +20,7 @@ export interface ExpenseRow {
   note: string | null;
   created_at: string;
   rate_source: RateSource | null;
+  recurring_id: number | null;
 }
 
 export const toRecord = (r: ExpenseRow): ExpenseRecord => ({
@@ -39,6 +40,7 @@ export const toRecord = (r: ExpenseRow): ExpenseRecord => ({
   note: r.note,
   createdAt: r.created_at,
   rateSource: r.rate_source ?? null,
+  recurringId: r.recurring_id ?? null,
 });
 
 export class D1ExpensesRepo implements ExpensesRepo {
@@ -53,9 +55,9 @@ export class D1ExpensesRepo implements ExpensesRepo {
       .prepare(
         `INSERT INTO expenses (user_id, spent_on, description, category, currency, amount_cents,
            rate_milli, amount_usd_cents, amount_ves_cents, payment_method, status, note, created_at,
-           user_seq, rate_source)
+           user_seq, rate_source, recurring_id)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, COALESCE(?13, datetime('now')),
-           (SELECT expense_seq FROM users WHERE id = ?1), ?14)
+           (SELECT expense_seq FROM users WHERE id = ?1), ?14, ?15)
          RETURNING *`,
       )
       .bind(
@@ -73,6 +75,7 @@ export class D1ExpensesRepo implements ExpensesRepo {
         e.note,
         e.createdAt ? toSqlTime(e.createdAt) : null,
         e.rateMilli === null ? null : (e.rateSource ?? null),
+        e.recurringId ?? null,
       );
     const [, inserted] = await this.db.batch<ExpenseRow>([bump, insert]);
     const row = inserted?.results[0];

@@ -11,6 +11,7 @@
   <body>
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="new" aria-selected="true">Nuevo</button>
+      <button role="tab" data-tab="recurring" aria-selected="false">Pagos</button>
       <button role="tab" data-tab="summary" aria-selected="false">Resumen</button>
       <button role="tab" data-tab="list" aria-selected="false">Recientes</button>
     </nav>
@@ -71,6 +72,16 @@
           </label>
           <button type="submit" class="primary">Registrar gasto</button>
         </form>
+      </section>
+
+      <section id="tab-recurring" class="panel" hidden>
+        <h3>🔁 Por pagar</h3>
+        <ul id="rec-pending" class="list"></ul>
+        <h3>📅 Próximos 7 días</h3>
+        <ul id="rec-upcoming" class="list"></ul>
+        <p class="hint">
+          Crea o cambia tus recurrentes con /recurrente en el bot o en el dashboard.
+        </p>
       </section>
 
       <section id="tab-summary" class="panel" hidden>

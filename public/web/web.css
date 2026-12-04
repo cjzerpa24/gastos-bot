@@ -380,6 +380,79 @@ button:disabled {
   height: 300px;
 }
 
+/* ---------- recurring (PLAN 9.2.8) */
+.rec-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.recurring-card h3,
+.rec-form h3 {
+  font-size: 14px;
+  margin: 8px 0;
+}
+
+.rec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.rec-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.rec-item .actions,
+.rec-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.rec-item button,
+.rec-actions button {
+  padding: 2px 8px;
+}
+
+.rec-form {
+  margin-top: 16px;
+}
+
+.span-all {
+  grid-column: 1 / -1;
+}
+
+.form-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+label.check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-height: 40px;
+  gap: 8px;
+  align-self: end;
+}
+
+label.check input {
+  width: auto;
+  flex: none;
+  margin: 0;
+}
+
+tr.paused td {
+  color: var(--muted);
+}
+
 /* ---------- expenses */
 details > summary {
   cursor: pointer;
@@ -487,7 +560,8 @@ tr.voided td {
 }
 
 @media (max-width: 760px) {
-  .charts {
+  .charts,
+  .rec-columns {
     grid-template-columns: 1fr;
   }
 

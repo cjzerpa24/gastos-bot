@@ -107,3 +107,15 @@ export async function createExpense(request: Request, deps: AppDeps, userId: num
     201,
   );
 }
+
+/** The JSON object of a request body, or null (too large, invalid, or not an object). */
+export async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return null;
+  try {
+    const v: unknown = JSON.parse(text);
+    return v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
