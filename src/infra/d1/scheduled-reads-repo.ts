@@ -1,6 +1,13 @@
-import type { BudgetRecord, ExpenseRecord, ScheduledReadsRepo } from "../../app/ports";
+import type {
+  BudgetRecord,
+  ExpenseRecord,
+  RateFill,
+  RateRecord,
+  ScheduledReadsRepo,
+} from "../../app/ports";
 import { toRecord as toBudget, type BudgetRow } from "./budgets-repo";
 import { toRecord as toExpense, type ExpenseRow } from "./expenses-repo";
+import { toRecord as toRate, type RateRow } from "./rates-repo";
 import { toSqlTime } from "./sql-time";
 
 /** D1 caps bound parameters at 100 per statement; the crons work in batches of ≤ 40 users. */
@@ -55,6 +62,51 @@ export class D1ScheduledReadsRepo implements ScheduledReadsRepo {
       .bind(...userIds)
       .all<BudgetRow>();
     return results.map(toBudget);
+  }
+
+  async missingRates(from: string, to: string, limit: number): Promise<ExpenseRecord[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT * FROM expenses WHERE rate_milli IS NULL AND spent_on BETWEEN ?1 AND ?2
+         ORDER BY spent_on ASC, id ASC LIMIT ?3`,
+      )
+      .bind(from, to, limit)
+      .all<ExpenseRow>();
+    return results.map(toExpense);
+  }
+
+  async ownRatesForUsers(userIds: number[], from: string, to: string): Promise<RateRecord[]> {
+    if (userIds.length === 0) return [];
+    checkIds(userIds);
+    const { results } = await this.db
+      .prepare(
+        `SELECT * FROM rates WHERE rate_date BETWEEN ?1 AND ?2
+           AND user_id IN (${placeholders(userIds.length, 3)})`,
+      )
+      .bind(from, to, ...userIds)
+      .all<RateRow>();
+    return results.map(toRate);
+  }
+
+  async fillRates(fills: (RateFill & { userId: number; id: number })[]): Promise<number> {
+    if (fills.length === 0) return 0;
+    if (fills.length > 20) throw new Error("too_many_fills"); // 4 bound values each, ≤ 100
+    const cases = (col: number) =>
+      fills.map((_, i) => `WHEN ?${String(i * 4 + 1)} THEN ?${String(i * 4 + col)}`).join(" ");
+    const params = fills.flatMap((f) => [f.id, f.rateMilli, f.amountUsdCents, f.amountVesCents]);
+    const ids = fills.map((_, i) => `?${String(i * 4 + 1)}`).join(", ");
+    // The owner check is implicit: each id belongs to exactly one user, read in the same run.
+    const res = await this.db
+      .prepare(
+        `UPDATE expenses SET
+           rate_milli = CASE id ${cases(2)} END,
+           amount_usd_cents = CASE id ${cases(3)} END,
+           amount_ves_cents = CASE id ${cases(4)} END
+         WHERE id IN (${ids}) AND rate_milli IS NULL`,
+      )
+      .bind(...params)
+      .run();
+    return res.meta.changes;
   }
 
   async reminderTargets(today: string, now: Date, limit: number): Promise<number[]> {

@@ -257,6 +257,12 @@ export interface ScheduledReadsRepo {
   ): Promise<{ userId: number; telegramUserId: number }[]>;
   expensesForUsers(userIds: number[], start: string, end: string): Promise<ExpenseRecord[]>;
   budgetsForUsers(userIds: number[]): Promise<BudgetRecord[]>;
+  /** Expenses without a rate with `from <= spent_on <= to`, oldest first, any user. */
+  missingRates(from: string, to: string, limit: number): Promise<ExpenseRecord[]>;
+  /** Own rates of these users with `from <= rate_date <= to`. */
+  ownRatesForUsers(userIds: number[], from: string, to: string): Promise<RateRecord[]>;
+  /** Fills the rate of expenses that still have none, in one statement; returns how many. */
+  fillRates(fills: (RateFill & { userId: number; id: number })[]): Promise<number>;
   /** Telegram ids with an active session, the reminder on and no own rate for `today`. */
   reminderTargets(today: string, now: Date, limit: number): Promise<number[]>;
 }

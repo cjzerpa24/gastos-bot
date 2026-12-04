@@ -7,6 +7,7 @@ import {
 } from "./app/scheduled/jobs";
 import type { AppDeps } from "./app/deps";
 import { refreshMarketRates, type MarketRateSource } from "./app/rates/market-rates";
+import { backfillMissingRates } from "./app/rates/backfill";
 import { dispatch, type AdminNotifier, type Job } from "./app/scheduled/dispatcher";
 import { summaryMessage } from "./bot/format-expenses";
 import { addMonths, currentMonth } from "./domain/dates";
@@ -23,6 +24,8 @@ export const reminderText =
 export const JOB = {
   ratesAm: "rates.am",
   ratesPm: "rates.pm",
+  backfillAm: "backfill.am",
+  backfillPm: "backfill.pm",
   monthlyReports: "monthly_reports",
   reminder: "rate_reminder",
   cleanup: "cleanup",
@@ -66,6 +69,17 @@ function ratesJob(name: string, { deps, market }: Ctx): Job {
     run: async () => {
       if (!market) return { detail: "no_api_key" };
       return { detail: `saved=${String(await refreshMarketRates(deps.marketRates, market))}` };
+    },
+  };
+}
+
+/** Fills recent expenses saved without a rate, once the new rates are in (PLAN 8.4). */
+function backfillJob(name: string, { deps }: Ctx): Job {
+  return {
+    name,
+    run: async () => {
+      const r = await backfillMissingRates(deps);
+      return { detail: `candidates=${String(r.candidates)} filled=${String(r.filled)}` };
     },
   };
 }
@@ -119,13 +133,19 @@ function jobsFor(cron: string, ctx: Ctx): Job[] | null {
     // Rates first: no reminder when the BCV rate is in.
     return [
       ratesJob(JOB.ratesAm, ctx),
+      backfillJob(JOB.backfillAm, ctx),
       monthlyReportsJob(ctx), // continues a month whose reports did not all go out on day 1
       reminderJob(ctx),
       cleanupJob(ctx),
     ];
   }
   if (cron === CRON_MARKET) {
-    return [ratesJob(JOB.ratesPm, ctx), monthlyReportsJob(ctx, true), cleanupJob(ctx, true)];
+    return [
+      ratesJob(JOB.ratesPm, ctx),
+      backfillJob(JOB.backfillPm, ctx),
+      monthlyReportsJob(ctx, true),
+      cleanupJob(ctx, true),
+    ];
   }
   if (cron === CRON_MONTHLY) return [monthlyReportsJob(ctx)];
   return null;

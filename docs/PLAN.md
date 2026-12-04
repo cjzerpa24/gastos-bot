@@ -58,6 +58,7 @@
 - 2026-12-04 — La fuente de conversión sigue siendo BCV (precedencia actual de `resolveRate`). Una preferencia BCV/USDT por usuario queda como tarea opcional 8.10, pendiente de decisión del humano.
 - 2026-12-04 — Despachador de cron (8.2). Cada trabajo tiene su nombre fijo (`rates.am`, `rates.pm`, `monthly_reports`, `rate_reminder`, `cleanup`) y su `run_key` (fecha de Caracas; el mes para `monthly_reports`). Como los cron diarios cambian de fecha, "el siguiente cron lo reintenta" se cumple así: el de las 17:30 reintenta (`retryOnly`) la limpieza y los resúmenes de ese día que quedaron en `error`; el recordatorio no se reintenta (a las 17:30 ya no sirve). Un trabajo que no terminó (`done: false`, p. ej. quedan resúmenes por enviar) queda en `running` y el próximo cron lo continúa. `ADMIN_TELEGRAM_ID` es opcional: sin él no hay avisos.
 - 2026-12-04 — Resumen mensual por lotes (8.3). La marca `monthly_report/YYYY-MM:<user_id>` se escribe **antes** de enviar, en una sola consulta para todo el lote (en lugar de una por envío, que gastaría 40 consultas). Así, una invocación que se corte a mitad nunca repite un resumen; a cambio, en ese caso raro algún usuario se queda sin él (preferible a duplicar). Los envíos de una invocación se comparten entre trabajos (`SENDS_PER_INVOCATION = 44`, dejando lugar a MontosVE y a los avisos): el día 2 con muchos usuarios, los resúmenes pendientes pueden dejar menos de 40 recordatorios.
+- 2026-12-04 — Backfill tras la descarga (8.4): en lugar de `DB.batch` con 20 `UPDATE`, un solo `UPDATE … CASE id …` (4 valores por gasto, ≤ 100 parámetros), porque cada sentencia de un lote cuenta para el tope de 50 consultas. Lectura: los gastos sin tasa de los últimos `MARKET_LOOKBACK_DAYS` días (de todos los usuarios, los más viejos primero), las tasas propias de sus dueños y la BCV del período: 4 consultas en total. La precedencia es la de `resolveRate` (`pickRate`): tasa propia del día > BCV vigente > tasa propia de los 3 días previos.
 
 ---
 
@@ -528,8 +529,8 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 **8.4 Backfill también tras la descarga automática (H3)**
 
-- [ ] 8.4.1 Después de guardar tasas de MontosVE, completar los gastos con `rate_milli IS NULL` cuya fecha esté en los últimos `MARKET_LOOKBACK_DAYS` días, usando `resolveRate` del dueño del gasto. Como máximo 20 por ejecución, con `DB.batch`. Nunca toca gastos que ya tienen tasa.
-- [ ] 8.4.2 Tests: un gasto en USD sin tasa se completa cuando llega el BCV; uno con tasa no cambia; se respeta el tope.
+- [x] 8.4.1 Después de guardar tasas de MontosVE, completar los gastos con `rate_milli IS NULL` cuya fecha esté en los últimos `MARKET_LOOKBACK_DAYS` días, usando `resolveRate` del dueño del gasto. Como máximo 20 por ejecución, con `DB.batch`. Nunca toca gastos que ya tienen tasa.
+- [x] 8.4.2 Tests: un gasto en USD sin tasa se completa cuando llega el BCV; uno con tasa no cambia; se respeta el tope.
 
 **8.5 Revisión de sensatez de las tasas (H4)**
 
