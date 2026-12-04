@@ -28,7 +28,8 @@ Commands are in Spanish because the bot is.
 
 - Every action except the account commands above requires a session.
 - The bot deletes any message that contains a password.
-- 5 failed attempts lock that Telegram user or that email/phone for 15 minutes.
+- 5 failed attempts lock that Telegram user or that email/phone for 15 minutes. Bot and web
+  failures are counted separately, and the web also caps each IP at 20 failures per hour.
 - Each user only ever sees their own data.
 
 ---

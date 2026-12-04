@@ -8,7 +8,7 @@ import { err, ok, type Result } from "../../domain/result";
 import type { PasswordHash } from "../../infra/crypto/password";
 import type { UserRecord } from "../ports";
 import type { AuthDeps } from "./deps";
-import { checkLock, idKey, recordAttempt, tgKey } from "./rate-limit";
+import { checkLock, idKey, recordAttempt, tgKey, webIdKey } from "./rate-limit";
 import { createSession, type ActiveSession } from "./session";
 import { hashToken, ipKey, randomToken } from "./web-session";
 
@@ -41,7 +41,8 @@ export async function setNewPassword(
   await deps.webSessions.revokeAllForUser(user.id, now);
   await deps.passwordResets.revokeAllForUser(user.id, now);
   await deps.webLoginLinks.revokeAllForUser(user.id, now);
-  const keys = [tgKey(user.telegramUserId), ...userIdentifiers(user).map(idKey)];
+  const ids = userIdentifiers(user);
+  const keys = [tgKey(user.telegramUserId), ...ids.map(idKey), ...ids.map(webIdKey)];
   await recordAttempt(deps.attempts, keys, true, now);
 }
 

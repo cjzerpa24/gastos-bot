@@ -502,10 +502,10 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 **8.1 Bloqueo cruzado web → bot (H1, seguridad)**
 
-- [ ] 8.1.1 Separar las claves de intentos. Login web: `ip:<ip>` y `web:id:<id>`. `/login` del bot: `tg:<id>` e `id:<id>` (sin cambios). El login web **no** consulta ni escribe `id:`, y el bot no consulta `web:id:`.
-- [ ] 8.1.2 `setNewPassword` y el login exitoso limpian también `web:id:` (como hoy hacen con `id:`).
-- [ ] 8.1.3 Límite adicional por IP en el login web: 20 intentos por hora (clave `ip:` con su propia ventana, o una nueva `ipH:`).
-- [ ] 8.1.4 Tests: 5 fallos en la web no bloquean el `/login` del bot de esa cuenta; 5 fallos en la web sí bloquean la web; 5 fallos en el bot siguen bloqueando el bot; `/recuperar` limpia ambos.
+- [x] 8.1.1 Separar las claves de intentos. Login web: `ip:<ip>` y `web:id:<id>`. `/login` del bot: `tg:<id>` e `id:<id>` (sin cambios). El login web **no** consulta ni escribe `id:`, y el bot no consulta `web:id:`.
+- [x] 8.1.2 `setNewPassword` y el login exitoso limpian también `web:id:` (como hoy hacen con `id:`).
+- [x] 8.1.3 Límite adicional por IP en el login web: 20 intentos por hora (clave `ip:` con su propia ventana, o una nueva `ipH:`).
+- [x] 8.1.4 Tests: 5 fallos en la web no bloquean el `/login` del bot de esa cuenta; 5 fallos en la web sí bloquean la web; 5 fallos en el bot siguen bloqueando el bot; `/recuperar` limpia ambos.
 
 **8.2 Cron: despachador, idempotencia y alertas (S5, H2)**
 
