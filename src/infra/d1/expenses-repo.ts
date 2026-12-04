@@ -2,7 +2,7 @@ import type { ExpenseRecord, ExpensesRepo, NewExpense, RateFill } from "../../ap
 import type { ExpenseFilter } from "../../domain/expense-filter";
 import { toSqlTime } from "./sql-time";
 
-interface ExpenseRow {
+export interface ExpenseRow {
   id: number;
   user_seq: number;
   user_id: number;
@@ -20,7 +20,7 @@ interface ExpenseRow {
   created_at: string;
 }
 
-const toRecord = (r: ExpenseRow): ExpenseRecord => ({
+export const toRecord = (r: ExpenseRow): ExpenseRecord => ({
   id: r.id,
   number: r.user_seq,
   userId: r.user_id,

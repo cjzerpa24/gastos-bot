@@ -1,5 +1,10 @@
 import type { Api } from "grammy";
-import { cleanup, monthlyReports, rateReminderTargets } from "./app/scheduled/jobs";
+import {
+  cleanup,
+  MAX_SENDS_PER_JOB,
+  monthlyReportBatch,
+  rateReminderTargets,
+} from "./app/scheduled/jobs";
 import type { AppDeps } from "./app/deps";
 import { refreshMarketRates, type MarketRateSource } from "./app/rates/market-rates";
 import { dispatch, type AdminNotifier, type Job } from "./app/scheduled/dispatcher";
@@ -34,10 +39,22 @@ async function safeSend(api: Api, chatId: number, text: string): Promise<boolean
   }
 }
 
+/**
+ * Telegram messages one invocation may send, across all its jobs. Each one is a subrequest
+ * (cap: 50), leaving room for the MontosVE fetch and the admin alerts.
+ */
+export const SENDS_PER_INVOCATION = 44;
+
 interface Ctx {
   deps: AppDeps;
   api: Api;
   market: MarketRateSource | null;
+  /** Remaining messages for this invocation, shared by its jobs. */
+  sends: { left: number };
+}
+
+function sendLimit(ctx: Ctx): number {
+  return Math.min(MAX_SENDS_PER_JOB, ctx.sends.left);
 }
 
 /** Fetches and stores the market rates. Throws on a provider failure (recorded as `error`). */
@@ -53,29 +70,36 @@ function ratesJob(name: string, { deps, market }: Ctx): Job {
   };
 }
 
-function monthlyReportsJob({ deps, api }: Ctx, retryOnly = false): Job {
+function monthlyReportsJob(ctx: Ctx, retryOnly = false): Job {
+  const { deps, api } = ctx;
   return {
     name: JOB.monthlyReports,
     runKey: addMonths(currentMonth(deps.now()), -1),
     retryOnly,
     run: async () => {
-      const reports = await monthlyReports(deps);
+      const batch = await monthlyReportBatch(deps, sendLimit(ctx));
+      ctx.sends.left -= batch.reports.length;
       let sent = 0;
-      for (const r of reports) {
+      for (const r of batch.reports) {
         if (await safeSend(api, r.telegramUserId, summaryMessage(r.report))) sent++;
       }
-      return { detail: `users=${String(reports.length)} sent=${String(sent)}` };
+      return {
+        detail: `batch=${String(batch.reports.length)} sent=${String(sent)}`,
+        done: !batch.more,
+      };
     },
   };
 }
 
-function reminderJob({ deps, api }: Ctx): Job {
+function reminderJob(ctx: Ctx): Job {
+  const { deps, api } = ctx;
   return {
     name: JOB.reminder,
     run: async () => {
+      const targets = await rateReminderTargets(deps, sendLimit(ctx));
+      ctx.sends.left -= targets.length;
       let sent = 0;
-      for (const tg of await rateReminderTargets(deps))
-        if (await safeSend(api, tg, reminderText)) sent++;
+      for (const tg of targets) if (await safeSend(api, tg, reminderText)) sent++;
       return { detail: `sent=${String(sent)}` };
     },
   };
@@ -90,12 +114,12 @@ function cleanupJob({ deps }: Ctx, retryOnly = false): Job {
 }
 
 /** The jobs of each cron, in order (crons are in UTC; see wrangler.jsonc and PLAN 8.2.2). */
-export function jobsFor(cron: string, ctx: Ctx): Job[] | null {
+function jobsFor(cron: string, ctx: Ctx): Job[] | null {
   if (cron === CRON_DAILY) {
     // Rates first: no reminder when the BCV rate is in.
     return [
       ratesJob(JOB.ratesAm, ctx),
-      monthlyReportsJob(ctx, true),
+      monthlyReportsJob(ctx), // continues a month whose reports did not all go out on day 1
       reminderJob(ctx),
       cleanupJob(ctx),
     ];
@@ -114,7 +138,7 @@ export async function runScheduled(
   market: MarketRateSource | null = null,
   adminTelegramId: number | null = null,
 ): Promise<void> {
-  const jobs = jobsFor(cron, { deps, api, market });
+  const jobs = jobsFor(cron, { deps, api, market, sends: { left: SENDS_PER_INVOCATION } });
   if (!jobs) {
     log.warn("unknown_cron", { cron });
     return;

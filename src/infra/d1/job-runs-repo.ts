@@ -49,6 +49,19 @@ export class D1JobRunsRepo implements JobRunsRepo {
     return res.meta.changes > 0;
   }
 
+  async markMany(job: string, runKeys: string[], now: Date): Promise<string[]> {
+    if (runKeys.length === 0) return [];
+    const values = runKeys.map((_, i) => `(?1, ?${String(i + 3)}, 'ok', ?2, ?2)`).join(", ");
+    const { results } = await this.db
+      .prepare(
+        `INSERT INTO job_runs (job, run_key, status, started_at, finished_at) VALUES ${values}
+         ON CONFLICT (job, run_key) DO NOTHING RETURNING run_key`,
+      )
+      .bind(job, toSqlTime(now), ...runKeys)
+      .all<{ run_key: string }>();
+    return results.map((r) => r.run_key);
+  }
+
   async recentStatuses(jobs: string[], limit: number): Promise<JobStatus[]> {
     if (jobs.length === 0) return [];
     const marks = jobs.map((_, i) => `?${String(i + 2)}`).join(", ");

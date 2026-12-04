@@ -1,12 +1,12 @@
 import type { BudgetRecord, BudgetsRepo } from "../../app/ports";
 
-interface BudgetRow {
+export interface BudgetRow {
   user_id: number;
   category: string;
   amount_usd_cents: number;
 }
 
-const toRecord = (r: BudgetRow): BudgetRecord => ({
+export const toRecord = (r: BudgetRow): BudgetRecord => ({
   userId: r.user_id,
   category: r.category,
   amountUsdCents: r.amount_usd_cents,

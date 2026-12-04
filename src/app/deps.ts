@@ -7,6 +7,7 @@ import type {
   JobRunsRepo,
   MarketRatesRepo,
   RatesRepo,
+  ScheduledReadsRepo,
 } from "./ports";
 
 /** Everything the bot layer needs. Extended in later phases (expenses, rates). */
@@ -18,4 +19,5 @@ export interface AppDeps extends AuthDeps {
   catalog: CatalogRepo;
   budgets: BudgetsRepo;
   jobRuns: JobRunsRepo;
+  scheduledReads: ScheduledReadsRepo;
 }

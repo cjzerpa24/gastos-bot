@@ -56,6 +56,8 @@
 - 2026-12-04 — **Ingresos fuera de alcance** por ahora (decisión del humano). No crear tablas ni comandos de ingresos.
 - 2026-12-04 — Gastos recurrentes (pedido del humano): Fase 9. Modos `confirm` (por defecto) y `auto`; monto fijo o variable; frecuencias mensual, quincenal, semanal y anual. Cada pago crea un gasto normal con `registerExpense` (número `#n`, tasa, aviso de presupuesto).
 - 2026-12-04 — La fuente de conversión sigue siendo BCV (precedencia actual de `resolveRate`). Una preferencia BCV/USDT por usuario queda como tarea opcional 8.10, pendiente de decisión del humano.
+- 2026-12-04 — Despachador de cron (8.2). Cada trabajo tiene su nombre fijo (`rates.am`, `rates.pm`, `monthly_reports`, `rate_reminder`, `cleanup`) y su `run_key` (fecha de Caracas; el mes para `monthly_reports`). Como los cron diarios cambian de fecha, "el siguiente cron lo reintenta" se cumple así: el de las 17:30 reintenta (`retryOnly`) la limpieza y los resúmenes de ese día que quedaron en `error`; el recordatorio no se reintenta (a las 17:30 ya no sirve). Un trabajo que no terminó (`done: false`, p. ej. quedan resúmenes por enviar) queda en `running` y el próximo cron lo continúa. `ADMIN_TELEGRAM_ID` es opcional: sin él no hay avisos.
+- 2026-12-04 — Resumen mensual por lotes (8.3). La marca `monthly_report/YYYY-MM:<user_id>` se escribe **antes** de enviar, en una sola consulta para todo el lote (en lugar de una por envío, que gastaría 40 consultas). Así, una invocación que se corte a mitad nunca repite un resumen; a cambio, en ese caso raro algún usuario se queda sin él (preferible a duplicar). Los envíos de una invocación se comparten entre trabajos (`SENDS_PER_INVOCATION = 44`, dejando lugar a MontosVE y a los avisos): el día 2 con muchos usuarios, los resúmenes pendientes pueden dejar menos de 40 recordatorios.
 
 ---
 
@@ -519,10 +521,10 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 **8.3 Cron dentro de los límites del plan gratis (H2)**
 
-- [ ] 8.3.1 Resumen mensual: una consulta con los gastos de los dos meses de **todos** los usuarios con sesión activa, más una consulta de todos los presupuestos; se agrupan en memoria y se reutilizan `summarize` y `budgetLines`. Al enviar cada mensaje, se marca `job_runs('monthly_report', 'YYYY-MM:<user_id>')`.
-- [ ] 8.3.2 Como máximo 40 envíos por invocación. Si quedan usuarios pendientes, el cron de las 09:00 de los días siguientes envía el resto (los que no tienen la marca).
-- [ ] 8.3.3 Recordatorio de tasa: una sola consulta (sesiones activas ⨝ usuarios con recordatorio ⨝ sin tasa propia hoy) y como máximo 40 envíos.
-- [ ] 8.3.4 Test de presupuesto de consultas: con 60 usuarios en D1 local, contar las llamadas a `DB.prepare`/`batch` por invocación (envoltorio espía) y verificar ≤ 45 consultas y ≤ 40 envíos; y que una segunda invocación completa el resto sin duplicar.
+- [x] 8.3.1 Resumen mensual: una consulta con los gastos de los dos meses de **todos** los usuarios con sesión activa, más una consulta de todos los presupuestos; se agrupan en memoria y se reutilizan `summarize` y `budgetLines`. Al enviar cada mensaje, se marca `job_runs('monthly_report', 'YYYY-MM:<user_id>')`.
+- [x] 8.3.2 Como máximo 40 envíos por invocación. Si quedan usuarios pendientes, el cron de las 09:00 de los días siguientes envía el resto (los que no tienen la marca).
+- [x] 8.3.3 Recordatorio de tasa: una sola consulta (sesiones activas ⨝ usuarios con recordatorio ⨝ sin tasa propia hoy) y como máximo 40 envíos.
+- [x] 8.3.4 Test de presupuesto de consultas: con 60 usuarios en D1 local, contar las llamadas a `DB.prepare`/`batch` por invocación (envoltorio espía) y verificar ≤ 45 consultas y ≤ 40 envíos; y que una segunda invocación completa el resto sin duplicar.
 
 **8.4 Backfill también tras la descarga automática (H3)**
 

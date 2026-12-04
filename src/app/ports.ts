@@ -241,6 +241,22 @@ export interface JobRunsRepo {
   resume(job: string, runKey: string, now: Date): Promise<boolean>;
   /** Inserts an `ok` mark; false if it already existed (used for per-user marks and alerts). */
   mark(job: string, runKey: string, now: Date): Promise<boolean>;
+  /** Inserts `ok` marks for these keys; returns the keys that were new (claimed by this call). */
+  markMany(job: string, runKeys: string[], now: Date): Promise<string[]>;
   /** Statuses of the latest finished runs of these jobs, newest first. */
   recentStatuses(jobs: string[], limit: number): Promise<JobStatus[]>;
+}
+
+/** Bulk reads for the crons: one query for all users instead of one per user (PLAN 8.3). */
+export interface ScheduledReadsRepo {
+  /** Users with an active session and no `monthly_report` mark for `month`, by user id. */
+  pendingMonthlyReports(
+    month: string,
+    now: Date,
+    limit: number,
+  ): Promise<{ userId: number; telegramUserId: number }[]>;
+  expensesForUsers(userIds: number[], start: string, end: string): Promise<ExpenseRecord[]>;
+  budgetsForUsers(userIds: number[]): Promise<BudgetRecord[]>;
+  /** Telegram ids with an active session, the reminder on and no own rate for `today`. */
+  reminderTargets(today: string, now: Date, limit: number): Promise<number[]>;
 }

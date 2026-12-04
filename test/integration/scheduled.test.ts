@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { cleanup, monthlyReports, rateReminderTargets } from "../../src/app/scheduled/jobs";
+import { cleanup, monthlyReportBatch, rateReminderTargets } from "../../src/app/scheduled/jobs";
 import { buildDeps } from "../../src/infra/d1/deps";
 import { CRON_DAILY, CRON_MONTHLY, reminderText } from "../../src/scheduled";
 import { makeHarness, registerViaBot } from "../bot-harness";
@@ -64,7 +64,7 @@ describe("scheduled jobs", () => {
     const r = await cleanup(deps);
     expect(r.sessions).toBeGreaterThanOrEqual(0);
     expect(await deps.sessions.listActive(deps.now())).toEqual([]);
-    expect(await monthlyReports(deps)).toEqual([]);
+    expect((await monthlyReportBatch(deps)).reports).toEqual([]);
     expect(await rateReminderTargets(deps)).toEqual([]);
   });
 });
