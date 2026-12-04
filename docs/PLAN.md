@@ -7,7 +7,7 @@
 - Última actualización: 2026-12-04
 - Fase 8 (2026-12-04): código de 8.0–8.9 y 8.12.1 hecho (527 tests), en el PR de `feat/phase-8`.
   Pendiente del humano: 8.6.5 (medir OCR), 8.7.1 (clave `age`; sin ella el deploy con migraciones
-  nuevas se detiene), 8.7.5 (restaurar un respaldo), 8.8.2 (probar la Mini App), 8.10 (decidir),
+  nuevas se detiene), 8.7.5 (restaurar un respaldo), 8.8.2 (probar la Mini App),
   8.11 (métricas de CPU) y 8.12.2 (merge y prueba manual).
 - Resumen (hasta la Fase 7): todo el código está hecho, probado (477 tests) y desplegado en
   https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). Pruebas manuales 2.12 (bot,
@@ -60,6 +60,7 @@
 - 2026-12-04 — **Ingresos fuera de alcance** por ahora (decisión del humano). No crear tablas ni comandos de ingresos.
 - 2026-12-04 — Gastos recurrentes (pedido del humano): Fase 9. Modos `confirm` (por defecto) y `auto`; monto fijo o variable; frecuencias mensual, quincenal, semanal y anual. Cada pago crea un gasto normal con `registerExpense` (número `#n`, tasa, aviso de presupuesto).
 - 2026-12-04 — La fuente de conversión sigue siendo BCV (precedencia actual de `resolveRate`). Una preferencia BCV/USDT por usuario queda como tarea opcional 8.10, pendiente de decisión del humano.
+- 2026-12-04 — 8.10 descartada (decisión del humano): la conversión automática sigue siendo siempre BCV; no hay preferencia BCV/USDT por usuario.
 - 2026-12-04 — Despachador de cron (8.2). Cada trabajo tiene su nombre fijo (`rates.am`, `rates.pm`, `monthly_reports`, `rate_reminder`, `cleanup`) y su `run_key` (fecha de Caracas; el mes para `monthly_reports`). Como los cron diarios cambian de fecha, "el siguiente cron lo reintenta" se cumple así: el de las 17:30 reintenta (`retryOnly`) la limpieza y los resúmenes de ese día que quedaron en `error`; el recordatorio no se reintenta (a las 17:30 ya no sirve). Un trabajo que no terminó (`done: false`, p. ej. quedan resúmenes por enviar) queda en `running` y el próximo cron lo continúa. `ADMIN_TELEGRAM_ID` es opcional: sin él no hay avisos.
 - 2026-12-04 — Resumen mensual por lotes (8.3). La marca `monthly_report/YYYY-MM:<user_id>` se escribe **antes** de enviar, en una sola consulta para todo el lote (en lugar de una por envío, que gastaría 40 consultas). Así, una invocación que se corte a mitad nunca repite un resumen; a cambio, en ese caso raro algún usuario se queda sin él (preferible a duplicar). Los envíos de una invocación se comparten entre trabajos (`SENDS_PER_INVOCATION = 44`, dejando lugar a MontosVE y a los avisos): el día 2 con muchos usuarios, los resúmenes pendientes pueden dejar menos de 40 recordatorios.
 - 2026-12-04 — Backfill tras la descarga (8.4): en lugar de `DB.batch` con 20 `UPDATE`, un solo `UPDATE … CASE id …` (4 valores por gasto, ≤ 100 parámetros), porque cada sentencia de un lote cuenta para el tope de 50 consultas. Lectura: los gastos sin tasa de los últimos `MARKET_LOOKBACK_DAYS` días (de todos los usuarios, los más viejos primero), las tasas propias de sus dueños y la BCV del período: 4 consultas en total. La precedencia es la de `resolveRate` (`pickRate`): tasa propia del día > BCV vigente > tasa propia de los 3 días previos.
@@ -585,7 +586,7 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 **8.10 (Opcional — requiere decisión del humano) Preferencia BCV/USDT**
 
-- [ ] 8.10.1 ⚠️ Antes de implementar, preguntar. Si se aprueba: `users.preferred_rate_source` ∈ {`bcv`, `usdt`}, `resolveRate` usa el mercado preferido en el nivel "automático", `/tasa fuente bcv|usdt` y selector en web → Cuenta. El euro BCV nunca se usa para convertir.
+- [x] 8.10.1 ~~⚠️ Antes de implementar, preguntar.~~ **Descartada** (decisión del humano, 2026-12-04: se mantiene BCV). Si se aprueba: `users.preferred_rate_source` ∈ {`bcv`, `usdt`}, `resolveRate` usa el mercado preferido en el nivel "automático", `/tasa fuente bcv|usdt` y selector en web → Cuenta. El euro BCV nunca se usa para convertir.
 
 **8.11 PBKDF2 (S10)**
 

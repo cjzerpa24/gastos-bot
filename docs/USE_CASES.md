@@ -141,4 +141,3 @@ Commands are in Spanish because the bot is.
 ## Pending
 
 - **Phase 9:** recurring expenses (rent, subscriptions…).
-- **8.10 (optional):** choose BCV or USDT as your automatic rate.
