@@ -495,7 +495,7 @@ Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estátic
 
 Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 (despachador de cron e idempotencia).
 
-- [ ] 8.0 Agregar a CLAUDE.md, sección "Reglas de operación":
+- [x] 8.0 Agregar a CLAUDE.md, sección "Reglas de operación":
   1. todo trabajo de cron es idempotente y queda registrado en `job_runs`;
   2. ninguna invocación (request o cron) puede depender de una consulta o un `fetch` por usuario sin cota: se agrega por SQL, se procesa por lotes y se respetan 50 consultas D1 y 50 subrequests;
   3. las fechas de recurrencia se calculan en America/Caracas, con tests de fin de mes y años bisiestos.
