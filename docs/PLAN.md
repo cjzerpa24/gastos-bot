@@ -2,8 +2,9 @@
 
 ## Estado
 
-- Fase actual: **cerradas 0–5 y 7**; Fase 6: 6.2–6.4 hechas, 6.1 pendiente (opcional).
-- Última actualización: 2026-12-03
+- Fase actual: **8** (riesgos y bugs, según `docs/AUDIT.md`); después la **9** (gastos recurrentes).
+  Cerradas 0–7; la 6.1 quedó cancelada.
+- Última actualización: 2026-12-04
 - Resumen: todo el código está hecho, probado (477 tests) y desplegado en
   https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). Pruebas manuales 2.12 (bot,
   incluida otra cuenta de Telegram) y 7.5 (web y recuperación de clave) aprobadas por el humano el
@@ -50,6 +51,11 @@
 - 2026-12-03 — Nombre completo en la cuenta (pedido del humano): columna opcional `users.full_name` (migración `0009`, `NULL` = sin nombre). Se pide al registrarse, después del email/teléfono (opcional, «⏭ Omitir»; agregado después a pedido del humano, ver §2.5), y se cambia con `/nombre` (o `/nombre María Pérez`; «borrar» lo quita) o en la web (Cuenta → Tu nombre; vacío lo quita). Reglas (`src/domain/full-name.ts`): se normaliza (NFC, espacios colapsados), 2–60 caracteres, solo letras de cualquier alfabeto con acentos, espacio, apóstrofo, guion y punto; sin números, símbolos ni emojis. Se usa en el saludo de `/login`, en `/perfil` y en la barra superior de la web (en lugar del email enmascarado). No sirve para iniciar sesión ni es único.
 - 2026-12-03 — Dominio propio `gastos.cztech.app` (pedido del humano; compró `cztech.app` en Cloudflare). Se agrega como Custom Domain del Worker en `wrangler.jsonc` (`routes` con `custom_domain: true`): Cloudflare crea el DNS y el certificado al desplegar. `workers.dev` sigue activo para no cortar nada durante el cambio. El código no cambia: el botón de `/app`, los enlaces de recuperar clave y el chequeo CSRF de la web toman el dominio del request. Telegram usa `PUBLIC_URL` (en `.dev.vars`) al correr `webhook:set`, que hay que volver a correr con el dominio nuevo. La cookie de la web es por dominio: en el dominio nuevo hay que volver a entrar una vez.
 - 2026-12-03 — Abrir el dashboard desde el bot sin escribir la clave (pedido del humano). El bot (`/web`, ⚙️ Más → 🖥 Abrir el dashboard, y 🖥 Ver en el dashboard bajo 📊 Resumen) manda un botón con `/web/#login=<token>`: 32 bytes aleatorios, en la base solo su SHA-256 (tabla `web_login_links`, migración `0010`, misma forma que `password_resets`), **un solo uso, 5 minutos**, y solo si el dueño sigue con sesión activa en el bot. El token va en el `#` (no llega a logs ni a `Referer`) y la página lo borra de la barra apenas lo lee; luego `POST /api/web/link-login` lo canjea por una sesión web normal (cookie `__Host-`), y si el navegador tenía otra sesión, la revoca. Un enlace nuevo anula los anteriores; cambiar la clave y "Cerrar todas las sesiones" también. 5 canjes fallidos por IP bloquean 15 min (clave `link:ip:*`, separada del login). Riesgo aceptado: quien vea el chat de Telegram desbloqueado en esos 5 minutos podría usar el enlace (ya podía usar la sesión del bot); el mensaje pide no reenviarlo.
+- 2026-12-04 — Auditoría de riesgos (`docs/AUDIT.md`). Origina la Fase 8. La web, la recuperación de clave y la consistencia de la tasa ya estaban bien resueltas; los problemas reales son H1 (bloqueo cruzado web → bot), H2 (límite de 50 consultas por invocación en los cron), la falta de idempotencia y respaldos, y el OCR sin distinguir errores ni medir consumo.
+- 2026-12-04 — 6.1 (verificar el email) **cancelada**: recuperar la clave por Telegram (`/recuperar` y el enlace de la web) cubre el caso.
+- 2026-12-04 — **Ingresos fuera de alcance** por ahora (decisión del humano). No crear tablas ni comandos de ingresos.
+- 2026-12-04 — Gastos recurrentes (pedido del humano): Fase 9. Modos `confirm` (por defecto) y `auto`; monto fijo o variable; frecuencias mensual, quincenal, semanal y anual. Cada pago crea un gasto normal con `registerExpense` (número `#n`, tasa, aviso de presupuesto).
+- 2026-12-04 — La fuente de conversión sigue siendo BCV (precedencia actual de `resolveRate`). Una preferencia BCV/USDT por usuario queda como tarea opcional 8.10, pendiente de decisión del humano.
 
 ---
 
@@ -59,7 +65,7 @@
 - Pedir el resumen de un mes y recibirlo automáticamente el día 1.
 - Cada usuario ve solo sus datos.
 
-**Fuera de alcance:** ingresos, fotos de facturas, recuperar la clave por email (Fase 6 opcional), varias monedas además de USD/VES.
+**Fuera de alcance:** ingresos (decisión del humano, 2026-12-04), recuperar la clave por email (6.1, cancelada), varias monedas además de USD/VES.
 
 ## 2. Autenticación
 
@@ -448,7 +454,7 @@ Leyenda: `[ ]` pendiente · `[x]` hecha · 👤 la hace el humano · ⚠️ Clau
 
 ### Fase 6 — Opcional
 
-- [ ] 6.1 Verificar el email con un código de 6 dígitos (proveedor de email con plan gratis) y recuperar la clave por email.
+- [~] 6.1 ~~Verificar el email con un código de 6 dígitos y recuperar la clave por email.~~ **Cancelada** (ver Decisiones 2026-12-04).
 - [x] 6.2 Tasa BCV automática con proveedor configurable, campo `source`, y respaldo manual si falla. (MontosVE: BCV dólar y euro + USDT Binance P2P; ver Decisiones 2026-12-03.)
 - [x] 6.3 Presupuestos por categoría con alertas al 80 % y al 100 % (migración `0008`, `/presupuesto`, ⚙️ Más → 🎯 Presupuestos; ver Decisiones 2026-12-03). También en `/resumen` (y el resumen mensual automático) y en el dashboard web (`GET/POST /api/web/budgets`), donde se pueden definir, cambiar y quitar.
 - [x] 6.4 Factura por foto: OCR con Workers AI (Llama 4 Scout), comercio debajo de `SENIAT`, `FECHA`, `TOTAL` en Bs. con la tasa de esa fecha; pregunta categoría y método (ver Decisiones 2026-12-03).
@@ -485,6 +491,193 @@ Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estátic
 - [x] 7.13 "🖥 Abrir el dashboard" en el bot (`/web`, ⚙️ Más y 📊 Resumen): enlace de un solo uso que abre la web con la sesión iniciada (migración `0010`); ver Decisiones 2026-12-03.
 - [x] 7.5 👤 Prueba manual en el navegador (incluye recuperar la clave desde la web y `/recuperar`).
 
+### Fase 8 — Riesgos y bugs (según `docs/AUDIT.md`)
+
+Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 (despachador de cron e idempotencia).
+
+- [ ] 8.0 Agregar a CLAUDE.md, sección "Reglas de operación":
+  1. todo trabajo de cron es idempotente y queda registrado en `job_runs`;
+  2. ninguna invocación (request o cron) puede depender de una consulta o un `fetch` por usuario sin cota: se agrega por SQL, se procesa por lotes y se respetan 50 consultas D1 y 50 subrequests;
+  3. las fechas de recurrencia se calculan en America/Caracas, con tests de fin de mes y años bisiestos.
+
+**8.1 Bloqueo cruzado web → bot (H1, seguridad)**
+
+- [ ] 8.1.1 Separar las claves de intentos. Login web: `ip:<ip>` y `web:id:<id>`. `/login` del bot: `tg:<id>` e `id:<id>` (sin cambios). El login web **no** consulta ni escribe `id:`, y el bot no consulta `web:id:`.
+- [ ] 8.1.2 `setNewPassword` y el login exitoso limpian también `web:id:` (como hoy hacen con `id:`).
+- [ ] 8.1.3 Límite adicional por IP en el login web: 20 intentos por hora (clave `ip:` con su propia ventana, o una nueva `ipH:`).
+- [ ] 8.1.4 Tests: 5 fallos en la web no bloquean el `/login` del bot de esa cuenta; 5 fallos en la web sí bloquean la web; 5 fallos en el bot siguen bloqueando el bot; `/recuperar` limpia ambos.
+
+**8.2 Cron: despachador, idempotencia y alertas (S5, H2)**
+
+- [ ] 8.2.1 Migración: `job_runs(job TEXT, run_key TEXT, status TEXT CHECK (status IN ('running','ok','error')), started_at, finished_at, detail TEXT, PRIMARY KEY (job, run_key))`. `run_key` = fecha de Caracas (`YYYY-MM-DD`), o `YYYY-MM:<user_id>` para el resumen de cada usuario.
+- [ ] 8.2.2 `runScheduled` pasa a ser un despachador que ejecuta en orden los trabajos de cada cron. Cada trabajo se salta si ya tiene `ok` para su `run_key`; si falla, queda en `error` y el siguiente cron lo reintenta.
+  - 09:00 (`0 13 * * *`): tasas → backfill (8.4) → recurrentes (Fase 9) → resúmenes mensuales pendientes (8.3) → recordatorio → limpieza.
+  - 17:30 (`30 21 * * *`): tasas → backfill.
+  - Día 1 (`0 12 1 * *`): resúmenes mensuales (8.3).
+- [ ] 8.2.3 Variable `ADMIN_TELEGRAM_ID`. Aviso al admin cuando un trabajo termina en `error`, cuando MontosVE falla en dos ejecuciones seguidas y cuando una tasa se descarta por sospechosa (8.5). Máximo un aviso por trabajo y día.
+- [ ] 8.2.4 Tests del despachador: orden, salto por idempotencia, reintento tras `error`, aviso al admin sin repetir.
+
+**8.3 Cron dentro de los límites del plan gratis (H2)**
+
+- [ ] 8.3.1 Resumen mensual: una consulta con los gastos de los dos meses de **todos** los usuarios con sesión activa, más una consulta de todos los presupuestos; se agrupan en memoria y se reutilizan `summarize` y `budgetLines`. Al enviar cada mensaje, se marca `job_runs('monthly_report', 'YYYY-MM:<user_id>')`.
+- [ ] 8.3.2 Como máximo 40 envíos por invocación. Si quedan usuarios pendientes, el cron de las 09:00 de los días siguientes envía el resto (los que no tienen la marca).
+- [ ] 8.3.3 Recordatorio de tasa: una sola consulta (sesiones activas ⨝ usuarios con recordatorio ⨝ sin tasa propia hoy) y como máximo 40 envíos.
+- [ ] 8.3.4 Test de presupuesto de consultas: con 60 usuarios en D1 local, contar las llamadas a `DB.prepare`/`batch` por invocación (envoltorio espía) y verificar ≤ 45 consultas y ≤ 40 envíos; y que una segunda invocación completa el resto sin duplicar.
+
+**8.4 Backfill también tras la descarga automática (H3)**
+
+- [ ] 8.4.1 Después de guardar tasas de MontosVE, completar los gastos con `rate_milli IS NULL` cuya fecha esté en los últimos `MARKET_LOOKBACK_DAYS` días, usando `resolveRate` del dueño del gasto. Como máximo 20 por ejecución, con `DB.batch`. Nunca toca gastos que ya tienen tasa.
+- [ ] 8.4.2 Tests: un gasto en USD sin tasa se completa cuando llega el BCV; uno con tasa no cambia; se respeta el tope.
+
+**8.5 Revisión de sensatez de las tasas (H4)**
+
+- [ ] 8.5.1 Variable `RATE_SUSPICIOUS_PCT` (por defecto 25). Antes del `upsert`, comparar cada cotización con la última guardada del mismo mercado y par; si la variación supera el umbral, **no se guarda**, se loguea y se avisa al admin (8.2.3). La carga manual con `/tasa` no tiene este control.
+- [ ] 8.5.2 Tests: variación normal se guarda; ×10 se descarta y avisa; primera cotización (sin historial) se guarda.
+
+**8.6 OCR (H5)**
+
+- [ ] 8.6.1 Variable `OCR_MODEL` (por defecto el actual, `@cf/meta/llama-4-scout-17b-16e-instruct`) leída desde `env`.
+- [ ] 8.6.2 Distinguir errores de Workers AI:
+  - cuota diaria agotada → "📷 La lectura de facturas llegó a su límite de hoy; vuelve a estar disponible a las 8:00 p. m. (hora de Caracas). Mientras tanto, regístrala con ➕ Nuevo gasto." y aviso al admin;
+  - modelo restringido (403 / 5035) → mensaje de no disponible y aviso al admin;
+  - otros → el mensaje actual.
+- [ ] 8.6.3 Límite por usuario `OCR_DAILY_LIMIT_PER_USER` (por defecto 15) con un contador diario en D1 (tabla `usage_counters(user_id, kind, day, count)` o equivalente). Al llegar al límite, el mismo mensaje con ➕ Nuevo gasto.
+- [ ] 8.6.4 Fecha de la factura con más de 90 días de antigüedad → se muestra con los botones "✅ Es correcta" / "📅 Usar hoy" antes de seguir (posible error de lectura del año).
+- [ ] 8.6.5 ⚠️ Medir en producción, con 3 facturas reales, las Neurons por lectura (dashboard de Workers AI) y el CPU (`wrangler tail`) con la foto más grande y con la de ~1280 px. Anotar en `docs/AUDIT.md` y proponer el tamaño. **No cambiar la selección de foto sin esa medición**, porque las facturas largas pueden necesitar más resolución.
+- [ ] 8.6.6 Tests con el binding simulado: cuota agotada, 403, límite por usuario, fecha vieja.
+
+**8.7 Respaldos (H8)**
+
+- [ ] 8.7.1 👤 Generar un par de claves con `age-keygen`, guardar la privada fuera del repo y cargar la pública como secreto de GitHub `BACKUP_AGE_PUBLIC_KEY`.
+- [ ] 8.7.2 Workflow `backup.yml`: semanal (domingo 06:00 UTC) y manual (`workflow_dispatch`). `wrangler d1 export gastos --remote --output backup.sql` → `gzip` → cifrado con `age` → artifact con retención de 90 días. **Nunca subir el SQL sin cifrar.**
+- [ ] 8.7.3 `deploy.yml`: antes de "Apply D1 migrations", el mismo respaldo cifrado (solo si hay migraciones nuevas: comparar con `wrangler d1 migrations list --remote`).
+- [ ] 8.7.4 `docs/RUNBOOK.md`: descargar el artifact, descifrar, restaurar en una D1 local y en una base remota nueva, y apuntar `wrangler.jsonc` a ella.
+- [ ] 8.7.5 ⚠️ Prueba de restauración en local con un respaldo real y comparación de conteos por tabla. Anotar la fecha en el RUNBOOK.
+
+**8.8 Avisos de cuenta y cabeceras (H6, H7)**
+
+- [ ] 8.8.1 Aviso por Telegram en cada inicio de sesión web (con clave o con enlace del bot): "🖥 Nuevo inicio de sesión en la web (dd/mm hh:mm, navegador aproximado)", con el botón "🚫 No fui yo", que revoca todas las sesiones web y sugiere `/clave`.
+- [ ] 8.8.2 `public/_headers` para `/miniapp/*`: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` y una CSP que permita el script de `https://telegram.org` y `frame-ancestors https://web.telegram.org`. ⚠️ 👤 Probar la Mini App en el móvil, en Telegram Desktop y en Telegram Web antes de cerrar la tarea; si algo falla, revertir la CSP y dejar solo las otras dos cabeceras.
+- [ ] 8.8.3 Tests del aviso y del botón "No fui yo".
+
+**8.9 Trazabilidad de la tasa (S3)**
+
+- [ ] 8.9.1 Migración: `expenses.rate_source TEXT` (nullable; los gastos existentes quedan en `NULL` = "anterior").
+- [ ] 8.9.2 `registerExpense` guarda `rate.source` (`explicit`, `exact`, `bcv`, `recent`); el backfill de `/tasa` guarda `exact` y el de 8.4 guarda la fuente que devuelva `resolveRate`.
+- [ ] 8.9.3 CSV: columna nueva **al final**, `Fuente tasa` (no cambia el orden actual). Web: la fuente aparece en el detalle o tooltip del gasto.
+- [ ] 8.9.4 `/resumen`: si el mes mezcla BCV con tasas propias, una línea "Tasas usadas: 30 BCV · 2 propias".
+
+**8.10 (Opcional — requiere decisión del humano) Preferencia BCV/USDT**
+
+- [ ] 8.10.1 ⚠️ Antes de implementar, preguntar. Si se aprueba: `users.preferred_rate_source` ∈ {`bcv`, `usdt`}, `resolveRate` usa el mercado preferido en el nivel "automático", `/tasa fuente bcv|usdt` y selector en web → Cuenta. El euro BCV nunca se usa para convertir.
+
+**8.11 PBKDF2 (S10)**
+
+- [ ] 8.11.1 Revisar en las métricas del Worker si hubo errores `exceededCpu` en los últimos 7 días y anotarlo en `docs/AUDIT.md`. Si los hay, detenerse y proponer las opciones ya documentadas en Decisiones (1.9).
+
+**8.12 Cierre**
+
+- [ ] 8.12.1 Actualizar `docs/USE_CASES.md` (avisos de inicio de sesión, límites de OCR, fuente de la tasa) y `docs/AUDIT.md` (estado de cada hallazgo).
+- [ ] 8.12.2 ⚠️ Merge a `main` (despliega solo) y 👤 prueba manual: login web con aviso, 5 fallos web sin bloquear el bot, factura por foto, `/resumen`.
+
+**Aceptación de la Fase 8:** H1–H8 resueltos o con decisión registrada; ningún cron depende de una consulta por usuario; correr un cron dos veces no duplica envíos; existe un respaldo cifrado restaurado al menos una vez.
+
+### Fase 9 — Gastos recurrentes
+
+Pedido del humano. Una **plantilla** (alquiler, internet, condominio, suscripciones) genera una
+**ocurrencia** en cada fecha que le toca. La ocurrencia se convierte en un gasto normal al pagarla
+(modo `confirm`) o sola (modo `auto`).
+
+**9.0 Reglas**
+
+| Campo | Valores |
+|---|---|
+| Monto | fijo (`amount_cents` + `currency`) o **variable** (luz, agua: se pide en cada ocurrencia) |
+| Frecuencia | `monthly` (día 1–31), `semimonthly` (dos días; por defecto 15 y último), `weekly` (día de la semana), `yearly` (día y mes) |
+| Modo | `confirm` (por defecto): aviso con botones. `auto`: registra el gasto como Pagado y avisa. **Monto variable ⇒ siempre `confirm`** |
+| Aviso previo | `remind_days_before` de 0 a 7 (por defecto 0) |
+| Vigencia | `start_date`, `end_date` opcional, pausada o activa |
+
+- Fechas en America/Caracas. Día 29–31 en un mes que no lo tiene → último día del mes. "Último" = último día del mes.
+- Si el cron no corrió algún día, se generan las ocurrencias atrasadas de hasta 31 días hacia atrás.
+- **Pagar una ocurrencia** = `registerExpense` con los datos de la plantilla. Así el gasto recibe su `#n`, la tasa vigente con su `rate_source` (8.9) y el aviso de presupuesto. `spent_on` = día de la confirmación (el pago real) o la fecha elegida con 📅. En modo `auto`, `spent_on` = `due_date`.
+- La categoría y el método se guardan por **nombre**, como en `expenses`. Si al pagar ya no existen en el catálogo del usuario (oculto o borrado), se piden con los botones del borrador (`expense_draft`).
+- Si se borra con `/borrar` el gasto de una ocurrencia, la ocurrencia vuelve a `pending` (en el caso de uso, no por FK) para que no se pierda en silencio.
+- Máximo `MAX_RECURRING_PER_USER` (por defecto 50) plantillas activas por usuario.
+- Los gastos generados cuentan en presupuestos y resúmenes como cualquier otro. Las ocurrencias pendientes no.
+
+**9.1 Modelo de datos** (migración nueva)
+
+```sql
+CREATE TABLE recurring_expenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  description TEXT NOT NULL,
+  category TEXT NOT NULL,
+  payment_method TEXT NOT NULL,
+  currency TEXT NOT NULL CHECK (currency IN ('USD','VES')),
+  amount_cents INTEGER,                         -- NULL = monto variable
+  frequency TEXT NOT NULL CHECK (frequency IN ('monthly','semimonthly','weekly','yearly')),
+  day_of_month INTEGER,                         -- monthly, yearly y primer día de semimonthly
+  second_day_of_month INTEGER,                  -- semimonthly; 0 = último día
+  weekday INTEGER,                              -- weekly: 1 = lunes … 7 = domingo
+  month_of_year INTEGER,                        -- yearly
+  mode TEXT NOT NULL DEFAULT 'confirm' CHECK (mode IN ('confirm','auto')),
+  remind_days_before INTEGER NOT NULL DEFAULT 0 CHECK (remind_days_before BETWEEN 0 AND 7),
+  start_date TEXT NOT NULL,
+  end_date TEXT,
+  paused INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (amount_cents IS NULL OR amount_cents > 0),
+  CHECK (NOT (amount_cents IS NULL AND mode = 'auto'))
+);
+CREATE INDEX idx_recurring_user ON recurring_expenses(user_id, paused);
+
+CREATE TABLE recurring_occurrences (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recurring_id INTEGER NOT NULL REFERENCES recurring_expenses(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  due_date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','paid','skipped')),
+  expense_id INTEGER,                           -- expenses.id del gasto creado
+  reminded_at TEXT,
+  followup_at TEXT,                             -- recordatorio a los 3 días (una sola vez)
+  resolved_at TEXT,
+  UNIQUE (recurring_id, due_date)               -- idempotencia de la generación
+);
+CREATE INDEX idx_occ_user_status ON recurring_occurrences(user_id, status, due_date);
+
+ALTER TABLE expenses ADD COLUMN recurring_id INTEGER;  -- sin FK: el gasto sobrevive si se borra la plantilla
+```
+
+**9.2 Tareas**
+
+- [ ] 9.2.1 Migración del 9.1.
+- [ ] 9.2.2 `src/domain/recurrence.ts` (puro): `occurrencesBetween(rule, from, to)` y `nextOccurrence(rule, after)`. Tests: días 29, 30 y 31; febrero en año bisiesto y no bisiesto; quincenal con "último"; semanal; anual del 29/02; `start_date` y `end_date`; pausadas; alcance de 31 días.
+- [ ] 9.2.3 Repos D1 y casos de uso (`src/app/recurring/`): crear, editar, pausar, reanudar, eliminar (los gastos ya generados se conservan), listar, pagar, cambiar el monto, elegir otra fecha y omitir una ocurrencia. Tests de aislamiento entre usuarios y del límite por usuario.
+- [ ] 9.2.4 Trabajo `recurring` en el despachador de las 09:00 (8.2.2), después de tasas y backfill:
+  1. una consulta con las plantillas activas que tienen fechas por generar;
+  2. `INSERT … ON CONFLICT DO NOTHING` por lotes con `DB.batch`;
+  3. ocurrencias `auto` → `registerExpense` + aviso;
+  4. avisos de `confirm`, avisos previos y recordatorio a los 3 días.
+  Respeta el presupuesto de 8.3 (≤ 45 consultas, ≤ 40 envíos); lo que no alcance queda para la siguiente ejecución. Idempotente con `job_runs`.
+- [ ] 9.2.5 `/borrar` de un gasto con ocurrencia → la ocurrencia vuelve a `pending`. Con test.
+- [ ] 9.2.6 Bot:
+  - `/recurrente`: asistente con botones: descripción → monto y moneda, o "Variable" → categoría → método → frecuencia (Mensual · Quincenal · Semanal · Anual) → día(s) → modo (Pedir confirmación · Registrar solo) → aviso previo → resumen y ✅ Guardar.
+  - Versión de una línea, que reutiliza el parser de `/g` (monto, moneda, categoría y método sin `#`/`@`) con estos tokens extra: `mensual | quincenal | semanal | anual`, `dia=5`, `dias=15,ultimo`, `dia=lunes`, `fecha=15/01`, `auto`, `aviso=1`, `desde=`, `hasta=`. Ejemplo: `/recurrente 20 usd internet zelle mensual dia=5`.
+  - `/recurrentes`: lista con la próxima fecha y los botones ⏸️ Pausar / ▶️ Reanudar · ✏️ Editar · 🗑️ Eliminar (con confirmación).
+  - Aviso de ocurrencia: "🔁 Internet · $20.00 · vence hoy" con los botones ✅ Pagado · ✏️ Otro monto · 📅 Otra fecha · ⏭️ Omitir (si el monto es variable, pide el monto primero).
+  - Entrada 🔁 Recurrentes en ⚙️ Más. `callback_data` corto.
+- [ ] 9.2.7 Resumen (`/resumen`, el mensual automático y la web): sección "🔁 Recurrentes del mes: 5 · $120.00 — 3 pagados · 1 pendiente · 1 omitido" y **proyección**: "Gastado $800 + por pagar $150 = proyectado $950". Los montos variables usan el último pago de esa plantilla, marcados "≈".
+- [ ] 9.2.8 Web: sección "Recurrentes" en la pestaña Gastos (tabla, crear, editar, pausar, eliminar) y tarjeta "Próximos pagos (7 días) / Pendientes de confirmar" en el Dashboard, con acción ✅ Pagado. Endpoints `/api/web/recurring*` con la protección CSRF existente. Textos en ES y EN (`public/web/i18n.js`).
+- [ ] 9.2.9 Mini App: lista de próximos pagos con ✅ Pagado (sin edición).
+- [ ] 9.2.10 CSV: columna `Recurrente` (descripción de la plantilla, o vacío) al final, después de `Fuente tasa`.
+- [ ] 9.2.11 Aviso al crear una plantilla cuyo monto mensual equivalente supere por sí solo el 80 % del presupuesto de su categoría.
+- [ ] 9.2.12 Actualizar `docs/USE_CASES.md` (nueva sección "Gastos recurrentes"), README y la ayuda del bot (`/ayuda`).
+- [ ] 9.2.13 ⚠️ Merge a `main` y 👤 prueba manual: un mensual fijo con vencimiento hoy, uno variable, uno `auto` y uno quincenal; verificar avisos, pago, omisión, `/borrar` del gasto generado, resumen y dashboard.
+
+**Aceptación de la Fase 9:** correr el cron dos veces no duplica ocurrencias ni gastos; las fechas de fin de mes y de años bisiestos son correctas; toda ocurrencia tiene camino para resolverse (pagar, omitir o volver a pendiente); el resumen y el dashboard muestran los recurrentes y la proyección.
+
 ---
 
 ## 9. Riesgos conocidos
@@ -498,3 +691,7 @@ Pedido del humano (ver Decisiones). Mismo repo y mismo Worker: páginas estátic
 - **Cron en UTC:** documentado en §7.
 - **Workers no acepta PBKDF2 con más de 100000 iteraciones**, y no hay bcrypt ni argon2 nativos.
 - **Telegram reintenta el webhook si no recibe 200:** responder rápido y que los handlers sean idempotentes cuando aplique (deduplicar por `update_id` si hace falta).
+- **Límites por invocación del plan gratis** (también en los cron): 50 consultas D1, 50 subrequests y 10 ms de CPU. Sin 8.3, el resumen mensual falla desde unos 17 usuarios activos (ver `docs/AUDIT.md`, H2).
+- **Workers AI:** 10.000 Neurons/día compartidas por todos los modelos, con reinicio a las 00:00 UTC (20:00 en Caracas); al agotarse, las llamadas fallan. Cloudflare puede restringir modelos al plan pago (en julio de 2026 lo hizo con algunos): por eso `OCR_MODEL` es configurable (8.6).
+- **MontosVE es el único proveedor de tasas** (plan gratis: 500 consultas/mes, 3 días de historial). Si falla, queda la carga manual; 8.2.3 avisa al admin y 8.4 completa los gastos cuando la tasa vuelve.
+- **D1 Time Travel cubre solo 7 días** en el plan gratis: no reemplaza los respaldos cifrados de 8.7.
