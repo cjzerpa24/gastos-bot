@@ -7,5 +7,7 @@ MONTOSVE_API_KEY=replace-with-montosve-key
 # Optional: your Telegram user id, to receive cron/OCR alerts (PLAN 8.2.3).
 # In production set it as a var in the Cloudflare dashboard or with `wrangler secret put`.
 ADMIN_TELEGRAM_ID=
+# Optional: max daily move (%) of a downloaded rate before it is discarded (default 25).
+# RATE_SUSPICIOUS_PCT=25
 # Only used by scripts/set-webhook.ts
 PUBLIC_URL=https://gastos.cztech.app

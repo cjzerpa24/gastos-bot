@@ -1,3 +1,5 @@
+import { DEFAULT_RATE_SUSPICIOUS_PCT } from "./domain/market-rates";
+
 /** Bindings, vars and secrets available to the Worker. */
 export interface Env {
   DB: D1Database;
@@ -13,6 +15,8 @@ export interface Env {
   // vars
   /** Telegram user id that receives operational alerts (PLAN 8.2.3). Optional. */
   ADMIN_TELEGRAM_ID?: string;
+  /** Max daily move (%) of a downloaded rate before it is discarded (PLAN 8.5). Default 25. */
+  RATE_SUSPICIOUS_PCT?: string;
   REGISTRATION_MODE: string;
   PBKDF2_ITERATIONS: string;
   SESSION_TTL_DAYS: string;
@@ -25,6 +29,7 @@ export interface Config {
   pbkdf2Iterations: number;
   sessionTtlDays: number;
   adminTelegramId: number | null;
+  rateSuspiciousPct: number;
 }
 
 const MAX_PBKDF2_ITERATIONS = 100_000;
@@ -43,6 +48,7 @@ export function readConfig(env: Env): Config {
       MAX_PBKDF2_ITERATIONS,
     ),
     sessionTtlDays: positiveInt(env.SESSION_TTL_DAYS, 30),
+    rateSuspiciousPct: positiveInt(env.RATE_SUSPICIOUS_PCT, DEFAULT_RATE_SUSPICIOUS_PCT),
     adminTelegramId: env.ADMIN_TELEGRAM_ID ? positiveInt(env.ADMIN_TELEGRAM_ID, 0) || null : null,
   };
 }

@@ -534,8 +534,8 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 **8.5 Revisión de sensatez de las tasas (H4)**
 
-- [ ] 8.5.1 Variable `RATE_SUSPICIOUS_PCT` (por defecto 25). Antes del `upsert`, comparar cada cotización con la última guardada del mismo mercado y par; si la variación supera el umbral, **no se guarda**, se loguea y se avisa al admin (8.2.3). La carga manual con `/tasa` no tiene este control.
-- [ ] 8.5.2 Tests: variación normal se guarda; ×10 se descarta y avisa; primera cotización (sin historial) se guarda.
+- [x] 8.5.1 Variable `RATE_SUSPICIOUS_PCT` (por defecto 25). Antes del `upsert`, comparar cada cotización con la última guardada del mismo mercado y par; si la variación supera el umbral, **no se guarda**, se loguea y se avisa al admin (8.2.3). La carga manual con `/tasa` no tiene este control.
+- [x] 8.5.2 Tests: variación normal se guarda; ×10 se descarta y avisa; primera cotización (sin historial) se guarda.
 
 **8.6 OCR (H5)**
 

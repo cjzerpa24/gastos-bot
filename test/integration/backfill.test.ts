@@ -66,7 +66,7 @@ describe("rate backfill after the market download", () => {
     const withRate = await add("2070-05-12", "USD", 2000, 300_000);
     const old = await add("2070-04-01", "USD", 500, null); // outside the lookback window
 
-    await runScheduled(CRON_MARKET, deps, api, bcv("2070-05-11", 500_000));
+    await runScheduled(CRON_MARKET, deps, api, { market: bcv("2070-05-11", 500_000) });
 
     const get = async (n: number) => deps.expenses.findByNumber(userId, n);
     expect(await get(usd.number)).toMatchObject({

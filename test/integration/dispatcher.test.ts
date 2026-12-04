@@ -139,13 +139,44 @@ describe("scheduled crons through the dispatcher", () => {
     const { api, sent } = fakeApi();
     const admin = 777;
     const morning = buildDeps(env, () => new Date("2052-04-04T13:00:00Z"));
-    await runScheduled(CRON_DAILY, morning, api, failing, admin);
+    await runScheduled(CRON_DAILY, morning, api, { market: failing, adminTelegramId: admin });
     expect(sent.filter((s) => s.chatId === admin)).toHaveLength(0);
     const evening = buildDeps(env, () => new Date("2052-04-04T21:30:00Z"));
-    await runScheduled(CRON_MARKET, evening, api, failing, admin);
-    await runScheduled(CRON_MARKET, evening, api, failing, admin);
+    await runScheduled(CRON_MARKET, evening, api, { market: failing, adminTelegramId: admin });
+    await runScheduled(CRON_MARKET, evening, api, { market: failing, adminTelegramId: admin });
     const alerts = sent.filter((s) => s.chatId === admin);
     expect(alerts).toHaveLength(1);
     expect(alerts[0]?.text).toContain("rates.pm");
+  });
+});
+
+describe("suspicious market rates", () => {
+  it("are not stored and alert the admin once a day", async () => {
+    const quote = (rateMilli: number, rateDate: string) => ({
+      market: "bcv" as const,
+      pair: "USD/VES" as const,
+      rateDate,
+      rateMilli,
+      sourceUpdatedAt: `${rateDate}T01:00:00.000Z`,
+    });
+    const deps = buildDeps(env, () => new Date("2053-09-09T13:00:00Z"));
+    await deps.marketRates.upsert(quote(934_295, "2053-09-08"));
+    const bad: MarketRateSource = {
+      fetchLatest: () => Promise.resolve([quote(9_342_950, "2053-09-09")]),
+    };
+    const { api, sent } = fakeApi();
+    const admin = 778;
+    await runScheduled(CRON_DAILY, deps, api, { market: bad, adminTelegramId: admin });
+    const pm = buildDeps(env, () => new Date("2053-09-09T21:30:00Z"));
+    await runScheduled(CRON_MARKET, pm, api, { market: bad, adminTelegramId: admin });
+
+    const alerts = sent.filter((s) => s.chatId === admin);
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.text).toContain("descarté una tasa sospechosa");
+    expect(alerts[0]?.text).toContain("9.342,95 Bs (la anterior: 934,295 Bs)");
+    expect(
+      (await deps.marketRates.latestBetween("bcv", "USD/VES", "2053-09-01", "2053-09-30"))
+        ?.rateMilli,
+    ).toBe(934_295);
   });
 });

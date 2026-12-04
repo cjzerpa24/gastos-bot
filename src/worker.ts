@@ -116,13 +116,12 @@ export function createWorker(
     },
 
     async scheduled(controller: { cron: string }, env: Env): Promise<void> {
-      await runScheduled(
-        controller.cron,
-        makeDeps(env),
-        getBot(env).api,
-        makeMarketSource(env),
-        readConfig(env).adminTelegramId,
-      );
+      const config = readConfig(env);
+      await runScheduled(controller.cron, makeDeps(env), getBot(env).api, {
+        market: makeMarketSource(env),
+        adminTelegramId: config.adminTelegramId,
+        rateSuspiciousPct: config.rateSuspiciousPct,
+      });
     },
   };
 }
