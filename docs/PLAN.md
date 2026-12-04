@@ -70,6 +70,7 @@
 
 ---
 - 2026-12-04 — Fase 9, cron de recurrentes: un pago `auto` cuesta ~11 consultas D1, así que el trabajo `recurring` mide las consultas de la invocación (`infra/d1/query-counter.ts`, envuelve `env.DB` en `scheduled`) y paga solo los que caben en el tope de 45 (máx. 2 por corrida); lo demás sigue a las 17:30 y los días siguientes, con `spent_on` = fecha de vencimiento. A las 09:00 corre después de los resúmenes mensuales y antes del recordatorio de tasa (los vencimientos tienen prioridad en los envíos); a las 17:30 corre al final. La limpieza (`cleanup`) pasa a correr solo a las 17:30 para que la corrida de las 09:00 quepa en el presupuesto.
+- 2026-12-04 — Fase 9, bot: `/recurrentes` muestra la lista con un botón por plantilla, y el detalle trae ⏸️/▶️ · ✏️ · 🗑️ (cuatro botones por plantilla superarían el límite de 100 botones de Telegram con 50 plantillas). ✏️ Editar envía la plantilla en su forma de una línea (`#alias @alias`) para copiarla, cambiarla y reenviarla. En la línea, sin `dia=` / `dias=` / `fecha=`, el día sale de la fecha de inicio (quincenal: 15 y último); `desde=15/01` sin año es la próxima fecha así (no la pasada, como en `d=`); `variable` en lugar del monto = monto variable; la palabra suelta `auto` siempre es el modo. Se agregó 📋 Por pagar (ocurrencias pendientes con sus botones) por si se pierde un aviso.
 
 ## 1. Objetivo y alcance
 
@@ -680,7 +681,7 @@ ALTER TABLE expenses ADD COLUMN recurring_id INTEGER;  -- sin FK: el gasto sobre
   4. avisos de `confirm`, avisos previos y recordatorio a los 3 días.
   Respeta el presupuesto de 8.3 (≤ 45 consultas, ≤ 40 envíos); lo que no alcance queda para la siguiente ejecución. Idempotente con `job_runs`.
 - [x] 9.2.5 `/borrar` de un gasto con ocurrencia → la ocurrencia vuelve a `pending`. Con test.
-- [ ] 9.2.6 Bot:
+- [x] 9.2.6 Bot:
   - `/recurrente`: asistente con botones: descripción → monto y moneda, o "Variable" → categoría → método → frecuencia (Mensual · Quincenal · Semanal · Anual) → día(s) → modo (Pedir confirmación · Registrar solo) → aviso previo → resumen y ✅ Guardar.
   - Versión de una línea, que reutiliza el parser de `/g` (monto, moneda, categoría y método sin `#`/`@`) con estos tokens extra: `mensual | quincenal | semanal | anual`, `dia=5`, `dias=15,ultimo`, `dia=lunes`, `fecha=15/01`, `auto`, `aviso=1`, `desde=`, `hasta=`. Ejemplo: `/recurrente 20 usd internet zelle mensual dia=5`.
   - `/recurrentes`: lista con la próxima fecha y los botones ⏸️ Pausar / ▶️ Reanudar · ✏️ Editar · 🗑️ Eliminar (con confirmación).

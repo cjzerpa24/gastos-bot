@@ -1,5 +1,6 @@
 import { InlineKeyboard } from "grammy";
 import { registerExpense } from "../../app/expenses/register-expense";
+import { payOccurrence } from "../../app/recurring/recurring";
 import { budgetAlertMessage } from "../../domain/budget";
 import {
   byCode,
@@ -17,6 +18,7 @@ import { looksLikeExpense, type ParsedExpense } from "../../domain/parse-expense
 import { clearFlow, setFlow, userCatalog, type BotContext } from "../context";
 import { expenseConfirmation, noRateMessage } from "../format-expenses";
 import { categoryKeyboard, confirmationKeyboard, methodKeyboard } from "../keyboards";
+import { paidReply, payErrorText } from "../recurring-format";
 
 export const DRAFT_FLOW = "expense_draft";
 
@@ -44,6 +46,8 @@ export interface DraftData {
   /** Raw `#…` / `@…` text that did not resolve, to suggest alternatives later. */
   categoryInput: string | null;
   methodInput: string | null;
+  /** Paying a recurring occurrence whose category or method left the catalog (PLAN 9.0). */
+  occurrenceId?: number;
 }
 
 export function toDraftData(p: ParsedExpense): DraftData {
@@ -85,6 +89,7 @@ export function parseDraftData(raw: Record<string, unknown>): DraftData | null {
     method: typeof d.method === "string" ? d.method : null,
     categoryInput: typeof d.categoryInput === "string" ? d.categoryInput : null,
     methodInput: typeof d.methodInput === "string" ? d.methodInput : null,
+    ...(typeof d.occurrenceId === "number" ? { occurrenceId: d.occurrenceId } : {}),
   };
 }
 
@@ -161,6 +166,16 @@ export async function finalizeDraft(
   await clearFlow(ctx);
   if (!session || !category || !method)
     return { text: "⌛ El borrador venció. Envía el gasto de nuevo." };
+  if (d.occurrenceId !== undefined) {
+    const paid = await payOccurrence(ctx.app.deps, session.userId, d.occurrenceId, {
+      amountCents: d.amountCents,
+      spentOn: d.spentOn,
+      category: category.name,
+      paymentMethod: method.name,
+    });
+    if (!paid.ok) return { text: payErrorText(paid.error) };
+    return paidReply(paid.value);
+  }
   const r = await registerExpense(ctx.app.deps, session.userId, { ...d, category, method });
   if (!r.ok) return { text: noRateMessage(r.error.date) };
   const e = r.value.expense;

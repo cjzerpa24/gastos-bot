@@ -205,6 +205,9 @@ describe("occurrences", () => {
       ok: false,
       error: { kind: "catalog", missing: "category" },
     });
+    // The bot then asks for another one with the draft buttons.
+    const paid = await payOccurrence(deps, userId, occ.id, { category: "Otros" });
+    expect(paid.ok && paid.value.expense.category).toBe("Otros");
   });
 
   it("skip resolves it without an expense", async () => {

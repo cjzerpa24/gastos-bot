@@ -199,7 +199,13 @@ export async function payOccurrence(
   >,
   userId: number,
   occurrenceId: number,
-  opts: { amountCents?: number | null; spentOn?: string } = {},
+  opts: {
+    amountCents?: number | null;
+    spentOn?: string;
+    /** Picked with the draft buttons when the template's one is no longer in the catalog. */
+    category?: string;
+    paymentMethod?: string;
+  } = {},
 ): Promise<Result<PaidOccurrence, PayError>> {
   const occ = await deps.recurring.getOccurrence(userId, occurrenceId);
   if (!occ) return err({ kind: "not_found" });
@@ -209,9 +215,9 @@ export async function payOccurrence(
   if (amount === null) return err({ kind: "amount_required" });
   if (!Number.isInteger(amount) || amount <= 0) return err({ kind: "amount" });
   const catalog = await loadCatalog(deps.catalog, userId);
-  const category = byName(catalog.categories, t.category);
+  const category = byName(catalog.categories, opts.category ?? t.category);
   if (!category) return err({ kind: "catalog", missing: "category" });
-  const method = byName(catalog.methods, t.paymentMethod);
+  const method = byName(catalog.methods, opts.paymentMethod ?? t.paymentMethod);
   if (!method) return err({ kind: "catalog", missing: "method" });
 
   if (!(await deps.recurring.claimOccurrence(userId, occurrenceId, "paid", deps.now())))

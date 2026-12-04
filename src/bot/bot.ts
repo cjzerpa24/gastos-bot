@@ -25,6 +25,17 @@ import { menuCommand, menuText, registerMenuCallbacks } from "./commands/menu";
 import { handleNewExpenseStep, NEW_EXPENSE_FLOW } from "./flows/new-expense";
 import { handleRateInputStep, RATE_INPUT_FLOW } from "./flows/rate-input";
 import { registerCallbacks } from "./callbacks";
+import {
+  handleEditStep,
+  handlePayStep,
+  handleWizardStep,
+  RECURRING_EDIT_FLOW,
+  RECURRING_PAY_FLOW,
+  RECURRING_WIZARD_FLOW,
+  recurringCommand,
+  recurringListCommand,
+  registerRecurringCallbacks,
+} from "./commands/recurring";
 import { registerWebLoginCallbacks } from "./web-login-notice";
 import { looksLikeExpense } from "../domain/parse-expense";
 import { categoriesCommand, methodsCommand } from "./commands/catalog";
@@ -71,6 +82,9 @@ registerFlow(RATE_INPUT_FLOW, {
   handle: handleRateInputStep,
 });
 
+registerFlow(RECURRING_WIZARD_FLOW, { public: false, secretSteps: [], handle: handleWizardStep });
+registerFlow(RECURRING_EDIT_FLOW, { public: false, secretSteps: [], handle: handleEditStep });
+registerFlow(RECURRING_PAY_FLOW, { public: false, secretSteps: [], handle: handlePayStep });
 registerFlow(BUDGET_FLOW, { public: false, secretSteps: [], handle: handleBudgetStep });
 registerFlow(FULL_NAME_FLOW, {
   public: false,
@@ -124,6 +138,8 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("recordatorio", reminderCommand);
   bot.command("exportar", exportCommand);
   bot.command(["presupuesto", "presupuestos"], budgetCommand);
+  bot.command("recurrente", recurringCommand);
+  bot.command("recurrentes", recurringListCommand);
   bot.command("categorias", categoriesCommand);
   bot.command("metodos", methodsCommand);
   const appCommand = makeAppCommand(opts.publicUrl ?? (() => undefined));
@@ -132,6 +148,7 @@ export function createBot(opts: CreateBotOptions): Bot<BotContext> {
   bot.command("web", webCommand);
   bot.command("menu", menuCommand);
   registerCallbacks(bot);
+  registerRecurringCallbacks(bot);
   registerMenuCallbacks(bot, appCommand, webCommand);
 
   // Steps of multi-step flows.
