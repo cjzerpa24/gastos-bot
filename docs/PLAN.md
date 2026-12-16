@@ -2,13 +2,16 @@
 
 ## Estado
 
-- Fase actual: **8** (riesgos y bugs, según `docs/AUDIT.md`); después la **9** (gastos recurrentes).
+- Fases actuales: **8** y **9**, con el código hecho y desplegado; quedan las tareas del humano.
   Cerradas 0–7; la 6.1 quedó cancelada.
-- Última actualización: 2026-12-04
-- Fase 8 (2026-12-04): código de 8.0–8.9 y 8.12.1 hecho (527 tests), en el PR de `feat/phase-8`.
-  Pendiente del humano: 8.6.5 (medir OCR), 8.7.1 (clave `age`; sin ella el deploy con migraciones
-  nuevas se detiene), 8.7.5 (restaurar un respaldo), 8.8.2 (probar la Mini App),
-  8.11 (métricas de CPU) y 8.12.2 (merge y prueba manual).
+- Última actualización: 2026-12-16
+- Fases 8 y 9 (2026-12-14): PRs de `feat/phase-8` y `feat/phase-9` mergeados a `main` el
+  2026-12-04. El deploy se detuvo en el respaldo previo hasta que el humano cargó
+  `BACKUP_AGE_PUBLIC_KEY` (8.7.1); al reintentarlo el 2026-12-14 se hizo el respaldo cifrado, se
+  aplicaron las migraciones 0011–0014 y se desplegó el Worker (593 tests).
+  Pendiente del humano: `npm run webhook:set` (comandos `/recurrente` y `/recurrentes`),
+  8.6.5 (medir OCR), 8.7.5 (restaurar un respaldo), 8.8.2 (probar la Mini App), 8.11.1 (métricas
+  de CPU), 8.12.2 y 9.2.13 (pruebas manuales).
 - Resumen (hasta la Fase 7): todo el código está hecho, probado (477 tests) y desplegado en
   https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). Pruebas manuales 2.12 (bot,
   incluida otra cuenta de Telegram) y 7.5 (web y recuperación de clave) aprobadas por el humano el
@@ -570,7 +573,7 @@ Orden: 8.0 → 8.1 → 8.2 → 8.3 → el resto. La Fase 9 depende de 8.2 y 8.3 
 
 **8.7 Respaldos (H8)**
 
-- [ ] 8.7.1 👤 Generar un par de claves con `age-keygen`, guardar la privada fuera del repo y cargar la pública como secreto de GitHub `BACKUP_AGE_PUBLIC_KEY`.
+- [x] 8.7.1 👤 Generar un par de claves con `age-keygen`, guardar la privada fuera del repo y cargar la pública como secreto de GitHub `BACKUP_AGE_PUBLIC_KEY`. _(Hecho por el humano el 2026-12-14; el deploy de ese día hizo el primer respaldo cifrado.)_
 - [x] 8.7.2 Workflow `backup.yml`: semanal (domingo 06:00 UTC) y manual (`workflow_dispatch`). `wrangler d1 export gastos --remote --output backup.sql` → `gzip` → cifrado con `age` → artifact con retención de 90 días. **Nunca subir el SQL sin cifrar.**
 - [x] 8.7.3 `deploy.yml`: antes de "Apply D1 migrations", el mismo respaldo cifrado (solo si hay migraciones nuevas: comparar con `wrangler d1 migrations list --remote`).
 - [x] 8.7.4 `docs/RUNBOOK.md`: descargar el artifact, descifrar, restaurar en una D1 local y en una base remota nueva, y apuntar `wrangler.jsonc` a ella.
