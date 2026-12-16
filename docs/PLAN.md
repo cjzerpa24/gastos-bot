@@ -2,16 +2,16 @@
 
 ## Estado
 
-- Fases actuales: **8** y **9**, con el código hecho y desplegado; quedan las tareas del humano.
-  Cerradas 0–7; la 6.1 quedó cancelada.
+- Fase actual: **8** (quedan tareas del humano). Cerradas 0–7 y 9; la 6.1 quedó cancelada.
 - Última actualización: 2026-12-16
-- Fases 8 y 9 (2026-12-14): PRs de `feat/phase-8` y `feat/phase-9` mergeados a `main` el
-  2026-12-04. El deploy se detuvo en el respaldo previo hasta que el humano cargó
-  `BACKUP_AGE_PUBLIC_KEY` (8.7.1); al reintentarlo el 2026-12-14 se hizo el respaldo cifrado, se
-  aplicaron las migraciones 0011–0014 y se desplegó el Worker (593 tests).
-  Pendiente del humano: `npm run webhook:set` (comandos `/recurrente` y `/recurrentes`),
-  8.6.5 (medir OCR), 8.7.5 (restaurar un respaldo), 8.8.2 (probar la Mini App), 8.11.1 (métricas
-  de CPU), 8.12.2 y 9.2.13 (pruebas manuales).
+- Fase 9 cerrada (2026-12-16): gastos recurrentes (mensual, quincenal, semanal, anual; modos
+  `confirm` y `auto`; monto fijo o variable) en el bot (`/recurrente`, `/recurrentes`), la web, la
+  Mini App, los resúmenes y el CSV, con el cron dentro del tope de 45 consultas D1. Desplegada el
+  2026-12-14 (migración 0014); comandos registrados con `webhook:set` y prueba manual 9.2.13
+  aprobada por el humano el 2026-12-16.
+- Fase 8 (2026-12-14): mergeada y desplegada (migraciones 0011–0013); primer respaldo cifrado el
+  2026-12-14 (8.7.1). Pendiente del humano: 8.6.5 (medir OCR), 8.7.5 (restaurar un respaldo),
+  8.8.2 (probar la Mini App), 8.11.1 (métricas de CPU) y 8.12.2 (prueba manual).
 - Resumen (hasta la Fase 7): todo el código está hecho, probado (477 tests) y desplegado en
   https://gastos-bot.cjzerpa24.workers.dev (@gastos_usd_ves_bot). Pruebas manuales 2.12 (bot,
   incluida otra cuenta de Telegram) y 7.5 (web y recuperación de clave) aprobadas por el humano el
@@ -699,7 +699,7 @@ ALTER TABLE expenses ADD COLUMN recurring_id INTEGER;  -- sin FK: el gasto sobre
 - [x] 9.2.10 CSV: columna `Recurrente` (descripción de la plantilla, o vacío) al final, después de `Fuente tasa`.
 - [x] 9.2.11 Aviso al crear una plantilla cuyo monto mensual equivalente supere por sí solo el 80 % del presupuesto de su categoría.
 - [x] 9.2.12 Actualizar `docs/USE_CASES.md` (nueva sección "Gastos recurrentes"), README y la ayuda del bot (`/ayuda`).
-- [ ] 9.2.13 ⚠️ Merge a `main` y 👤 prueba manual: un mensual fijo con vencimiento hoy, uno variable, uno `auto` y uno quincenal; verificar avisos, pago, omisión, `/borrar` del gasto generado, resumen y dashboard.
+- [x] 9.2.13 ⚠️ Merge a `main` y 👤 prueba manual: un mensual fijo con vencimiento hoy, uno variable, uno `auto` y uno quincenal; verificar avisos, pago, omisión, `/borrar` del gasto generado, resumen y dashboard. _(Desplegada el 2026-12-14; prueba aprobada por el humano el 2026-12-16.)_
 
 **Aceptación de la Fase 9:** correr el cron dos veces no duplica ocurrencias ni gastos; las fechas de fin de mes y de años bisiestos son correctas; toda ocurrencia tiene camino para resolverse (pagar, omitir o volver a pendiente); el resumen y el dashboard muestran los recurrentes y la proyección.
 
